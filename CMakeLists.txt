@@ -33,7 +33,69 @@ find_package(Boost   REQUIRED COMPONENTS python${Python3_VERSION_MAJOR}${Python3
 find_package(eigenpy REQUIRED)
 find_package(Eigen3  REQUIRED)
 find_package(pinocchio REQUIRED)
-find_package(OsqpEigen REQUIRED)
+find_package(Threads REQUIRED)  # backup-CBF rollout worker thread
+
+# ── QP solver backends (at least one is required) ────────────────────────────
+# Both OSQP (via osqp-eigen) and qpOASES are optional and auto-detected: each is
+# compiled into QPBase only if found. Select at runtime via QPBase::setSolverType
+# ("osqp" / "qpoases"). Hint a custom qpOASES build with -DqpOASES_ROOT=/path.
+
+# OSQP / osqp-eigen
+find_package(OsqpEigen QUIET)
+if(OsqpEigen_FOUND)
+  set(DRC_HAVE_OSQP TRUE)
+  message(STATUS "dyros_robot_controller: OSQP backend ENABLED (osqp-eigen found)")
+else()
+  set(DRC_HAVE_OSQP FALSE)
+  message(STATUS "dyros_robot_controller: OSQP backend disabled (osqp-eigen not found)")
+endif()
+
+# qpOASES: an explicit -DqpOASES_ROOT (or env) wins so a known-good (PIC/shared)
+# build can override a system package; otherwise fall back to a CMake config
+# package. NOTE: qpOASES must be position-independent (-fPIC) or shared to link
+# into this shared library — a plain static build will fail at link time.
+set(DRC_HAVE_QPOASES FALSE)
+if(qpOASES_ROOT OR DEFINED ENV{qpOASES_ROOT})
+  find_path(QPOASES_INCLUDE_DIR
+    NAMES qpOASES.hpp
+    HINTS ${qpOASES_ROOT} ENV qpOASES_ROOT
+    PATH_SUFFIXES include
+    NO_DEFAULT_PATH)
+  find_library(QPOASES_LIBRARY
+    NAMES qpOASES
+    HINTS ${qpOASES_ROOT} ENV qpOASES_ROOT
+    PATH_SUFFIXES lib
+    NO_DEFAULT_PATH)
+  if(QPOASES_INCLUDE_DIR AND QPOASES_LIBRARY)
+    set(DRC_HAVE_QPOASES TRUE)
+    set(DRC_QPOASES_LIBS ${QPOASES_LIBRARY})
+    # a local (non-system) libqpOASES.so must stay resolvable after `make install`
+    get_filename_component(DRC_QPOASES_LIBDIR ${QPOASES_LIBRARY} DIRECTORY)
+    list(APPEND CMAKE_INSTALL_RPATH ${DRC_QPOASES_LIBDIR})
+    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (${QPOASES_LIBRARY})")
+  endif()
+endif()
+if(NOT DRC_HAVE_QPOASES)
+  find_package(qpOASES QUIET CONFIG)
+  if(qpOASES_FOUND)
+    set(DRC_HAVE_QPOASES TRUE)
+    if(qpOASES_LIBRARY)
+      set(DRC_QPOASES_LIBS ${qpOASES_LIBRARY})        # variable-style config package
+    else()
+      set(DRC_QPOASES_LIBS qpOASES)                   # imported-target-style config package
+    endif()
+    if(qpOASES_INCLUDE_DIR)
+      set(QPOASES_INCLUDE_DIR ${qpOASES_INCLUDE_DIR})
+    endif()
+    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (config package: ${DRC_QPOASES_LIBS})")
+  else()
+    message(STATUS "dyros_robot_controller: qpOASES backend disabled (qpOASES not found; hint with -DqpOASES_ROOT=...)")
+  endif()
+endif()
+
+if(NOT DRC_HAVE_OSQP AND NOT DRC_HAVE_QPOASES)
+  message(FATAL_ERROR "dyros_robot_controller: no QP backend found. Install osqp-eigen and/or qpOASES (hint a custom qpOASES build with -DqpOASES_ROOT=...).")
+endif()
 
 include_directories(
   ${EIGEN3_INCLUDE_DIRS}
@@ -67,6 +129,8 @@ target_sources(${PROJECT_NAME} PRIVATE
   src/manipulator/QP_IK.cpp
   src/manipulator/HQP_IK.cpp
   src/manipulator/HQP_ID.cpp
+  src/manipulator/Backup_QP_IK.cpp
+  src/manipulator/Backup_QP_ID.cpp
   src/mobile_manipulator/QP_ID.cpp
   src/mobile_manipulator/QP_IK.cpp
   src/mobile_manipulator/HQP_IK.cpp
@@ -80,8 +144,25 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 target_link_libraries(${PROJECT_NAME} PUBLIC
   pinocchio::pinocchio
-  OsqpEigen::OsqpEigen
+  Threads::Threads
 )
+
+# Wire up whichever QP backends were found. Definitions are PUBLIC because they
+# gate members declared in QP_base.h, so every consumer must see the same set.
+if(DRC_HAVE_OSQP)
+  target_link_libraries(${PROJECT_NAME} PUBLIC OsqpEigen::OsqpEigen)
+  target_compile_definitions(${PROJECT_NAME} PUBLIC DRC_USE_OSQP)
+endif()
+if(DRC_HAVE_QPOASES)
+  target_link_libraries(${PROJECT_NAME} PUBLIC ${DRC_QPOASES_LIBS})
+  if(QPOASES_INCLUDE_DIR)
+    # BUILD_INTERFACE only: the include dir may live inside the source tree (e.g. a
+    # local PIC build under .deps/), which CMake forbids in an exported target.
+    # Installed consumers resolve <qpOASES.hpp> from a system include path instead.
+    target_include_directories(${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${QPOASES_INCLUDE_DIR}>)
+  endif()
+  target_compile_definitions(${PROJECT_NAME} PUBLIC DRC_USE_QPOASES)
+endif()
 
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
