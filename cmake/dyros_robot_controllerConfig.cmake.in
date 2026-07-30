@@ -13,7 +13,7 @@
 
 # The third-party builds this library was made against, still needed for the QP
 # backends below. Put them in front so they resolve to those exact builds.
-set(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES "@DRC_EXTERNAL_PREFIXES@")
+set(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES "@DRC_EXPORTED_PREFIXES@")
 if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
   set(CMAKE_PREFIX_PATH
       ${DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES}

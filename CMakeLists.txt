@@ -54,6 +54,20 @@ else()
   message(STATUS "[${PROJECT_NAME}] no isolated externals found, using system packages")
 endif()
 
+# The subset handed to consumers through the package config. pinocchio and coal
+# are deliberately withheld: they are private to this library now, statically
+# linked and hidden. Putting their prefixes on a consumer's CMAKE_PREFIX_PATH
+# would make its own find_package(pinocchio) resolve to *this* library's copy
+# instead of the platform's, which is precisely the mixing that the static link
+# and cmake/exports.map exist to prevent. A consumer that wants pinocchio for its
+# own code must find the platform's, and is meant to.
+set(DRC_EXPORTED_PREFIXES "")
+foreach(_drc_prefix IN LISTS DRC_EXTERNAL_PREFIXES)
+  if(NOT _drc_prefix MATCHES "/(pinocchio|coal)$")
+    list(APPEND DRC_EXPORTED_PREFIXES "${_drc_prefix}")
+  endif()
+endforeach()
+
 # Embed RPATH so installed .so files find libdyros_robot_controller and the
 # isolated dependencies without LD_LIBRARY_PATH
 set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib")
@@ -272,7 +286,7 @@ endif()
 # so consumers resolve the isolated tree without needing LD_LIBRARY_PATH.
 if(UNIX AND NOT APPLE)
   set(DRC_INTERFACE_RPATHS "${CMAKE_INSTALL_PREFIX}/lib")
-  foreach(_drc_prefix IN LISTS DRC_EXTERNAL_PREFIXES)
+  foreach(_drc_prefix IN LISTS DRC_EXPORTED_PREFIXES)   # pinocchio/coal are static; nothing to find at runtime
     list(APPEND DRC_INTERFACE_RPATHS "${_drc_prefix}/lib")
   endforeach()
   if(DRC_HAVE_QPOASES AND DRC_QPOASES_LIBDIR)
