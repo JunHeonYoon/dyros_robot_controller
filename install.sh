@@ -457,6 +457,26 @@ install_coal() {
         -DBUILD_PYTHON_INTERFACE=OFF \
         -DINSTALL_DOCUMENTATION=OFF \
         -DGENERATE_PYTHON_STUBS=OFF
+
+    # Repair the installed config: built static, coal exports
+    # "$<LINK_ONLY:assimp::assimp>" in its link interface but never calls
+    # find_dependency(assimp), so *anything* that finds coal — directly, or
+    # through pinocchio's config — dies at configure time with
+    #
+    #     The link interface of target "coal::coal" contains: assimp::assimp
+    #     but the target was not found.
+    #
+    # Patching the installed file rather than only injecting the lookup into our
+    # own builds keeps this tree self-contained, so the failure cannot reach
+    # anyone who finds coal by another route.
+    local coal_config="${EXTERNALS_INSTALL_DIR}/coal/lib/cmake/coal/coalConfig.cmake"
+    if [[ -f "${coal_config}" ]] && ! grep -q "find_dependency(assimp" "${coal_config}"; then
+        log "coal: adding the missing find_dependency(assimp) to its installed config"
+        sed -i 's|^include("${CMAKE_CURRENT_LIST_DIR}/coalTargets.cmake")|# added by dyros_robot_controller/install.sh — upstream omits it (static build)\nfind_dependency(assimp)\n\n&|' \
+            "${coal_config}"
+        grep -q "find_dependency(assimp" "${coal_config}" \
+            || die "coal: failed to patch ${coal_config}"
+    fi
 }
 
 install_pinocchio() {
