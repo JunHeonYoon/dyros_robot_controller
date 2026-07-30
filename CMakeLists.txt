@@ -242,6 +242,36 @@ if(DRC_DTAGS_LINK_OPTION)
   target_link_options(${PROJECT_NAME} PUBLIC ${DRC_DTAGS_LINK_OPTION})
 endif()
 
+# Record the isolated tree in the RPATH of every consumer.
+#
+# pinocchio/coal/osqp/qpOASES are linked PUBLIC, so a consumer gets its own
+# DT_NEEDED entries for them (libpinocchio_parsers.so.4.1.0, libcoal.so.3.0.4,
+# ...). CMake gives the consumer a build-tree RPATH that resolves those, but
+# strips it again when the consumer installs its own targets, and most build
+# systems — colcon/ament among them — leave CMAKE_INSTALL_RPATH empty. The
+# installed consumer then has no RPATH at all and fails at load time with
+#     libpinocchio_parsers.so.4.1.0: cannot open shared object file
+# which for a dlopen()'ed plugin (e.g. a ros2_control controller) surfaces only
+# at runtime.
+#
+# Explicit -Wl,-rpath entries carried on the INTERFACE survive that stripping,
+# so consumers resolve the isolated tree without needing LD_LIBRARY_PATH.
+if(UNIX AND NOT APPLE)
+  set(DRC_INTERFACE_RPATHS "${CMAKE_INSTALL_PREFIX}/lib")
+  foreach(_drc_prefix IN LISTS DRC_EXTERNAL_PREFIXES)
+    list(APPEND DRC_INTERFACE_RPATHS "${_drc_prefix}/lib")
+  endforeach()
+  if(DRC_HAVE_QPOASES AND DRC_QPOASES_LIBDIR)
+    list(APPEND DRC_INTERFACE_RPATHS "${DRC_QPOASES_LIBDIR}")
+  endif()
+  list(REMOVE_DUPLICATES DRC_INTERFACE_RPATHS)
+
+  foreach(_drc_rpath IN LISTS DRC_INTERFACE_RPATHS)
+    target_link_options(${PROJECT_NAME} INTERFACE "LINKER:-rpath,${_drc_rpath}")
+  endforeach()
+  message(STATUS "[${PROJECT_NAME}] consumer RPATH: ${DRC_INTERFACE_RPATHS}")
+endif()
+
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 add_library(${PROJECT_NAME}_cpp_wrapper MODULE
