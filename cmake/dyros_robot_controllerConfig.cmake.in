@@ -65,16 +65,21 @@ endforeach()
 set(DYROS_ROBOT_CONTROLLER_EXTERNAL_INCLUDE_DIRS
     ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
 
-if(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS)
-  set(_drc_no_system_targets
-      dyros_robot_controller::dyros_robot_controller
-      OsqpEigen::OsqpEigen  osqp::osqp  qpOASES::qpOASES  eigenpy::eigenpy)
-
-  if(NOT CMAKE_VERSION VERSION_LESS 3.23)
-    foreach(_drc_tgt IN LISTS _drc_no_system_targets)
-      if(TARGET ${_drc_tgt})
-        set_property(TARGET ${_drc_tgt} PROPERTY IMPORTED_NO_SYSTEM TRUE)
-      endif()
-    endforeach()
-  endif()
+# Emitted as -I rather than -isystem, which GCC searches first, so this build's
+# osqp wins over any other copy on the include path. ROS ships one
+# (/opt/ros/<distro>/include/osqp, from osqp-vendor) and the public QP headers
+# reach <osqp.h> through OsqpEigen, so without this a consumer can compile
+# against osqp 0.6.x while linking 1.x.
+#
+# Only osqp. Marking a target non-SYSTEM also un-suppresses its warnings, which
+# turns into hard errors in the many ROS packages built with -Werror, so it is
+# applied where a colliding copy actually exists and nowhere else: neither
+# OsqpEigen nor qpOASES is shipped by ROS, and this package's own headers have
+# no reason to impose warnings on anyone who includes them.
+if(NOT CMAKE_VERSION VERSION_LESS 3.23)
+  foreach(_drc_tgt osqp::osqp)
+    if(TARGET ${_drc_tgt})
+      set_property(TARGET ${_drc_tgt} PROPERTY IMPORTED_NO_SYSTEM TRUE)
+    endif()
+  endforeach()
 endif()

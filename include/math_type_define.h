@@ -81,7 +81,7 @@ namespace DyrosMath
 	/**
 	 * @brief Scalar cubic interpolation with boundary position/velocity conditions.
 	 */
-	static double cubic(double time,     ///< Current time
+	inline double cubic(double time,     ///< Current time
 		double time_0,   ///< Start time
 		double time_f,   ///< End time
 		double x_0,      ///< Start state
@@ -126,7 +126,7 @@ namespace DyrosMath
 	/**
 	 * @brief Time derivative of scalar cubic interpolation.
 	 */
-	static double cubicDot(double time,     ///< Current time
+	inline double cubicDot(double time,     ///< Current time
 		double time_0,   ///< Start time
 		double time_f,   ///< End time
 		double x_0,      ///< Start state
@@ -171,7 +171,7 @@ namespace DyrosMath
 	/**
 	 * @brief Construct a 3x3 skew-symmetric matrix from a 3D vector.
 	 */
-	static Eigen::Matrix3d skew(Eigen::Vector3d src)
+	inline Eigen::Matrix3d skew(Eigen::Vector3d src)
 	{
 		Eigen::Matrix3d skew;
 		skew.setZero();
@@ -189,7 +189,7 @@ namespace DyrosMath
 	/**
 	 * @brief Element-wise cubic interpolation for fixed-size vectors.
 	 */
-	static Eigen::Matrix<double, N, 1> cubicVector(double time,     ///< Current time
+	inline Eigen::Matrix<double, N, 1> cubicVector(double time,     ///< Current time
 		double time_0,   ///< Start time
 		double time_f,   ///< End time
 		Eigen::Matrix<double, N, 1> x_0,      ///< Start state
@@ -210,7 +210,7 @@ namespace DyrosMath
 	/**
 	 * @brief Element-wise cubic interpolation for dynamic-size vectors.
 	 */
-	static Eigen::VectorXd cubicVector(double time,
+	inline Eigen::VectorXd cubicVector(double time,
 									   double time_0,
 									   double time_f,
 									   const Eigen::VectorXd& x_0,
@@ -231,7 +231,7 @@ namespace DyrosMath
 	/**
 	 * @brief Element-wise derivative of cubic interpolation for fixed-size vectors.
 	 */
-	static Eigen::Matrix<double, N, 1> cubicDotVector(double time,     ///< Current time
+	inline Eigen::Matrix<double, N, 1> cubicDotVector(double time,     ///< Current time
 		double time_0,   ///< Start time
 		double time_f,   ///< End time
 		Eigen::Matrix<double, N, 1> x_0,      ///< Start state
@@ -252,7 +252,7 @@ namespace DyrosMath
 	/**
 	 * @brief Element-wise derivative of cubic interpolation for dynamic-size vectors.
 	 */
-	static Eigen::VectorXd cubicDotVector(double time,
+	inline Eigen::VectorXd cubicDotVector(double time,
                                    double time_0,
                                    double time_f,
                                    const Eigen::VectorXd& x_0,
@@ -329,7 +329,7 @@ namespace DyrosMath
 	/**
 	 * @brief Orientation error vector between current and desired rotations.
 	 */
-	static Eigen::Vector3d getPhi(Eigen::Matrix3d current_rotation,
+	inline Eigen::Vector3d getPhi(Eigen::Matrix3d current_rotation,
 		Eigen::Matrix3d desired_rotation)
 	{
 		Eigen::Vector3d phi;
@@ -349,7 +349,7 @@ namespace DyrosMath
 	/**
 	 * @brief Multiply two isometries without building full homogeneous matrices.
 	 */
-	static Eigen::Isometry3d multiplyIsometry3d(Eigen::Isometry3d A,
+	inline Eigen::Isometry3d multiplyIsometry3d(Eigen::Isometry3d A,
 		Eigen::Isometry3d B)
 	{
 		Eigen::Isometry3d AB;
@@ -362,7 +362,7 @@ namespace DyrosMath
 	/**
 	 * @brief Compute inverse of an isometry.
 	 */
-	static Eigen::Isometry3d inverseIsometry3d(Eigen::Isometry3d A)
+	inline Eigen::Isometry3d inverseIsometry3d(Eigen::Isometry3d A)
 	{
 		Eigen::Isometry3d A_inv;
 
@@ -374,7 +374,7 @@ namespace DyrosMath
 	/**
 	 * @brief Rotation matrix for yaw (Z-axis) angle.
 	 */
-	static Eigen::Matrix3d rotateWithZ(double yaw_angle)
+	inline Eigen::Matrix3d rotateWithZ(double yaw_angle)
 	{
 		Eigen::Matrix3d rotate_wth_z(3, 3);
 
@@ -396,7 +396,7 @@ namespace DyrosMath
 	/**
 	 * @brief Rotation matrix for pitch (Y-axis) angle.
 	 */
-	static Eigen::Matrix3d rotateWithY(double pitch_angle)
+	inline Eigen::Matrix3d rotateWithY(double pitch_angle)
 	{
 		Eigen::Matrix3d rotate_wth_y(3, 3);
 
@@ -418,7 +418,7 @@ namespace DyrosMath
 	/**
 	 * @brief Rotation matrix for roll (X-axis) angle.
 	 */
-	static Eigen::Matrix3d rotateWithX(double roll_angle)
+	inline Eigen::Matrix3d rotateWithX(double roll_angle)
 	{
 		Eigen::Matrix3d rotate_wth_x(3, 3);
 
@@ -440,7 +440,7 @@ namespace DyrosMath
 	/**
 	 * @brief Convert rotation matrix to Euler angle vector.
 	 */
-	static Eigen::Vector3d rot2Euler(Eigen::Matrix3d Rot)
+	inline Eigen::Vector3d rot2Euler(Eigen::Matrix3d Rot)
 	{
 		double beta;
 		Eigen::Vector3d angle;
@@ -470,7 +470,7 @@ namespace DyrosMath
 	/**
 	 * @brief Compute pseudo-inverse using SVD.
 	 */
-	static PseudoInverseMatrix<_Matrix_Type_> PinvSVD(
+	inline PseudoInverseMatrix<_Matrix_Type_> PinvSVD(
 		const _Matrix_Type_ &a,
 		typename Eigen::NumTraits<typename _Matrix_Type_::Scalar>::Real epsilon =
 			std::numeric_limits<typename Eigen::NumTraits<typename _Matrix_Type_::Scalar>::Real>::epsilon())
@@ -507,7 +507,7 @@ namespace DyrosMath
 	/**
 	 * @brief Express trunk pose in a yaw-aligned reference frame.
 	 */
-	static void floatGyroframe(Eigen::Isometry3d trunk, Eigen::Isometry3d reference, Eigen::Isometry3d new_trunk)
+	inline void floatGyroframe(Eigen::Isometry3d trunk, Eigen::Isometry3d reference, Eigen::Isometry3d new_trunk)
 	{
 		Eigen::Vector3d rpy_ang;
 		rpy_ang = DyrosMath::rot2Euler(reference.linear());
@@ -634,7 +634,7 @@ namespace DyrosMath
 	/**
 	 * @brief Compute orientation error used in legacy leg controller implementation.
 	 */
-	static Eigen::Vector3d legGetPhi(Eigen::Isometry3d rotation_matrix1, Eigen::Isometry3d active_r1, Eigen::Vector6d ctrl_pos_ori)
+	inline Eigen::Vector3d legGetPhi(Eigen::Isometry3d rotation_matrix1, Eigen::Isometry3d active_r1, Eigen::Vector6d ctrl_pos_ori)
 	{
 		Eigen::Matrix3d active_r, rotation_matrix, x_rot, y_rot, z_rot, d_rot, s1_skew, s2_skew, s3_skew;
 		x_rot.setZero();
@@ -675,7 +675,7 @@ namespace DyrosMath
 	/**
 	 * @brief Compute pseudo-inverse via complete orthogonal decomposition.
 	 */
-	static Eigen::MatrixXd PinvCOD(const Eigen::MatrixXd &A)
+	inline Eigen::MatrixXd PinvCOD(const Eigen::MatrixXd &A)
     {
         Eigen::CompleteOrthogonalDecomposition<Eigen::MatrixXd> cod(A.rows(), A.cols());
         cod.setThreshold(COD_THRESHOLD);
@@ -729,7 +729,7 @@ namespace DyrosMath
 	inline Eigen::VectorXd getRBF(const Eigen::VectorXd &h, const double &delta=-0.5)
 	{
 		Eigen::VectorXd result(h.size());
-		for(size_t i=0; i<result.size(); i++) result(i) = getRBF(delta, h(i));
+		for(Eigen::Index i=0; i<result.size(); i++) result(i) = getRBF(delta, h(i));
 		return result;
 	}
 
@@ -753,14 +753,14 @@ namespace DyrosMath
 	inline Eigen::VectorXd getDRBF(const Eigen::VectorXd &h, const double &delta=-0.5)
 	{
 		Eigen::VectorXd result(h.size());
-		for(size_t i=0; i<result.size(); i++) result(i) = getDRBF(delta, h(i));
+		for(Eigen::Index i=0; i<result.size(); i++) result(i) = getDRBF(delta, h(i));
 		return result;
 	}
 
 	/**
 	 * @brief Compute task-space pose and velocity tracking errors.
 	 */
-    static void getTaskSpaceError(const Eigen::Affine3d& x_target, 
+    inline void getTaskSpaceError(const Eigen::Affine3d& x_target, 
                                   const Eigen::Vector6d& xdot_target,
                                   const Eigen::Affine3d& x,
                                   const Eigen::Vector6d& xdot,
@@ -777,7 +777,7 @@ namespace DyrosMath
 	/**
 	 * @brief Generate cubic task-space pose/velocity trajectory between two states.
 	 */
-    static void getTaskSpaceCubic(const Eigen::Affine3d& x_target,
+    inline void getTaskSpaceCubic(const Eigen::Affine3d& x_target,
 							          const Eigen::Vector6d& xdot_target,
 							          const Eigen::Affine3d& x_init,
 						          const Eigen::VectorXd& xdot_init,
