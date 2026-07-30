@@ -16,6 +16,9 @@
 // limitations under the License.
 
 #pragma once
+#include <map>
+#include <memory>
+#include <string>
 #include "dyros_robot_controller/qp/QP_base.h"
 #include "dyros_robot_controller/manipulator/robot_data.h"
 #include "math_type_define.h"

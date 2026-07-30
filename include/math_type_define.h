@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <vector>
 #include <Eigen/Dense>
 #include <unsupported/Eigen/MatrixFunctions>
 

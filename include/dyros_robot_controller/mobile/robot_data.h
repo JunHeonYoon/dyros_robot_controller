@@ -16,6 +16,7 @@
 // limitations under the License.
 
 #pragma once
+#include <string>
 #include "dyros_robot_controller/type_define.h"
 #include <memory>
 #include <sstream>

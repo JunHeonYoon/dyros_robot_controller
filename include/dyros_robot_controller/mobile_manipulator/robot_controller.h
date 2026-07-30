@@ -16,6 +16,9 @@
 // limitations under the License.
 
 #pragma once
+#include <map>
+#include <memory>
+#include <vector>
 #include <string>
 #include "dyros_robot_controller/mobile_manipulator/robot_data.h"
 #include "math_type_define.h"
