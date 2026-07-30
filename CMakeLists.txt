@@ -76,6 +76,9 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 find_package(Boost   REQUIRED COMPONENTS python${Python3_VERSION_MAJOR}${Python3_VERSION_MINOR})
 find_package(eigenpy REQUIRED)
 find_package(Eigen3  REQUIRED)
+# Must precede find_package(pinocchio): pinocchio pulls in coal, whose static
+# export names assimp::assimp without finding it. See the file for details.
+include(${PROJECT_SOURCE_DIR}/cmake/externals-fixups.cmake)
 find_package(pinocchio REQUIRED)
 find_package(Threads REQUIRED)  # backup-CBF rollout worker thread
 
@@ -177,6 +180,13 @@ include_directories(
   ${PROJECT_SOURCE_DIR}/include
 )
 
+# src/ holds pinocchio_impl.h, the internal definition of the pinocchio state
+# that the public headers only forward-declare. Build-tree only — it is never
+# installed, so consumers never see a pinocchio type.
+include_directories(
+  ${PROJECT_SOURCE_DIR}/src
+)
+
 add_library(${PROJECT_NAME} SHARED
   src/mobile/robot_controller.cpp
   src/mobile/robot_data.cpp
@@ -210,9 +220,13 @@ target_include_directories(${PROJECT_NAME} PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(${PROJECT_NAME} PUBLIC
-  pinocchio::pinocchio
-  Threads::Threads
+# pinocchio (and coal, which it pulls in) are PRIVATE: they are statically linked
+# into this library and hidden by the version script below, so they are an
+# implementation detail that no consumer compiles, links, or loads. Anything
+# public would defeat that — see cmake/exports.map and src/pinocchio_impl.h.
+target_link_libraries(${PROJECT_NAME}
+  PRIVATE pinocchio::pinocchio
+  PUBLIC  Threads::Threads
 )
 
 # Wire up whichever QP backends were found. Definitions are PUBLIC because they
@@ -270,6 +284,29 @@ if(UNIX AND NOT APPLE)
     target_link_options(${PROJECT_NAME} INTERFACE "LINKER:-rpath,${_drc_rpath}")
   endforeach()
   message(STATUS "[${PROJECT_NAME}] consumer RPATH: ${DRC_INTERFACE_RPATHS}")
+endif()
+
+# ── Keep the statically linked dependencies invisible ────────────────────────
+#
+# pinocchio and coal are linked in statically, which by itself would re-export
+# every one of their symbols from this library. The version script exports only
+# drc::* and makes everything else local, so no pinocchio symbol is visible to —
+# or interposable by — the rest of the process. --exclude-libs is the same idea
+# applied to the archives directly, and covers the case where a build lands a
+# symbol the script's pattern would otherwise have let through.
+#
+# Without this, a process holding a second pinocchio (ROS ships one) resolves
+# each mangled name to whichever object loaded first, so calls cross between two
+# builds whose pinocchio::Model layouts differ — heap corruption, no diagnostic.
+#
+# It applies to this library only: the Python module below must keep its
+# PyInit_* symbol exported, which the script would hide.
+if(UNIX AND NOT APPLE)
+  set(DRC_EXPORTS_MAP "${PROJECT_SOURCE_DIR}/cmake/exports.map")
+  target_link_options(${PROJECT_NAME} PRIVATE
+    "LINKER:--version-script=${DRC_EXPORTS_MAP}"
+    "LINKER:--exclude-libs,ALL")
+  set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${DRC_EXPORTS_MAP}")
 endif()
 
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})

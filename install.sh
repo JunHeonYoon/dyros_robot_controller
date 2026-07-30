@@ -247,6 +247,35 @@ eigenpy_site_packages() {
 # searched before LD_LIBRARY_PATH and pins the resolution to externals/.
 DTAGS_LDFLAGS="-Wl,--disable-new-dtags"
 
+# force_static_library <name> <file> <sed-expression>
+#
+# pinocchio and coal both hardcode SHARED in add_library(), so -DBUILD_SHARED_LIBS=OFF
+# does not reach them and a static build needs a one-token patch to their CMakeLists.
+#
+# They have to be static because this project hides them: libdyros_robot_controller.so
+# links them in and a linker version script keeps every pinocchio/coal symbol local to
+# it (see CMakeLists.txt). Symbols in a *shared* pinocchio could not be hidden that way,
+# and a process that also loads another pinocchio — ROS ships one — would resolve each
+# name to whichever copy loaded first, silently mixing two ABIs.
+#
+# Idempotent: re-running finds nothing left to replace and says so.
+force_static_library() {
+    local name="$1" file="${EXTERNALS_DIR}/$2" expr="$3"
+
+    [[ -f "${file}" ]] || die "${name}: expected ${file} to exist"
+
+    if ! grep -qE "$4" "${file}"; then
+        info "${name}: already patched for a static build"
+        return 0
+    fi
+
+    log "${name}: patching $2 to build STATIC"
+    sed -i "${expr}" "${file}"
+
+    grep -qE "$4" "${file}" && die "${name}: static patch did not apply to ${file}"
+    return 0
+}
+
 # clone_source <name> <url> <ref>
 clone_source() {
     local name="$1" url="$2" ref="$3"
@@ -417,11 +446,14 @@ install_eigenpy() {
 install_coal() {
     step "coal ${COAL_VERSION:-<HEAD>}"
     clone_source coal "${COAL_REPO}" "${COAL_VERSION}"
+    force_static_library coal "coal/src/CMakeLists.txt" \
+        '/^add_library($/,/^)$/ s/^  SHARED$/  STATIC/' \
+        '^  SHARED$'
     # Python bindings are off on purpose: the Python-side collision API is not
     # used here, and a second 'coal' module on PYTHONPATH would only compete
     # with whatever the machine already provides.
     build_and_install coal \
-        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_PYTHON_INTERFACE=OFF \
         -DINSTALL_DOCUMENTATION=OFF \
         -DGENERATE_PYTHON_STUBS=OFF
@@ -430,6 +462,9 @@ install_coal() {
 install_pinocchio() {
     step "pinocchio ${PINOCCHIO_VERSION:-<HEAD>}"
     clone_source pinocchio "${PINOCCHIO_REPO}" "${PINOCCHIO_VERSION}"
+    force_static_library pinocchio "pinocchio/src/CMakeLists.txt" \
+        's/^    set(LIBRARY_TYPE SHARED)$/    set(LIBRARY_TYPE STATIC)/' \
+        '^    set\(LIBRARY_TYPE SHARED\)$'
     # Collision support is mandatory: RobotData::computeMinDistance() uses
     # pinocchio::buildGeom(..., pinocchio::COLLISION, ...) and
     # pinocchio::computeDistance(), both of which need coal.
@@ -438,7 +473,8 @@ install_pinocchio() {
     # own wrapper, and installing a second 'pinocchio' module would collide with
     # the one already on the machine.
     build_and_install pinocchio \
-        -DBUILD_SHARED_LIBS=ON \
+        -DCMAKE_PROJECT_INCLUDE="${REPO_DIR}/cmake/externals-fixups.cmake" \
+        -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_WITH_COLLISION_SUPPORT=ON \
         -DBUILD_WITH_URDF_SUPPORT=ON \
         -DBUILD_PYTHON_INTERFACE=OFF \

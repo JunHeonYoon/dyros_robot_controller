@@ -24,18 +24,7 @@
 #include <filesystem>
 #include <unordered_set>
 
-#include <pinocchio/algorithm/kinematics.hpp>
-#include <pinocchio/algorithm/frames.hpp>
-#include <pinocchio/algorithm/geometry.hpp>
-#include <pinocchio/algorithm/rnea.hpp>
-#include <pinocchio/algorithm/joint-configuration.hpp>
-#include <pinocchio/algorithm/crba.hpp>
-#include <pinocchio/algorithm/jacobian.hpp>
-#include <pinocchio/algorithm/rnea-derivatives.hpp>
-#include <pinocchio/collision/distance.hpp>
-#include <pinocchio/collision/fcl-pinocchio-conversions.hpp>
-#include <pinocchio/parsers/urdf.hpp>
-#include <pinocchio/parsers/srdf.hpp>
+#include <memory>
 
 #include "math_type_define.h"
 
@@ -47,6 +36,18 @@ namespace drc
 {
     namespace Manipulator
     {
+        /**
+         * @brief Opaque holder for this library's pinocchio state.
+         *
+         * Defined only in src/pinocchio_impl.h, which is not installed, so that
+         * pinocchio's types never reach a consumer's translation units. Sharing them
+         * would force every consumer onto the exact pinocchio this library was built
+         * against: the types appear in class layouts, and a mismatch produces no
+         * diagnostic — just garbage model sizes and a std::bad_alloc or heap
+         * corruption at runtime.
+         */
+        struct PinocchioData;
+
         /**
          * @brief Abstract base class for manipulator robot data.
          * 
@@ -72,9 +73,19 @@ namespace drc
                           const std::string& packages_path="",
                           const bool use_xml=false);
 
+            public:
+                /**
+                 * @brief Destructor.
+                 *
+                 * Declared here and defined in the .cpp on purpose: PinocchioData is
+                 * incomplete in this header, so the unique_ptr below can only be
+                 * destroyed where the definition is visible.
+                 */
+                virtual ~RobotData();
+
             protected:
                 /** @brief Default constructor for proxy subclasses only (no pinocchio model built). */
-                RobotData() = default;
+                RobotData();
 
             public:
                 /**
@@ -363,11 +374,14 @@ namespace drc
                 std::string srdf_path_;
                 std::string packages_path_;
         
-                // pinocchio data
-                pinocchio::Model model_;                // Robot's structure containing joints, frames, inertias etc.
-                pinocchio::Data data_;                  // Storage for computation results.
-                pinocchio::GeometryModel geom_model_;   // Geometry objects aligned with each link's frames.(static)
-                pinocchio::GeometryData geom_data_;     // Storage for poses of all geometry objects computed from current joint configuration.
+                // pinocchio data, kept opaque here — see PinocchioData above.
+                // Derived classes in other translation units include
+                // src/pinocchio_impl.h and reach the members through pin().
+                std::unique_ptr<PinocchioData> pin_;
+
+                /** @brief The pinocchio state. Only usable where PinocchioData is complete. */
+                PinocchioData&       pin()       { return *pin_; }
+                const PinocchioData& pin() const { return *pin_; }
 
                 // Cached frame name lists
                 std::vector<std::string> link_frame_names_;   // URDF <link> names

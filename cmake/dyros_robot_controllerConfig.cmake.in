@@ -1,8 +1,18 @@
 @PACKAGE_INIT@
 
-# This library was linked against a specific set of third-party builds. Put the
-# same prefixes in front of CMAKE_PREFIX_PATH so that the find_dependency() calls
-# below resolve to those exact builds and not to another copy on the machine.
+# pinocchio and coal are deliberately absent from this file.
+#
+# They are statically linked into libdyros_robot_controller.so and hidden by a
+# linker version script, and the public headers expose none of their types (see
+# src/pinocchio_impl.h). A consumer therefore never compiles, links or loads
+# them through this package, and is free to use a different pinocchio — the one
+# ROS ships, say — for its own code without the two interfering.
+#
+# The QP backends are different: OsqpEigen/qpOASES types do appear in the public
+# QP headers, so those still have to be resolved here.
+
+# The third-party builds this library was made against, still needed for the QP
+# backends below. Put them in front so they resolve to those exact builds.
 set(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES "@DRC_EXTERNAL_PREFIXES@")
 if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
   set(CMAKE_PREFIX_PATH
@@ -10,31 +20,8 @@ if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
       ${CMAKE_PREFIX_PATH})
 endif()
 
-# Include directories of the isolated tree, exposed so a consumer can force them
-# ahead of every other copy on the include path:
-#
-#   target_include_directories(my_target BEFORE PUBLIC
-#     ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
-#
-# This matters whenever a second pinocchio is reachable — ROS ships one, and
-# moveit and friends inject `-isystem /opt/ros/<distro>/include`. Compiling
-# against one pinocchio while linking another is not a compile error: the
-# layouts of pinocchio::Model / pinocchio::Data / pinocchio::GeometryData simply
-# disagree, so nq/nv read back as garbage and the first pinocchio::Data(model)
-# either throws std::bad_alloc or corrupts the heap. A plain -I (which BEFORE
-# produces) is searched before every -isystem, which pins the resolution.
-set(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "")
-foreach(_drc_prefix IN LISTS DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
-  if(IS_DIRECTORY "${_drc_prefix}/include")
-    list(APPEND dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "${_drc_prefix}/include")
-  endif()
-endforeach()
-set(DYROS_ROBOT_CONTROLLER_EXTERNAL_INCLUDE_DIRS
-    ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
-
 include(CMakeFindDependencyMacro)
 find_dependency(Eigen3 REQUIRED)
-find_dependency(pinocchio REQUIRED)
 find_dependency(eigenpy REQUIRED)
 find_dependency(Threads REQUIRED)
 
@@ -60,55 +47,34 @@ endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/lib/cmake/dyros_robot_controller/dyros_robot_controllerTargets.cmake")
 
-# ── Pin header resolution to the tree this library was linked against ────────
+# Include directories of the QP backends this library was built against, so a
+# consumer can force them ahead of any other copy on the include path:
 #
-# A consumer that reaches a second pinocchio gets no compile error: the layouts
-# of pinocchio::Model / Data / GeometryData simply disagree between the headers
-# it compiled and the library it calls, so nq/nv read back as garbage and the
-# first pinocchio::Data(model) throws std::bad_alloc or corrupts the heap. ROS
-# ships its own pinocchio, and moveit and friends inject
-# `-isystem /opt/ros/<distro>/include`, so this is easy to hit.
+#   target_include_directories(my_target BEFORE PUBLIC
+#     ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
 #
-# Imported targets hand their include directories to the compiler as -isystem,
-# and among -isystem entries the first on the command line wins — an order this
-# package cannot control. A plain -I is searched before *every* -isystem, so
-# emit the isolated tree that way and the resolution is pinned regardless.
+# Imported targets pass their include directories as -isystem, and among -isystem
+# entries the first on the command line wins — an order this package cannot
+# control. A plain -I is searched before every -isystem.
+set(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "")
+foreach(_drc_prefix IN LISTS DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
+  if(IS_DIRECTORY "${_drc_prefix}/include")
+    list(APPEND dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "${_drc_prefix}/include")
+  endif()
+endforeach()
+set(DYROS_ROBOT_CONTROLLER_EXTERNAL_INCLUDE_DIRS
+    ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
+
 if(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS)
-  # The directories are contributed by the dependencies' own imported targets
-  # (pinocchio::*, coal::coal, ...), and CMake keeps the first contributor's
-  # SYSTEM-ness when it de-duplicates them — so marking only this package's
-  # target is not enough; every target that carries one has to be marked.
   set(_drc_no_system_targets
       dyros_robot_controller::dyros_robot_controller
-      pinocchio::pinocchio        pinocchio::pinocchio_headers
-      pinocchio::pinocchio_default pinocchio::pinocchio_parsers
-      pinocchio::pinocchio_collision pinocchio::pinocchio_visualizers
-      coal::coal  hpp-fcl::hpp-fcl
       OsqpEigen::OsqpEigen  osqp::osqp  qpOASES::qpOASES  eigenpy::eigenpy)
 
-  set_property(TARGET dyros_robot_controller::dyros_robot_controller
-               APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
-               ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
-
   if(NOT CMAKE_VERSION VERSION_LESS 3.23)
-    # Emits -I instead of -isystem for these targets' interface include dirs.
     foreach(_drc_tgt IN LISTS _drc_no_system_targets)
       if(TARGET ${_drc_tgt})
         set_property(TARGET ${_drc_tgt} PROPERTY IMPORTED_NO_SYSTEM TRUE)
       endif()
-    endforeach()
-  endif()
-
-  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # Belt and braces, and the only option on CMake < 3.23, which cannot turn
-    # off SYSTEM for an imported target: pass the directories again as explicit
-    # -I compile options. GCC/Clang keep -I and -isystem in separate search
-    # chains and always walk the -I chain first, so command-line position is
-    # irrelevant here — this pins the resolution even if a -isystem duplicate
-    # of the same directory is emitted earlier.
-    foreach(_drc_inc IN LISTS dyros_robot_controller_EXTERNAL_INCLUDE_DIRS)
-      set_property(TARGET dyros_robot_controller::dyros_robot_controller
-                   APPEND PROPERTY INTERFACE_COMPILE_OPTIONS "-I${_drc_inc}")
     endforeach()
   endif()
 endif()

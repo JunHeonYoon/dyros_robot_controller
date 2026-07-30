@@ -1,0 +1,36 @@
+/* Linker version script for libdyros_robot_controller.so.
+ *
+ * Exports this project's own API and nothing else. Every symbol from the
+ * statically linked dependencies — pinocchio, coal, and the template
+ * instantiations they produce inside this library's own objects — becomes
+ * local, so they are neither visible to nor interposable by the rest of the
+ * process.
+ *
+ * That is what lets a process load a different pinocchio for its own use.
+ * Without it, two pinocchio builds in one address space (ROS ships its own)
+ * export the same mangled names, the dynamic linker binds each name to
+ * whichever object loaded first, and calls silently cross between two ABIs
+ * whose pinocchio::Model layouts disagree — a std::bad_alloc or a corrupted
+ * heap, with nothing to point at the cause.
+ *
+ * `local: *` is the important half: it is the default-deny that makes the
+ * isolation hold for symbols nobody thought to list.
+ *
+ * The pattern is matched against DEMANGLED names, and it has to be `*drc::*`
+ * rather than `drc::*`: a class needs more than its member functions exported.
+ * Its typeinfo, typeinfo name, vtable, VTT and — because
+ * MobileManipulator::RobotData inherits from two bases — its thunks all
+ * demangle to "typeinfo for drc::...", "vtable for drc::...", "non-virtual
+ * thunk to drc::...", none of which start with "drc::". Leaving them out
+ * produces an undefined `typeinfo for drc::Manipulator::RobotData` the moment
+ * anything dynamic_casts or throws across the boundary. The leading wildcard
+ * also picks up std templates instantiated on drc types, which is harmless.
+ */
+{
+    global:
+        extern "C++" {
+            *drc::*;
+        };
+    local:
+        *;
+};

@@ -16,6 +16,7 @@
 // limitations under the License.
 
 #include "dyros_robot_controller/manipulator/robot_data.h"
+#include "pinocchio_impl.h"
 #include <cmath>
 #include <sstream>
 
@@ -23,12 +24,22 @@ namespace drc
 {
     namespace Manipulator
     {
+        // Out-of-line on purpose: PinocchioData is incomplete in the public header,
+        // so unique_ptr<PinocchioData> can only be created and destroyed here.
+        RobotData::RobotData()
+        : pin_(new PinocchioData())
+        {
+        }
+
+        RobotData::~RobotData() = default;
+
         RobotData::RobotData(const double dt,
                              const std::string& urdf_source,
                              const std::string& srdf_source,
                              const std::string& packages_path,
                              const bool use_xml)
-        : dt_(dt), urdf_path_(urdf_source), srdf_path_(srdf_source), packages_path_(packages_path)
+        : pin_(new PinocchioData()),
+          dt_(dt), urdf_path_(urdf_source), srdf_path_(srdf_source), packages_path_(packages_path)
         {
             if (use_xml)
             {
@@ -39,7 +50,7 @@ namespace drc
                 }
 
                 std::cout << "[dyros_robot_controller] URDF XML loaded successfully!" << std::endl;
-                pinocchio::urdf::buildModelFromXML(urdf_source, model_, /*verbose=*/false);
+                pinocchio::urdf::buildModelFromXML(urdf_source, pin().model, /*verbose=*/false);
             }
             else
             {
@@ -53,10 +64,10 @@ namespace drc
                     std::exit(EXIT_FAILURE);
                 }
 
-                pinocchio::urdf::buildModel(urdf_source, model_, /*verbose=*/false);
+                pinocchio::urdf::buildModel(urdf_source, pin().model, /*verbose=*/false);
             }
 
-            data_ = pinocchio::Data(model_);
+            pin().data = pinocchio::Data(pin().model);
 
             if (use_xml)
             {
@@ -64,13 +75,13 @@ namespace drc
                 if (std::filesystem::exists(packages_path) && std::filesystem::is_directory(packages_path))
                 {
                     std::cout << "[dyros_robot_controller] Package folder loaded successfully!: " << packages_path << std::endl;
-                    pinocchio::urdf::buildGeom(model_, urdf_stream, pinocchio::COLLISION, geom_model_, packages_path);
+                    pinocchio::urdf::buildGeom(pin().model, urdf_stream, pinocchio::COLLISION, pin().geom_model, packages_path);
                 }
                 else
                 {
                     std::clog << "\033[33m" << "[dyros_robot_controller] Packages folder does not exist! : " << "\033[0m" << packages_path << "\033[0m" << std::endl;
                     std::clog << "\033[33m" << "[dyros_robot_controller] Collision model for the robot may not be perfect!" << "\033[0m" << std::endl;
-                    pinocchio::urdf::buildGeom(model_, urdf_stream, pinocchio::COLLISION, geom_model_);
+                    pinocchio::urdf::buildGeom(pin().model, urdf_stream, pinocchio::COLLISION, pin().geom_model);
                 }
             }
             else
@@ -78,24 +89,24 @@ namespace drc
                 if (std::filesystem::exists(packages_path) && std::filesystem::is_directory(packages_path))
                 {
                     std::cout << "[dyros_robot_controller] Package folder loaded successfully!: " << packages_path << std::endl;
-                    pinocchio::urdf::buildGeom(model_, urdf_source, pinocchio::COLLISION, geom_model_, packages_path);
+                    pinocchio::urdf::buildGeom(pin().model, urdf_source, pinocchio::COLLISION, pin().geom_model, packages_path);
                 }
                 else
                 {
                     std::clog << "\033[33m" << "[dyros_robot_controller] Packages folder does not exist! : " << "\033[0m" << packages_path << "\033[0m" << std::endl;
                     std::clog << "\033[33m" << "[dyros_robot_controller] Collision model for the robot may not be perfect!" << "\033[0m" << std::endl;
-                    pinocchio::urdf::buildGeom(model_, urdf_source, pinocchio::COLLISION, geom_model_);
+                    pinocchio::urdf::buildGeom(pin().model, urdf_source, pinocchio::COLLISION, pin().geom_model);
                 }
             }
 
-            geom_model_.addAllCollisionPairs();
+            pin().geom_model.addAllCollisionPairs();
 
             if (use_xml)
             {
                 if (!srdf_source.empty())
                 {
                     std::cout << "[dyros_robot_controller] SRDF XML loaded successfully!" << std::endl;
-                    pinocchio::srdf::removeCollisionPairsFromXML(model_, geom_model_, srdf_source, false/*verbose*/);
+                    pinocchio::srdf::removeCollisionPairsFromXML(pin().model, pin().geom_model, srdf_source, false/*verbose*/);
                 }
                 else
                 {
@@ -108,7 +119,7 @@ namespace drc
                 if (std::filesystem::exists(srdf_source))
                 {
                     std::cout << "[dyros_robot_controller] SRDF file loaded successfully!: " << srdf_source << std::endl;
-                    pinocchio::srdf::removeCollisionPairs(model_, geom_model_, srdf_source);
+                    pinocchio::srdf::removeCollisionPairs(pin().model, pin().geom_model, srdf_source);
                 }
                 else
                 {
@@ -117,26 +128,26 @@ namespace drc
                 }
             }
 
-            geom_data_ = pinocchio::GeometryData(geom_model_);
+            pin().geom_data = pinocchio::GeometryData(pin().geom_model);
 
             // Populate aabb_center / aabb_radius for each geometry object so that
             // the broadphase bounding-sphere filter in getMinDistance() works correctly.
-            for (auto &go : geom_model_.geometryObjects)
+            for (auto &go : pin().geom_model.geometryObjects)
                 go.geometry->computeLocalAABB();
 
-            dof_ = model_.joints.size() - 1; // except world joint
+            dof_ = pin().model.joints.size() - 1; // except world joint
 
             // Initialize joint space state
             q_.setZero(dof_);
             qdot_.setZero(dof_);
 
             // Set joint state limit
-            q_lb_ = model_.lowerPositionLimit;
-            q_ub_ = model_.upperPositionLimit;
-            qdot_lb_ = -model_.velocityLimit;
-            qdot_ub_ = model_.velocityLimit;
-            torque_lb_ = -model_.effortLimit;
-            torque_ub_ = model_.effortLimit;
+            q_lb_ = pin().model.lowerPositionLimit;
+            q_ub_ = pin().model.upperPositionLimit;
+            qdot_lb_ = -pin().model.velocityLimit;
+            qdot_ub_ = pin().model.velocityLimit;
+            torque_lb_ = -pin().model.effortLimit;
+            torque_ub_ = pin().model.effortLimit;
 
             // Initialize joint space dynamics
             M_.setZero(dof_,dof_);
@@ -153,14 +164,14 @@ namespace drc
             root_link_name_.clear();
 
             // Populate pinocchio joint names (skip universe at index 0)
-            joint_names_.reserve(model_.njoints > 0 ? model_.njoints - 1 : 0);
-            for (pinocchio::JointIndex jid = 1; jid < (pinocchio::JointIndex)model_.njoints; ++jid)
-                joint_names_.push_back(model_.names[jid]);
+            joint_names_.reserve(pin().model.njoints > 0 ? pin().model.njoints - 1 : 0);
+            for (pinocchio::JointIndex jid = 1; jid < (pinocchio::JointIndex)pin().model.njoints; ++jid)
+                joint_names_.push_back(pin().model.names[jid]);
 
             // Collect frames
-            for (pinocchio::FrameIndex i = 0; i < model_.frames.size(); ++i)
+            for (pinocchio::FrameIndex i = 0; i < pin().model.frames.size(); ++i)
             {
-                const auto& f = model_.frames[i];
+                const auto& f = pin().model.frames[i];
 
                 // LINK frames (URDF <link>)
                 if (f.type == pinocchio::FrameType::BODY && f.name != "universe")
@@ -190,18 +201,18 @@ namespace drc
         std::string RobotData::getVerbose() const
         {
             std::ostringstream oss;
-            oss << "Total nq = " << model_.nq << '\n'
-                << "Total nv = " << model_.nv << "\n\n";
+            oss << "Total nq = " << pin().model.nq << '\n'
+                << "Total nv = " << pin().model.nv << "\n\n";
             oss << " id | name                 | nq | nv | idx_q | idx_v\n";
             oss << "----+----------------------+----+----+-------+------\n";
-            for (pinocchio::JointIndex id = 1; id < model_.joints.size(); ++id)
+            for (pinocchio::JointIndex id = 1; id < pin().model.joints.size(); ++id)
             {
                 oss << std::setw(3)  << id << " | "
-                    << std::setw(20) << model_.names[id] << " | "
-                    << std::setw(2)  << model_.nqs[id]   << " | "
-                    << std::setw(2)  << model_.nvs[id]   << " | "
-                    << std::setw(5)  << model_.idx_qs[id]<< " | "
-                    << std::setw(4)  << model_.idx_vs[id]<< '\n';
+                    << std::setw(20) << pin().model.names[id] << " | "
+                    << std::setw(2)  << pin().model.nqs[id]   << " | "
+                    << std::setw(2)  << pin().model.nvs[id]   << " | "
+                    << std::setw(5)  << pin().model.idx_qs[id]<< " | "
+                    << std::setw(4)  << pin().model.idx_vs[id]<< '\n';
             }
             return oss.str();
         }
@@ -218,26 +229,26 @@ namespace drc
 
         bool RobotData::updateKinematics(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot)
         {
-            pinocchio::forwardKinematics(model_, data_, q, qdot);
-            pinocchio::updateFramePlacements(model_, data_);
-            pinocchio::computeJointJacobians(model_, data_, q);
-            pinocchio::computeJointJacobiansTimeVariation(model_, data_, q, qdot);
+            pinocchio::forwardKinematics(pin().model, pin().data, q, qdot);
+            pinocchio::updateFramePlacements(pin().model, pin().data);
+            pinocchio::computeJointJacobians(pin().model, pin().data, q);
+            pinocchio::computeJointJacobiansTimeVariation(pin().model, pin().data, q, qdot);
         
             return true;
         }
         
         bool RobotData::updateDynamics(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot)
         {
-            pinocchio::crba(model_, data_, q);
-            pinocchio::computeGeneralizedGravity(model_, data_, q);
-            pinocchio::nonLinearEffects(model_, data_, q, qdot);
+            pinocchio::crba(pin().model, pin().data, q);
+            pinocchio::computeGeneralizedGravity(pin().model, pin().data, q);
+            pinocchio::nonLinearEffects(pin().model, pin().data, q, qdot);
         
             // update joint space dynamics
-            M_ = data_.M;
+            M_ = pin().data.M;
             M_ = M_.selfadjointView<Upper>();  // Only upper triangular part of M_ is computed by pinocchio::crba
             M_inv_ = DyrosMath::PinvCOD(M_);
-            g_ = data_.g;
-            NLE_ = data_.nle;
+            g_ = pin().data.g;
+            NLE_ = pin().data.nle;
             c_ = NLE_ - g_;
         
             return true;
@@ -247,8 +258,8 @@ namespace drc
         // Joint space  
         MatrixXd RobotData::computeMassMatrix(const Eigen::Ref<const VectorXd>& q)
         {      
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::crba(model_, data, q);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::crba(pin().model, data, q);
             data.M = data.M.selfadjointView<Upper>();  // Only upper triangular part of M_ is computed by pinocchio::crba
         
             return data.M;
@@ -256,24 +267,24 @@ namespace drc
         
         VectorXd RobotData::computeGravity(const Eigen::Ref<const VectorXd>& q)
         {      
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::computeGeneralizedGravity(model_, data, q);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::computeGeneralizedGravity(pin().model, data, q);
             
             return data.g;
         }
         
         VectorXd RobotData::computeCoriolis(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot)
         { 
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::computeCoriolisMatrix(model_, data, q, qdot);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::computeCoriolisMatrix(pin().model, data, q, qdot);
         
             return data.C * qdot;
         }
         
         VectorXd RobotData::computeNonlinearEffects(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot)
         {
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::nonLinearEffects(model_, data, q, qdot);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::nonLinearEffects(pin().model, data, q, qdot);
         
             return data.nle;
         }
@@ -281,14 +292,14 @@ namespace drc
         // Task space
         Affine3d RobotData::computePose(const Eigen::Ref<const VectorXd>& q, const std::string& link_name)
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return Affine3d::Identity();
             }
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::framesForwardKinematics(model_, data, q);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::framesForwardKinematics(pin().model, data, q);
             Affine3d link_pose;
             link_pose.matrix() = data.oMf[link_index].toHomogeneousMatrix();
         
@@ -297,7 +308,7 @@ namespace drc
         
         MatrixXd RobotData::computeJacobian(const Eigen::Ref<const VectorXd>& q, const std::string& link_name)
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -305,16 +316,16 @@ namespace drc
             }
             MatrixXd J;
             J.setZero(6,dof_);
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::computeJointJacobians(model_, data, q);
-            pinocchio::computeFrameJacobian(model_, data, q, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, J);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::computeJointJacobians(pin().model, data, q);
+            pinocchio::computeFrameJacobian(pin().model, data, q, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, J);
         
             return J;
         }
         
         MatrixXd RobotData::computeJacobianTimeVariation(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const std::string& link_name)
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -322,9 +333,9 @@ namespace drc
             }
             MatrixXd Jdot;
             Jdot.setZero(6,dof_);
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot);
-            pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
+            pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
         
             return Jdot;
         }
@@ -341,21 +352,21 @@ namespace drc
             MinDistResult result;
             result.setZero(q.size());
         
-            pinocchio::Data data = pinocchio::Data(model_);
-            pinocchio::GeometryData geom_data = pinocchio::GeometryData(geom_model_);
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::GeometryData geom_data = pinocchio::GeometryData(pin().geom_model);
 
-            pinocchio::updateGeometryPlacements(model_, data, geom_model_, geom_data, q);
+            pinocchio::updateGeometryPlacements(pin().model, data, pin().geom_model, geom_data, q);
 
             constexpr double broadphase_margin = 0.3;  // [m]
 
             double minDistance = std::numeric_limits<double>::max();
             int    minPairIdx  = -1;
 
-            for (std::size_t idx = 0; idx < geom_model_.collisionPairs.size(); ++idx)
+            for (std::size_t idx = 0; idx < pin().geom_model.collisionPairs.size(); ++idx)
             {
-                const auto &pair = geom_model_.collisionPairs[idx];
-                const auto &gA   = geom_model_.geometryObjects[pair.first];
-                const auto &gB   = geom_model_.geometryObjects[pair.second];
+                const auto &pair = pin().geom_model.collisionPairs[idx];
+                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
+                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
 
                 const double rA = static_cast<double>(gA.geometry->aabb_radius);
                 const double rB = static_cast<double>(gB.geometry->aabb_radius);
@@ -377,13 +388,13 @@ namespace drc
                     }
                     else
                     {
-                        pinocchio::computeDistance(geom_model_, geom_data, idx);
+                        pinocchio::computeDistance(pin().geom_model, geom_data, idx);
                         pairDist = geom_data.distanceResults[idx].min_distance;
                     }
                 }
                 else
                 {
-                    pinocchio::computeDistance(geom_model_, geom_data, idx);
+                    pinocchio::computeDistance(pin().geom_model, geom_data, idx);
                     pairDist = geom_data.distanceResults[idx].min_distance;
                 }
 
@@ -397,11 +408,11 @@ namespace drc
         
             if (minPairIdx >= 0 && verbose)
             {
-                const auto &pair   = geom_model_.collisionPairs[minPairIdx];
+                const auto &pair   = pin().geom_model.collisionPairs[minPairIdx];
                 const std::string &link1 =
-                    geom_model_.geometryObjects[pair.first].name;
+                    pin().geom_model.geometryObjects[pair.first].name;
                 const std::string &link2 =
-                    geom_model_.geometryObjects[pair.second].name;
+                    pin().geom_model.geometryObjects[pair.second].name;
         
                 std::cout << "[RobotDataBase] Closest links: " << link1
                         << "  <->  " << link2
@@ -410,11 +421,11 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                pinocchio::computeJointJacobians(model_, data, q);
-                const auto &pair  = geom_model_.collisionPairs[minPairIdx];
+                pinocchio::computeJointJacobians(pin().model, data, q);
+                const auto &pair  = pin().geom_model.collisionPairs[minPairIdx];
                 const int geomA = pair.first,  geomB = pair.second;
-                const int jointA = geom_model_.geometryObjects[geomA].parentJoint;
-                const int jointB = geom_model_.geometryObjects[geomB].parentJoint;
+                const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
+                const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
         
                 // Witness points & normal (world frame)
                 const auto &res = geom_data.distanceResults[minPairIdx];
@@ -431,8 +442,8 @@ namespace drc
                 // Joint-space 6 × total_dof Jacobians for the two parent joints
                 MatrixXd J_jointA = MatrixXd::Zero(6, q.size());
                 MatrixXd J_jointB = MatrixXd::Zero(6, q.size());
-                pinocchio::getJointJacobian(model_, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                pinocchio::getJointJacobian(model_, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+                pinocchio::getJointJacobian(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                pinocchio::getJointJacobian(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
         
                 // r = point - joint-origin (world)
                 const Vector3d rA = pA - data.oMi[jointA].translation();
@@ -453,12 +464,12 @@ namespace drc
         
                 if(with_graddot)
                 {
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
         
                     MatrixXd J_jointA_dot = MatrixXd::Zero(6, q.size());
                     MatrixXd J_jointB_dot = MatrixXd::Zero(6, q.size());
-                    pinocchio::getJointJacobianTimeVariation(model_, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                    pinocchio::getJointJacobianTimeVariation(model_, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+                    pinocchio::getJointJacobianTimeVariation(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                    pinocchio::getJointJacobianTimeVariation(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
         
                     const Vector3d pA_dot = JA * qdot;
                     const Vector3d pB_dot = JB * qdot;
@@ -486,7 +497,7 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
                 if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
                 {
                     std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -497,24 +508,24 @@ namespace drc
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
                 dJ_dq.resize(dof_);
-                pinocchio::Data data = pinocchio::Data(model_);
+                pinocchio::Data data = pinocchio::Data(pin().model);
                 
                 for(size_t i=0; i<dof_; ++i)
                 {
                     VectorXd qdot_i = VectorXd::Zero(dof_);
                     qdot_i[i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot_i);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot_i);
                     dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
         
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
                 }
         
                 if(with_graddot)
                 {
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
                     MatrixXd Jdot;
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
                     double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
         
                     MatrixXd JJt_dot = 2 * Jdot* J.transpose();
@@ -550,48 +561,48 @@ namespace drc
 
         int RobotData::getJointQIndex(const std::string& name)
         {
-            pinocchio::JointIndex joint_id = model_.getJointId(name);
+            pinocchio::JointIndex joint_id = pin().model.getJointId(name);
             if (joint_id == 0) return -1;
-            return static_cast<int>(model_.joints[joint_id].idx_q());
+            return static_cast<int>(pin().model.joints[joint_id].idx_q());
         }
 
         int RobotData::getJointVIndex(const std::string& name)
         {
-            pinocchio::JointIndex joint_id = model_.getJointId(name);
+            pinocchio::JointIndex joint_id = pin().model.getJointId(name);
             if (joint_id == 0) return -1;
-            return static_cast<int>(model_.joints[joint_id].idx_v());
+            return static_cast<int>(pin().model.joints[joint_id].idx_v());
         }
 
         // Task space  
         Affine3d RobotData::getPose(const std::string& link_name) const
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return Affine3d::Identity();
             }
             Affine3d link_pose;
-            link_pose.matrix() = data_.oMf[link_index].toHomogeneousMatrix();
+            link_pose.matrix() = pin().data.oMf[link_index].toHomogeneousMatrix();
         
             return link_pose;
         }
         
         MatrixXd RobotData::getJacobian(const std::string& link_name)
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return MatrixXd::Zero(6,dof_);
             }
         
-            return pinocchio::getFrameJacobian(model_, data_, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED);
+            return pinocchio::getFrameJacobian(pin().model, pin().data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED);
         }
         
         MatrixXd RobotData::getJacobianTimeVariation(const std::string& link_name)
         {
-            pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+            pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
             if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -599,7 +610,7 @@ namespace drc
             }
             MatrixXd Jdot;
             Jdot.setZero(6,dof_);
-            pinocchio::getFrameJacobianTimeVariation(model_, data_, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
+            pinocchio::getFrameJacobianTimeVariation(pin().model, pin().data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
         
             return Jdot;
         }
@@ -614,7 +625,7 @@ namespace drc
             MinDistResult result;
             result.setZero(q_.size());
         
-            pinocchio::updateGeometryPlacements(model_, data_, geom_model_, geom_data_, q_);
+            pinocchio::updateGeometryPlacements(pin().model, pin().data, pin().geom_model, pin().geom_data, q_);
 
             // Broadphase filter: skip FCL distance query for pairs whose bounding spheres
             // are more than broadphase_margin apart — set approximate distance instead.
@@ -623,11 +634,11 @@ namespace drc
             double minDistance = std::numeric_limits<double>::max();
             int    minPairIdx  = -1;
 
-            for (std::size_t idx = 0; idx < geom_model_.collisionPairs.size(); ++idx)
+            for (std::size_t idx = 0; idx < pin().geom_model.collisionPairs.size(); ++idx)
             {
-                const auto &pair = geom_model_.collisionPairs[idx];
-                const auto &gA   = geom_model_.geometryObjects[pair.first];
-                const auto &gB   = geom_model_.geometryObjects[pair.second];
+                const auto &pair = pin().geom_model.collisionPairs[idx];
+                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
+                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
 
                 // Bounding-sphere broadphase check (world-frame centre = oMg * aabb_center)
                 // aabb_radius defaults to -1 when not computed — guard against that.
@@ -638,29 +649,29 @@ namespace drc
                 double pairDist;
                 if (aabb_valid)
                 {
-                    const Vector3d posA = geom_data_.oMg[pair.first].act(
+                    const Vector3d posA = pin().geom_data.oMg[pair.first].act(
                         gA.geometry->aabb_center.cast<double>());
-                    const Vector3d posB = geom_data_.oMg[pair.second].act(
+                    const Vector3d posB = pin().geom_data.oMg[pair.second].act(
                         gB.geometry->aabb_center.cast<double>());
                     const double approx_dist = (posA - posB).norm() - rA - rB;
 
                     if (approx_dist > broadphase_margin)
                     {
                         // Far pair: skip full FCL query, use conservative estimate
-                        geom_data_.distanceResults[idx].min_distance = approx_dist;
+                        pin().geom_data.distanceResults[idx].min_distance = approx_dist;
                         pairDist = approx_dist;
                     }
                     else
                     {
-                        pinocchio::computeDistance(geom_model_, geom_data_, idx);
-                        pairDist = geom_data_.distanceResults[idx].min_distance;
+                        pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
+                        pairDist = pin().geom_data.distanceResults[idx].min_distance;
                     }
                 }
                 else
                 {
                     // aabb not initialised — always run full FCL query
-                    pinocchio::computeDistance(geom_model_, geom_data_, idx);
-                    pairDist = geom_data_.distanceResults[idx].min_distance;
+                    pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
+                    pairDist = pin().geom_data.distanceResults[idx].min_distance;
                 }
 
                 if (pairDist < minDistance)
@@ -673,11 +684,11 @@ namespace drc
         
             if (minPairIdx >= 0 && verbose)
             {
-                const auto &pair   = geom_model_.collisionPairs[minPairIdx];
+                const auto &pair   = pin().geom_model.collisionPairs[minPairIdx];
                 const std::string &link1 =
-                    geom_model_.geometryObjects[pair.first].name;
+                    pin().geom_model.geometryObjects[pair.first].name;
                 const std::string &link2 =
-                    geom_model_.geometryObjects[pair.second].name;
+                    pin().geom_model.geometryObjects[pair.second].name;
         
                 std::cout << "[RobotDataBase] Closest links: " << link1
                         << "  <->  " << link2
@@ -691,13 +702,13 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                const auto &pair  = geom_model_.collisionPairs[minPairIdx];
+                const auto &pair  = pin().geom_model.collisionPairs[minPairIdx];
                 const int   geomA = pair.first,  geomB = pair.second;
-                const int   jointA = geom_model_.geometryObjects[geomA].parentJoint;
-                const int   jointB = geom_model_.geometryObjects[geomB].parentJoint;
+                const int   jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
+                const int   jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
         
                 // Witness points & normal (world frame)
-                const auto &res = geom_data_.distanceResults[minPairIdx];
+                const auto &res = pin().geom_data.distanceResults[minPairIdx];
                 const Vector3d pA = res.nearest_points[0];
                 const Vector3d pB = res.nearest_points[1];
                 const Vector3d pB_minus_pA = pB - pA;
@@ -711,12 +722,12 @@ namespace drc
                 // Joint-space 6 × total_dof Jacobians for the two parent joints
                 MatrixXd J_jointA = MatrixXd::Zero(6, q_.size());
                 MatrixXd J_jointB = MatrixXd::Zero(6, q_.size());
-                pinocchio::getJointJacobian(model_, data_, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                pinocchio::getJointJacobian(model_, data_, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+                pinocchio::getJointJacobian(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                pinocchio::getJointJacobian(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
         
                 // r = point - joint-origin (world)
-                const Vector3d rA = pA - data_.oMi[jointA].translation();
-                const Vector3d rB = pB - data_.oMi[jointB].translation();
+                const Vector3d rA = pA - pin().data.oMi[jointA].translation();
+                const Vector3d rB = pB - pin().data.oMi[jointB].translation();
         
                 // Linear part of point Jacobian: Jp = Jv + ω×r
                 auto skew = [](const Vector3d &v)->Matrix3d{
@@ -735,8 +746,8 @@ namespace drc
                 {
                     MatrixXd J_jointA_dot = MatrixXd::Zero(6, q_.size());
                     MatrixXd J_jointB_dot = MatrixXd::Zero(6, q_.size());
-                    pinocchio::getJointJacobianTimeVariation(model_, data_, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                    pinocchio::getJointJacobianTimeVariation(model_, data_, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+                    pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                    pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
         
                     const Vector3d pA_dot = JA * qdot_;
                     const Vector3d pB_dot = JB * qdot_;
@@ -766,7 +777,7 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
                 if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
                 {
                     std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -777,15 +788,15 @@ namespace drc
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
                 dJ_dq.resize(dof_);
-                pinocchio::Data data = pinocchio::Data(model_);
+                pinocchio::Data data = pinocchio::Data(pin().model);
                 
                 for(size_t i=0; i<dof_; ++i)
                 {
                     VectorXd qdot_i = VectorXd::Zero(dof_);
                     qdot_i[i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q_, qdot_i);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q_, qdot_i);
                     dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
                     
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
                 }

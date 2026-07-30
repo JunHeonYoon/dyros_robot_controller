@@ -16,6 +16,7 @@
 // limitations under the License.
 
 #include "dyros_robot_controller/mobile_manipulator/robot_data.h"
+#include "pinocchio_impl.h"   // pin() members; not installed, see the header for why
 
 namespace drc
 {
@@ -72,8 +73,8 @@ namespace drc
                 const int last_virt_idx = joint_idx_.virtual_start + virtual_dof_ - 1;
                 if (last_virt_idx >= 0 && last_virt_idx < static_cast<int>(joint_names_.size()))
                 {
-                    const pinocchio::JointIndex jid = model_.getJointId(joint_names_[last_virt_idx]);
-                    for (const auto& f : model_.frames)
+                    const pinocchio::JointIndex jid = pin().model.getJointId(joint_names_[last_virt_idx]);
+                    for (const auto& f : pin().model.frames)
                     {
                         if (f.type == pinocchio::FrameType::BODY && f.parentJoint == jid)
                         {
@@ -349,7 +350,7 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
                 if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
                 {
                     std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -360,15 +361,15 @@ namespace drc
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
                 dJ_dq.resize(mani_dof_);
-                pinocchio::Data data = pinocchio::Data(model_);
+                pinocchio::Data data = pinocchio::Data(pin().model);
                 
                 for(size_t i=0; i<mani_dof_; ++i)
                 {
                     VectorXd qdot_i = VectorXd::Zero(dof_);
                     qdot_i[joint_idx_.mani_start + i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot_i);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot_i);
                     dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
                     dJ_dq[i] = dJ_dq[i].block(0,joint_idx_.mani_start,6,mani_dof_);
         
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
@@ -379,9 +380,9 @@ namespace drc
                     VectorXd qdot = VectorXd::Zero(dof_);
                     qdot.segment(joint_idx_.mani_start,mani_dof_) = qdot_mani;
         
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q, qdot);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
                     MatrixXd Jdot;
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
                     Jdot = Jdot.block(0,joint_idx_.mani_start,6,mani_dof_);
                     double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
         
@@ -497,7 +498,7 @@ namespace drc
         
             if(with_grad || with_graddot)
             {
-                pinocchio::FrameIndex link_index = model_.getFrameId(link_name);
+                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
                 if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
                 {
                     std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
@@ -508,15 +509,15 @@ namespace drc
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
                 dJ_dq.resize(mani_dof_);
-                pinocchio::Data data = pinocchio::Data(model_);
+                pinocchio::Data data = pinocchio::Data(pin().model);
                 
                 for(size_t i=0; i<mani_dof_; ++i)
                 {
                     VectorXd qdot_i = VectorXd::Zero(dof_);
                     qdot_i[joint_idx_.mani_start + i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(model_, data, q_, qdot_i);
+                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q_, qdot_i);
                     dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(model_, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
+                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
                     dJ_dq[i] = dJ_dq[i].block(0,joint_idx_.mani_start,6,mani_dof_);
         
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
