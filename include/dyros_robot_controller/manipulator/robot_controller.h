@@ -45,7 +45,23 @@ namespace drc
                  * @param robot_data (std::shared_ptr<Manipulator::RobotData>) Shared pointer to the RobotData class.
                  */
                 RobotController(std::shared_ptr<Manipulator::RobotData> robot_data);
-                
+
+                /**
+                 * @brief Select the QP backend used by QPIK, QPID, HQPIK and HQPID.
+                 * @param solver (QP::SolverType) QP::SolverType::OSQP (default) or
+                 *               QP::SolverType::QPOASES.
+                 *
+                 * Only backends compiled into the library can be selected; requesting one
+                 * that is unavailable falls back to the other with a warning. Takes effect
+                 * on the next solve — no controller state is lost.
+                 */
+                virtual void setQPSolver(QP::SolverType solver);
+
+                /**
+                 * @brief QP backend currently used by the QP-based controllers.
+                 */
+                QP::SolverType getQPSolver() const { return qp_solver_; }
+
                 /**
                  * @brief Set joint space PD gains for the manipulator.
                  * @param Kp (Eigen::VectorXd) Proportional gains; its size must same as dof.
@@ -759,6 +775,9 @@ namespace drc
                 // HQP solvers
                 std::unique_ptr<Manipulator::HQPIK> HQP_mani_IK_;
                 std::unique_ptr<Manipulator::HQPID> HQP_mani_ID_;
+
+                // QP backend shared by all four solvers above
+                QP::SolverType qp_solver_ = QP::SolverType::OSQP;
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

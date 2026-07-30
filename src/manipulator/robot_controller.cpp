@@ -62,11 +62,25 @@ namespace drc
             link_ID_Kp_task_.clear();
             link_ID_Kv_task_.clear();
     
-            QP_mani_IK_ = std::make_unique<Manipulator::QPIK>(robot_data_, dt_);
-            QP_mani_ID_ = std::make_unique<Manipulator::QPID>(robot_data_, dt_);
+            QP_mani_IK_ = std::make_unique<Manipulator::QPIK>(robot_data_, dt_, qp_solver_);
+            QP_mani_ID_ = std::make_unique<Manipulator::QPID>(robot_data_, dt_, qp_solver_);
 
-            HQP_mani_IK_ = std::make_unique<Manipulator::HQPIK>(robot_data_, dt_);
-            HQP_mani_ID_ = std::make_unique<Manipulator::HQPID>(robot_data_, dt_);
+            HQP_mani_IK_ = std::make_unique<Manipulator::HQPIK>(robot_data_, dt_, qp_solver_);
+            HQP_mani_ID_ = std::make_unique<Manipulator::HQPID>(robot_data_, dt_, qp_solver_);
+
+            // record what was actually selected, which differs from the request when
+            // the preferred backend was not compiled into this build
+            qp_solver_ = QP_mani_IK_->solverType();
+        }
+
+        void RobotController::setQPSolver(QP::SolverType solver)
+        {
+            if (QP_mani_IK_)  QP_mani_IK_->setSolverType(solver);
+            if (QP_mani_ID_)  QP_mani_ID_->setSolverType(solver);
+            if (HQP_mani_IK_) HQP_mani_IK_->setSolverType(solver);
+            if (HQP_mani_ID_) HQP_mani_ID_->setSolverType(solver);
+
+            qp_solver_ = QP_mani_IK_ ? QP_mani_IK_->solverType() : solver;
         }
 
         void RobotController::setJointGain(const Eigen::Ref<const VectorXd>& Kp, const Eigen::Ref<const VectorXd>& Kv)

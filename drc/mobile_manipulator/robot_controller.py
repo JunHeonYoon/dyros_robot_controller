@@ -18,7 +18,7 @@
 import numpy as np
 import dyros_robot_controller_cpp_wrapper as drc_cpp
 from .robot_data import RobotData
-from drc import TaskSpaceData
+from drc import TaskSpaceData, QPSolverType
 from ._proxy import _ManiCtrlProxy, _MobiCtrlProxy
 
 
@@ -88,6 +88,27 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
     def mobi(self):
         """Return the mobile base controller sub-object proxy."""
         return self._mobi_ctrl_proxy
+
+    def set_qp_solver(self, solver: QPSolverType):
+        """Select the QP backend used by QPIK, QPID, HQPIK and HQPID.
+
+        Args:
+            solver : (QPSolverType) QPSolverType.OSQP (default) or QPSolverType.QPOASES.
+
+        Notes:
+            Only backends compiled into the library can be selected; requesting an
+            unavailable one falls back to the other with a warning. Check with
+            :func:`drc.qp_solver_available`.
+        """
+        super().setQPSolver(drc_cpp.QPSolverType(int(solver)))
+
+    def get_qp_solver(self) -> QPSolverType:
+        """QP backend currently used by the QP-based controllers.
+
+        Returns:
+            (QPSolverType) The active backend.
+        """
+        return QPSolverType(int(super().getQPSolver()))
 
     def set_manipulator_joint_gain(self, 
                                    kp: np.ndarray | None = None, 

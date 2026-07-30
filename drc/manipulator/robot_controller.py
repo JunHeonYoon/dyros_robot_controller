@@ -18,7 +18,7 @@
 import numpy as np
 import dyros_robot_controller_cpp_wrapper as drc_cpp
 from .robot_data import RobotData
-from drc import TaskSpaceData
+from drc import TaskSpaceData, QPSolverType
 
 
 def _as_vector(value, name: str, size: int) -> np.ndarray:
@@ -63,6 +63,27 @@ class RobotController(drc_cpp.ManipulatorRobotController):
         self._robot_data = robot_data
         self._dt = float(self._robot_data.get_dt())
         super().__init__(self._robot_data)
+
+    def set_qp_solver(self, solver: QPSolverType):
+        """Select the QP backend used by QPIK, QPID, HQPIK and HQPID.
+
+        Args:
+            solver : (QPSolverType) QPSolverType.OSQP (default) or QPSolverType.QPOASES.
+
+        Notes:
+            Only backends compiled into the library can be selected; requesting an
+            unavailable one falls back to the other with a warning. Check with
+            :func:`drc.qp_solver_available`.
+        """
+        super().setQPSolver(drc_cpp.QPSolverType(int(solver)))
+
+    def get_qp_solver(self) -> QPSolverType:
+        """QP backend currently used by the QP-based controllers.
+
+        Returns:
+            (QPSolverType) The active backend.
+        """
+        return QPSolverType(int(super().getQPSolver()))
 
     def set_joint_gain(self, 
                        kp: np.ndarray | None = None, 

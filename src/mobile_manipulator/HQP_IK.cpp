@@ -31,8 +31,9 @@ namespace MobileManipulator
 HQP_IK_base::HQP_IK_base(std::shared_ptr<MobileManipulator::RobotData> robot_data,
                            const double dt,
                            const int neqc,
-                           const int nshared_ineq)
-: QP::QPBase(), robot_data_(robot_data), dt_(dt), nshared_ineq_(nshared_ineq)
+                           const int nshared_ineq,
+                           QP::SolverType solver)
+: QP::QPBase(solver), robot_data_(robot_data), dt_(dt), nshared_ineq_(nshared_ineq)
 {
     if (dt_ <= 1e-9)
         std::cerr << "[HQP_IK_base] WARNING: constructed with dt=" << dt_ << std::endl;
@@ -196,8 +197,8 @@ void HQP_IK_base::setCost()
 
 void HQP_IK_base::setBoundConstraint()
 {
-    l_bound_ds_.setConstant(nbc_, -OSQP_INFTY);
-    u_bound_ds_.setConstant(nbc_,  OSQP_INFTY);
+    l_bound_ds_.setConstant(nbc_, -QP::DRC_QP_INFTY);
+    u_bound_ds_.setConstant(nbc_,  QP::DRC_QP_INFTY);
 
     const int mani_start = robot_data_->getJointIndex().mani_start;
 
@@ -223,8 +224,8 @@ void HQP_IK_base::setBoundConstraint()
 void HQP_IK_base::setIneqConstraint()
 {
     A_ineq_ds_.setZero(nineqc_, nx_);
-    l_ineq_ds_.setConstant(nineqc_, -OSQP_INFTY);
-    u_ineq_ds_.setConstant(nineqc_,  OSQP_INFTY);
+    l_ineq_ds_.setConstant(nineqc_, -QP::DRC_QP_INFTY);
+    u_ineq_ds_.setConstant(nineqc_,  QP::DRC_QP_INFTY);
 
     if (nshared_ineq_ > 0 && shared_ineq_.A.rows() == nshared_ineq_)
     {
@@ -262,8 +263,9 @@ void HQP_IK_base::setEqConstraint()
 //  HQPIK
 // =============================================================================
 
-HQPIK::HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt)
-: robot_data_(robot_data), dt_(dt)
+HQPIK::HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
+                       QP::SolverType solver)
+: robot_data_(robot_data), dt_(dt), qp_solver_(solver)
 {
     actuator_dof_ = robot_data_->getActuatorDof();
     mani_dof_     = robot_data_->getManipulatorDof();
@@ -314,7 +316,7 @@ void HQPIK::initializeLevels(const std::vector<std::map<std::string, Vector6d>>&
     int accumulated_eq_rows = 0;
     for (const auto& level : tasks)
     {
-        qp_levels_.push_back(std::make_unique<HQP_IK_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_));
+        qp_levels_.push_back(std::make_unique<HQP_IK_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_, qp_solver_));
         accumulated_eq_rows += static_cast<int>(6 * level.size());
     }
 }
@@ -327,8 +329,8 @@ SharedIneqData HQPIK::computeSharedConstraints()
 
     SharedIneqData data;
     data.A.setZero(nshared_ineq_, actuator_dof_);
-    data.l.setConstant(nshared_ineq_, -OSQP_INFTY);
-    data.u.setConstant(nshared_ineq_,  OSQP_INFTY);
+    data.l.setConstant(nshared_ineq_, -QP::DRC_QP_INFTY);
+    data.u.setConstant(nshared_ineq_,  QP::DRC_QP_INFTY);
 
     // Embed row-range info so HQP_IK_base::setIneqConstraint() can assign slack columns
     data.q_mani_min_start = si_index_.con_q_mani_min_start;  data.q_mani_min_size = si_index_.con_q_mani_min_size;
@@ -379,7 +381,7 @@ SharedIneqData HQPIK::computeSharedConstraints()
         }
         data.A.block(si_index_.con_sel_col_start, mani_start_act, 1, mani_dof_) = col_grad_filtered_.transpose();
         data.l(si_index_.con_sel_col_start)                                      = -alpha * (min_dist_res.distance - 0.01);
-        data.u(si_index_.con_sel_col_start)                                      = OSQP_INFTY;
+        data.u(si_index_.con_sel_col_start)                                      = QP::DRC_QP_INFTY;
     }
     else
     {
@@ -395,7 +397,7 @@ SharedIneqData HQPIK::computeSharedConstraints()
     //     const double eps_sing = 0.01;
     //     data.A.block(si_index_.con_sing_start, mani_start_act, 1, mani_dof_) = sing_grad.transpose();
     //     data.l(si_index_.con_sing_start) = -alpha * (mani.manipulability - eps_sing);
-    //     data.u(si_index_.con_sing_start) = OSQP_INFTY;
+    //     data.u(si_index_.con_sing_start) = QP::DRC_QP_INFTY;
     // }
 
     // Mobile base velocity limit (hard — no slack): J_mobile * eta_mobi in [-vel_limit, +vel_limit]

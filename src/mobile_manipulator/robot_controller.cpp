@@ -73,10 +73,27 @@ namespace drc
             link_ID_Kp_task_.clear();
             link_ID_Kv_task_.clear();
 
-            QP_moma_IK_ = std::make_unique<MobileManipulator::QPIK>(robot_data_, dt_);
-            QP_moma_ID_ = std::make_unique<MobileManipulator::QPID>(robot_data_, dt_);
-            HQP_moma_IK_ = std::make_unique<MobileManipulator::HQPIK>(robot_data_, dt_);
-            HQP_moma_ID_ = std::make_unique<MobileManipulator::HQPID>(robot_data_, dt_);
+            QP_moma_IK_ = std::make_unique<MobileManipulator::QPIK>(robot_data_, dt_, qp_solver_);
+            QP_moma_ID_ = std::make_unique<MobileManipulator::QPID>(robot_data_, dt_, qp_solver_);
+            HQP_moma_IK_ = std::make_unique<MobileManipulator::HQPIK>(robot_data_, dt_, qp_solver_);
+            HQP_moma_ID_ = std::make_unique<MobileManipulator::HQPID>(robot_data_, dt_, qp_solver_);
+
+            // record what was actually selected, which differs from the request when
+            // the preferred backend was not compiled into this build
+            qp_solver_ = QP_moma_IK_->solverType();
+        }
+
+        void RobotController::setQPSolver(QP::SolverType solver)
+        {
+            if (QP_moma_IK_)  QP_moma_IK_->setSolverType(solver);
+            if (QP_moma_ID_)  QP_moma_ID_->setSolverType(solver);
+            if (HQP_moma_IK_) HQP_moma_IK_->setSolverType(solver);
+            if (HQP_moma_ID_) HQP_moma_ID_->setSolverType(solver);
+
+            // keep the arm-only controller exposed as `mani` on the same backend
+            if (mani_ctrl_) mani_ctrl_->setQPSolver(solver);
+
+            qp_solver_ = QP_moma_IK_ ? QP_moma_IK_->solverType() : solver;
         }
 
         void RobotController::setManipulatorJointGain(const Eigen::Ref<const VectorXd>& Kp, const Eigen::Ref<const VectorXd>& Kv)

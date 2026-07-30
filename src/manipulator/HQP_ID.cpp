@@ -31,8 +31,9 @@ namespace Manipulator
 HQP_ID_base::HQP_ID_base(std::shared_ptr<Manipulator::RobotData> robot_data,
                            const double dt,
                            const int neqc,
-                           const int nshared_ineq)
-: QP::QPBase(), robot_data_(robot_data), dt_(dt), nshared_ineq_(nshared_ineq)
+                           const int nshared_ineq,
+                           QP::SolverType solver)
+: QP::QPBase(solver), robot_data_(robot_data), dt_(dt), nshared_ineq_(nshared_ineq)
 {
     if (dt_ <= 1e-9)
         std::cerr << "[HQP_ID_base] WARNING: constructed with dt=" << dt_ << std::endl;
@@ -223,8 +224,8 @@ void HQP_ID_base::setCost()
 
 void HQP_ID_base::setBoundConstraint()
 {
-    l_bound_ds_.setConstant(nbc_, -OSQP_INFTY);
-    u_bound_ds_.setConstant(nbc_,  OSQP_INFTY);
+    l_bound_ds_.setConstant(nbc_, -QP::DRC_QP_INFTY);
+    u_bound_ds_.setConstant(nbc_,  QP::DRC_QP_INFTY);
 
     // torque limits
     const auto torque_lim = robot_data_->getJointEffortLimit();
@@ -243,8 +244,8 @@ void HQP_ID_base::setBoundConstraint()
 void HQP_ID_base::setIneqConstraint()
 {
     A_ineq_ds_.setZero(nineqc_, nx_);
-    l_ineq_ds_.setConstant(nineqc_, -OSQP_INFTY);
-    u_ineq_ds_.setConstant(nineqc_,  OSQP_INFTY);
+    l_ineq_ds_.setConstant(nineqc_, -QP::DRC_QP_INFTY);
+    u_ineq_ds_.setConstant(nineqc_,  QP::DRC_QP_INFTY);
 
     if (nshared_ineq_ > 0 && shared_ineq_.A.rows() == nshared_ineq_)
     {
@@ -294,8 +295,9 @@ void HQP_ID_base::setEqConstraint()
 //  HQPID
 // =============================================================================
 
-HQPID::HQPID(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt)
-: robot_data_(robot_data), dt_(dt)
+HQPID::HQPID(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt,
+                       QP::SolverType solver)
+: robot_data_(robot_data), dt_(dt), qp_solver_(solver)
 {
     joint_dof_ = robot_data_->getDof();
 
@@ -343,7 +345,7 @@ void HQPID::initializeLevels(const std::vector<std::map<std::string, Vector6d>>&
     int accumulated_eq_rows = 0;
     for (const auto& level : tasks)
     {
-        qp_levels_.push_back(std::make_unique<HQP_ID_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_));
+        qp_levels_.push_back(std::make_unique<HQP_ID_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_, qp_solver_));
         accumulated_eq_rows += static_cast<int>(6 * level.size());
     }
 }
@@ -354,8 +356,8 @@ SharedIneqDataID HQPID::computeSharedConstraints()
 
     SharedIneqDataID data;
     data.A.setZero(nshared_ineq_, n);  // qddot columns only (slack columns added per-level)
-    data.l.setConstant(nshared_ineq_, -OSQP_INFTY);
-    data.u.setConstant(nshared_ineq_,  OSQP_INFTY);
+    data.l.setConstant(nshared_ineq_, -QP::DRC_QP_INFTY);
+    data.u.setConstant(nshared_ineq_,  QP::DRC_QP_INFTY);
 
     // Embed row-range info so HQP_ID_base::setIneqConstraint() can assign slack columns
     data.q_min_start    = si_index_.con_q_min_start;    data.q_min_size    = si_index_.con_q_min_size;

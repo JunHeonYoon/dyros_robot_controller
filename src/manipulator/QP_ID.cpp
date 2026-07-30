@@ -22,8 +22,9 @@ namespace drc
 {
     namespace Manipulator
     {
-        QPID::QPID(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt)
-        : QP::QPBase(), robot_data_(robot_data), dt_(dt)
+        QPID::QPID(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt,
+                     QP::SolverType solver)
+        : QP::QPBase(solver), robot_data_(robot_data), dt_(dt)
         {
             joint_dof_ = robot_data_->getDof();
        
@@ -180,8 +181,8 @@ namespace drc
     
         void QPID::setBoundConstraint()    
         {
-            l_bound_ds_.setConstant(nbc_,-OSQP_INFTY);
-            u_bound_ds_.setConstant(nbc_,OSQP_INFTY);
+            l_bound_ds_.setConstant(nbc_,-QP::DRC_QP_INFTY);
+            u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
             const auto torque_limit = robot_data_->getJointEffortLimit();
             
@@ -201,8 +202,8 @@ namespace drc
         void QPID::setIneqConstraint()    
         {
             A_ineq_ds_.setZero(nineqc_, nx_);
-            l_ineq_ds_.setConstant(nineqc_,-OSQP_INFTY);
-            u_ineq_ds_.setConstant(nineqc_,OSQP_INFTY);
+            l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
+            u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
     
             const double alpha = 100.;
     

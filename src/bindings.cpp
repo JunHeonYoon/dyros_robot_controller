@@ -866,6 +866,17 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .value("Caster",       Mobile::DriveType::Caster)
         .export_values();
 
+    bp::enum_<QP::SolverType>("QPSolverType")
+        .value("OSQP",    QP::SolverType::OSQP)
+        .value("QPOASES", QP::SolverType::QPOASES)
+        .export_values();
+
+    // Which backends this build actually contains, so Python can check before
+    // asking for one (an unavailable choice falls back with a warning).
+    bp::def("qp_solver_available", +[](QP::SolverType t){ return QP::isSolverAvailable(t); },
+            (bp::arg("solver")),
+            "True if the given QPSolverType was compiled into this build.");
+
     bp::class_<Mobile::KinematicParam>("KinematicParam")
         .def(bp::init<>())
         .def_readwrite("type",                  &Mobile::KinematicParam::type)
@@ -1062,6 +1073,8 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("VelocityCommand",   &MO_RC::VelocityCommand);
 
     bp::class_<MN_RC, boost::noncopyable >("ManipulatorRobotController", bp::init<std::shared_ptr<MN_RD>>())
+        .def("setQPSolver",                                                                  &MN_RC::setQPSolver)
+        .def("getQPSolver",                                                                  &MN_RC::getQPSolver)
         .def("setJointGain",                                                                                                                                          &MN_RC::setJointGain)
         .def("setJointKpGain",                                                                                                                                        &MN_RC::setJointKpGain)
         .def("setJointKvGain",                                                                                                                                        &MN_RC::setJointKvGain)
@@ -1131,6 +1144,8 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
     typedef VectorXd (MN_RC::*CLIKStep1)(const Affine3d&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&, const std::string&);
 
     bp::class_<MM_RC, boost::noncopyable>("MobileManipulatorRobotController", bp::init<std::shared_ptr<MM_RD>>())
+        .def("setQPSolver",                                                                  &MM_RC::setQPSolver)
+        .def("getQPSolver",                                                                  &MM_RC::getQPSolver)
         .def("setManipulatorJointGain",                                                                                      &MM_RC::setManipulatorJointGain)
         .def("setManipulatorJointKpGain",                                                                                    &MM_RC::setManipulatorJointKpGain)
         .def("setManipulatorJointKvGain",                                                                                    &MM_RC::setManipulatorJointKvGain)

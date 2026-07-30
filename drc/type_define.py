@@ -26,7 +26,29 @@ class DriveType(IntEnum):
     Differential = int(drc_cpp.DriveType.Differential)
     Mecanum      = int(drc_cpp.DriveType.Mecanum)
     Caster       = int(drc_cpp.DriveType.Caster)
-    
+
+class QPSolverType(IntEnum):
+    """Enum class defining the QP solver backend used by the QP-based controllers.
+
+    Both backends are optional at build time; use :func:`qp_solver_available` to
+    check whether one was compiled in. OSQP is the default.
+    """
+
+    OSQP    = int(drc_cpp.QPSolverType.OSQP)
+    QPOASES = int(drc_cpp.QPSolverType.QPOASES)
+
+def qp_solver_available(solver: QPSolverType) -> bool:
+    """Whether the given QP backend was compiled into this build.
+
+    Args:
+        solver : (QPSolverType) Backend to test.
+
+    Returns:
+        (bool) True if that backend is available.
+    """
+    return bool(drc_cpp.qp_solver_available(drc_cpp.QPSolverType(int(solver))))
+
+
 class KinematicParam:
     """
     Kinematic parameters for a mobile robot base.

@@ -17,6 +17,9 @@
 
 #pragma once
 #include <Eigen/Dense>
+#include <algorithm>
+#include <cctype>
+#include <string>
 
 #include "suhan_benchmark.h"
 
@@ -30,6 +33,54 @@ namespace drc
          * @brief Selectable QP solver backend.
          */
         enum class SolverType { OSQP, QPOASES };
+
+
+        /**
+         * @brief Whether a backend was compiled into this build.
+         *
+         * Both backends are optional at configure time: CMake defines DRC_USE_OSQP
+         * and/or DRC_USE_QPOASES depending on what it found, and requires at least
+         * one of them. Code that lets the user pick a backend must consult this
+         * before instantiating one.
+         * @param type (SolverType) Backend to test.
+         * @return (bool) True if that backend is available in this build.
+         */
+        inline bool isSolverAvailable(SolverType type)
+        {
+#ifdef DRC_USE_OSQP
+            if (type == SolverType::OSQP) return true;
+#endif
+#ifdef DRC_USE_QPOASES
+            if (type == SolverType::QPOASES) return true;
+#endif
+            (void)type;
+            return false;
+        }
+
+        /**
+         * @brief Lower-case name of a backend ("osqp" / "qpoases").
+         */
+        inline const char* toString(SolverType type)
+        {
+            return (type == SolverType::OSQP) ? "osqp" : "qpoases";
+        }
+
+        /**
+         * @brief Parse a backend name, case-insensitively.
+         * @param name (std::string) "osqp" or "qpoases".
+         * @param out  (SolverType) Set to the parsed value on success, untouched otherwise.
+         * @return (bool) True if the name was recognised.
+         */
+        inline bool solverTypeFromString(const std::string &name, SolverType &out)
+        {
+            std::string lowered = name;
+            std::transform(lowered.begin(), lowered.end(), lowered.begin(),
+                           [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+
+            if (lowered == "osqp")    { out = SolverType::OSQP;    return true; }
+            if (lowered == "qpoases") { out = SolverType::QPOASES; return true; }
+            return false;
+        }
 
         /**
          * @brief Backend-independent "infinite" bound used when a constraint is one-sided.

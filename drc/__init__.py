@@ -15,7 +15,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from drc.type_define import DriveType, KinematicParam, JointIndex, ActuatorIndex, TaskSpaceData
+from drc.type_define import DriveType, KinematicParam, JointIndex, ActuatorIndex, TaskSpaceData, QPSolverType, qp_solver_available
 import drc.mobile
 import drc.manipulator
 import drc.mobile_manipulator

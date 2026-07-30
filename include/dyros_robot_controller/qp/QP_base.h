@@ -51,61 +51,61 @@ namespace drc
         {
             public:
                 /**
-                 * @brief Constructor. Selects the default backend (OSQP if available, else qpOASES).
+                 * @brief Constructor.
+                 * @param solver (SolverType) Backend to solve with. Defaults to
+                 *               SolverType::OSQP; pass SolverType::QPOASES to use qpOASES.
                  *
-                 * The default can be overridden at runtime via the DRC_QP_SOLVER environment
-                 * variable (e.g. DRC_QP_SOLVER=qpoases), which is convenient for switching the
-                 * solver in pre-built binaries such as the examples without code changes.
+                 * If the requested backend was not compiled into this build, the other one
+                 * is used instead and a warning is emitted — at least one is guaranteed to
+                 * exist, since CMake fails the configure step when neither is found.
                  */
-                QPBase()
+                explicit QPBase(SolverType solver = SolverType::OSQP)
                 {
-#ifdef DRC_USE_OSQP
-                    setSolverType("osqp");
-#else
-                    setSolverType("qpoases");
-#endif
-                    if (const char* env = std::getenv("DRC_QP_SOLVER"))
-                        setSolverType(env);
+                    setSolverType(solver);
                 }
                 virtual ~QPBase() = default;
                 /**
                  * @brief Select the underlying QP solver backend.
-                 * @param solver_name (std::string) "osqp" (default) or "qpoases" (case-insensitive).
+                 * @param solver (SolverType) SolverType::OSQP or SolverType::QPOASES.
                  *
                  * Switching the backend instantiates the corresponding solver so the next
-                 * solveQP() call performs a clean (cold-started) setup. If the requested
-                 * backend was not compiled in (configure with -DDRC_USE_OSQP=ON /
-                 * -DDRC_USE_QPOASES=ON), the current backend is kept and a warning emitted.
+                 * solveQP() call performs a clean (cold-started) setup. Requesting a backend
+                 * that was not compiled in falls back to the one that was, with a warning.
+                 */
+                void setSolverType(SolverType solver)
+                {
+                    if (!isSolverAvailable(solver))
+                    {
+                        const SolverType fallback = (solver == SolverType::OSQP)
+                                                  ? SolverType::QPOASES : SolverType::OSQP;
+                        std::cerr << "[QP] WARNING: '" << toString(solver)
+                                  << "' backend was not compiled into this build; using '"
+                                  << toString(fallback) << "' instead" << std::endl;
+                        solver = fallback;
+                    }
+
+                    if (backend_ && solver_type_ == solver) return;
+                    solver_type_ = solver;
+
+#ifdef DRC_USE_OSQP
+                    if (solver == SolverType::OSQP) { backend_.reset(new OsqpBackend()); return; }
+#endif
+#ifdef DRC_USE_QPOASES
+                    if (solver == SolverType::QPOASES) { backend_.reset(new QpoasesBackend()); return; }
+#endif
+                }
+                /**
+                 * @brief Select the underlying QP solver backend by name.
+                 * @param solver_name (std::string) "osqp" or "qpoases" (case-insensitive).
+                 *
+                 * An unrecognised name leaves the current backend untouched.
                  */
                 void setSolverType(const std::string &solver_name)
                 {
-                    std::string name = solver_name;
-                    std::transform(name.begin(), name.end(), name.begin(),
-                                   [](unsigned char c){ return std::tolower(c); });
-
-                    if (name == "osqp")
+                    SolverType parsed;
+                    if (solverTypeFromString(solver_name, parsed))
                     {
-#ifdef DRC_USE_OSQP
-                        if (backend_ && solver_type_ == SolverType::OSQP) return;
-                        solver_type_ = SolverType::OSQP;
-                        backend_.reset(new OsqpBackend());
-#else
-                        std::cerr << "[QP] WARNING: OSQP backend not compiled in "
-                                     "(reconfigure with -DDRC_USE_OSQP=ON); keeping current backend"
-                                  << std::endl;
-#endif
-                    }
-                    else if (name == "qpoases")
-                    {
-#ifdef DRC_USE_QPOASES
-                        if (backend_ && solver_type_ == SolverType::QPOASES) return;
-                        solver_type_ = SolverType::QPOASES;
-                        backend_.reset(new QpoasesBackend());
-#else
-                        std::cerr << "[QP] WARNING: qpOASES backend not compiled in "
-                                     "(reconfigure with -DDRC_USE_QPOASES=ON); keeping current backend"
-                                  << std::endl;
-#endif
+                        setSolverType(parsed);
                     }
                     else
                     {
@@ -113,6 +113,10 @@ namespace drc
                                   << "', keeping current backend" << std::endl;
                     }
                 }
+                /**
+                 * @brief Currently selected backend.
+                 */
+                SolverType solverType() const { return solver_type_; }
                 /**
                  * @brief Name of the currently selected backend ("osqp" / "qpoases").
                  */
@@ -299,7 +303,7 @@ namespace drc
                 SuhanBenchmark timer_;          // Timer for benchmarking
                 TimeDuration time_status_;      // Time durations structure for the QP solving process
 
-                SolverType solver_type_;        // Selected QP backend (OSQP / qpOASES)
+                SolverType solver_type_ = SolverType::OSQP; // Selected QP backend (OSQP / qpOASES)
                 double time_limit_ = 3e-4;      // Per-solve time budget [s], shared by both backends
                 std::unique_ptr<QPSolverBackend> backend_; // Active solver backend
         };

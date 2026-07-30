@@ -22,8 +22,9 @@ namespace drc
 {
     namespace MobileManipulator
     {
-        QPID::QPID(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt)
-        : QP::QPBase(), robot_data_(robot_data), dt_(dt)
+        QPID::QPID(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
+                     QP::SolverType solver)
+        : QP::QPBase(solver), robot_data_(robot_data), dt_(dt)
         {
             actuator_dof_ = robot_data_->getActuatorDof();
             mani_dof_ = robot_data_->getManipulatorDof();
@@ -217,8 +218,8 @@ namespace drc
     
         void QPID::setBoundConstraint()    
         {
-            l_bound_ds_.setConstant(nbc_,-OSQP_INFTY);
-            u_bound_ds_.setConstant(nbc_,OSQP_INFTY);
+            l_bound_ds_.setConstant(nbc_,-QP::DRC_QP_INFTY);
+            u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
             // for slack
             l_bound_ds_.segment(si_index_.slack_q_mani_min_start,si_index_.slack_q_mani_min_size).setZero();
@@ -236,8 +237,8 @@ namespace drc
         void QPID::setIneqConstraint()    
         {
             A_ineq_ds_.setZero(nineqc_, nx_);
-            l_ineq_ds_.setConstant(nineqc_,-OSQP_INFTY);
-            u_ineq_ds_.setConstant(nineqc_,OSQP_INFTY);
+            l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
+            u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
 
             const double alpha = 100.;
     

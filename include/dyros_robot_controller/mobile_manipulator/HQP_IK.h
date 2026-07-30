@@ -36,7 +36,7 @@ namespace drc
          *
          * A has (nshared × actuator_dof) columns covering only the eta decision variables.
          * The slack columns are added per-level inside HQP_IK_base::setIneqConstraint()
-         * using the embedded row-range fields. Inactive rows have l = -OSQP_INFTY, u = +OSQP_INFTY, A.row = 0.
+         * using the embedded row-range fields. Inactive rows have l = -QP::DRC_QP_INFTY, u = +QP::DRC_QP_INFTY, A.row = 0.
          * The base_vel rows have no slack (hard constraint, bounded on both sides).
          *
          * Row layout (nshared = 2*mani_dof + 2 + 3):
@@ -90,11 +90,14 @@ namespace drc
                  * @param neqc (int) Total equality constraint rows from all higher-priority levels
                  *                   (= sum of 6 * tasks_per_level for levels 0..k-1).
                  * @param nshared_ineq (int) Number of shared inequality constraint rows supplied by HQPIK.
+                 * @param solver (QP::SolverType) QP backend to use. Defaults to
+                 *               QP::SolverType::OSQP; pass QP::SolverType::QPOASES for qpOASES.
                  */
                 HQP_IK_base(std::shared_ptr<MobileManipulator::RobotData> robot_data,
                              const double dt,
                              const int neqc,
-                             const int nshared_ineq);
+                             const int nshared_ineq,
+                             QP::SolverType solver = QP::SolverType::OSQP);
 
                 /**
                  * @brief Set the desired task space velocity for the link.
@@ -287,8 +290,30 @@ namespace drc
                  * @brief Constructor.
                  * @param robot_data (std::shared_ptr<MobileManipulator::RobotData>) Shared pointer to the RobotData class.
                  * @param dt (double) Control loop time step in seconds.
+                 * @param solver (QP::SolverType) QP backend used by every priority
+                 *               level. Defaults to QP::SolverType::OSQP.
                  */
-                HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt);
+                HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
+                      QP::SolverType solver = QP::SolverType::OSQP);
+
+                /**
+                 * @brief Select the QP backend used by every priority level.
+                 * @param solver (QP::SolverType) QP::SolverType::OSQP or QP::SolverType::QPOASES.
+                 *
+                 * Applies to the levels currently allocated and to any level rebuilt
+                 * later when the task hierarchy changes.
+                 */
+                void setSolverType(QP::SolverType solver)
+                {
+                    qp_solver_ = solver;
+                    for (auto &level : qp_levels_)
+                        if (level) level->setSolverType(solver);
+                }
+
+                /**
+                 * @brief Currently selected QP backend.
+                 */
+                QP::SolverType solverType() const { return qp_solver_; }
 
                 /**
                  * @brief Set task tracking weights only.
@@ -386,6 +411,7 @@ namespace drc
                 int    nshared_ineq_;  // total shared inequality rows = sum of si_index_ sizes
 
                 std::vector<std::unique_ptr<HQP_IK_base>> qp_levels_;
+                QP::SolverType qp_solver_ = QP::SolverType::OSQP; // backend handed to every level
                 std::vector<int> task_structure_;  // task count per level; change detection
                 std::vector<std::map<std::string, Vector6d>> tasks_;  // stored by setDesiredTaskVel()
 
