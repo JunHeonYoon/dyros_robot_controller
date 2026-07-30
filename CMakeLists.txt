@@ -24,9 +24,53 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 add_compile_options(-O3)
 
-# Embed RPATH so installed .so files find libdyros_robot_controller without LD_LIBRARY_PATH
+# ── Isolated third-party tree (produced by ./install.sh) ─────────────────────
+# install.sh builds each dependency into externals/install/<pkg> so that this
+# project never links against the copies already present on the machine (e.g.
+# the robotpkg tree under /opt/openrobots). Those prefixes are put in front of
+# CMAKE_PREFIX_PATH here, and are re-exported in the package config file so
+# that downstream users resolve the very same builds.
+option(DRC_USE_EXTERNALS
+  "Prefer the isolated third-party tree in DRC_EXTERNALS_DIR over system packages" ON)
+set(DRC_EXTERNALS_DIR "${PROJECT_SOURCE_DIR}/externals/install"
+  CACHE PATH "Root of the isolated third-party install tree created by install.sh")
+
+set(DRC_EXTERNAL_PREFIXES "")
+if(DRC_USE_EXTERNALS AND IS_DIRECTORY "${DRC_EXTERNALS_DIR}")
+  foreach(_drc_pkg osqp osqp-eigen qpoases eigenpy coal pinocchio)
+    if(IS_DIRECTORY "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
+      list(APPEND DRC_EXTERNAL_PREFIXES "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
+      string(TOUPPER "${_drc_pkg}" _drc_pkg_upper)
+      string(REPLACE "-" "_" _drc_pkg_upper "${_drc_pkg_upper}")
+      set(DRC_EXT_${_drc_pkg_upper} "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
+    endif()
+  endforeach()
+endif()
+
+if(DRC_EXTERNAL_PREFIXES)
+  set(CMAKE_PREFIX_PATH ${DRC_EXTERNAL_PREFIXES} ${CMAKE_PREFIX_PATH})
+  message(STATUS "[${PROJECT_NAME}] isolated externals: ${DRC_EXTERNAL_PREFIXES}")
+else()
+  message(STATUS "[${PROJECT_NAME}] no isolated externals found, using system packages")
+endif()
+
+# Embed RPATH so installed .so files find libdyros_robot_controller and the
+# isolated dependencies without LD_LIBRARY_PATH
 set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib")
+foreach(_drc_prefix IN LISTS DRC_EXTERNAL_PREFIXES)
+  list(APPEND CMAKE_INSTALL_RPATH "${_drc_prefix}/lib")
+endforeach()
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+# Emit DT_RPATH rather than DT_RUNPATH. CMake's default (--enable-new-dtags)
+# produces DT_RUNPATH, which the loader consults only AFTER LD_LIBRARY_PATH;
+# since libosqp.so / libOsqpEigen.so / libeigenpy.so all have an unversioned
+# SONAME, any same-named copy on LD_LIBRARY_PATH (/opt/ros/*/lib, /usr/local/lib,
+# /opt/openrobots/lib, ...) would be loaded instead of the one this library was
+# linked against. DT_RPATH is searched first and keeps the resolution pinned.
+if(UNIX AND NOT APPLE)
+  set(DRC_DTAGS_LINK_OPTION "LINKER:--disable-new-dtags")
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
 find_package(Boost   REQUIRED COMPONENTS python${Python3_VERSION_MAJOR}${Python3_VERSION_MINOR})
@@ -50,12 +94,34 @@ else()
   message(STATUS "dyros_robot_controller: OSQP backend disabled (osqp-eigen not found)")
 endif()
 
-# qpOASES: an explicit -DqpOASES_ROOT (or env) wins so a known-good (PIC/shared)
-# build can override a system package; otherwise fall back to a CMake config
-# package. NOTE: qpOASES must be position-independent (-fPIC) or shared to link
-# into this shared library — a plain static build will fail at link time.
+# qpOASES: upstream coin-or/qpOASES ships a variable-style CMake package (no
+# imported target), so whichever way it is found we normalise it into a
+# qpOASES::qpOASES imported target for the link step below.
+#
+# Search order:
+#   1. the isolated tree in externals/install/qpoases, when in use — looked up
+#      with NO_DEFAULT_PATH so a package elsewhere on the machine (robotpkg
+#      ships one under /opt/openrobots) cannot silently win;
+#   2. an explicit -DqpOASES_ROOT (or env), so a known-good PIC/shared build can
+#      override a system package;
+#   3. a CMake config package anywhere on CMAKE_PREFIX_PATH.
+#
+# NOTE: qpOASES must be position-independent (-fPIC) or shared to link into this
+# shared library — a plain static build will fail at link time.
 set(DRC_HAVE_QPOASES FALSE)
-if(qpOASES_ROOT OR DEFINED ENV{qpOASES_ROOT})
+
+if(DEFINED DRC_EXT_QPOASES)
+  find_path(QPOASES_INCLUDE_DIR NAMES qpOASES.hpp
+    HINTS "${DRC_EXT_QPOASES}/include" NO_DEFAULT_PATH)
+  find_library(QPOASES_LIBRARY NAMES qpOASES
+    HINTS "${DRC_EXT_QPOASES}/lib" NO_DEFAULT_PATH)
+  if(QPOASES_INCLUDE_DIR AND QPOASES_LIBRARY)
+    set(DRC_HAVE_QPOASES TRUE)
+    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (externals: ${QPOASES_LIBRARY})")
+  endif()
+endif()
+
+if(NOT DRC_HAVE_QPOASES AND (qpOASES_ROOT OR DEFINED ENV{qpOASES_ROOT}))
   find_path(QPOASES_INCLUDE_DIR
     NAMES qpOASES.hpp
     HINTS ${qpOASES_ROOT} ENV qpOASES_ROOT
@@ -68,33 +134,37 @@ if(qpOASES_ROOT OR DEFINED ENV{qpOASES_ROOT})
     NO_DEFAULT_PATH)
   if(QPOASES_INCLUDE_DIR AND QPOASES_LIBRARY)
     set(DRC_HAVE_QPOASES TRUE)
-    set(DRC_QPOASES_LIBS ${QPOASES_LIBRARY})
-    # a local (non-system) libqpOASES.so must stay resolvable after `make install`
-    get_filename_component(DRC_QPOASES_LIBDIR ${QPOASES_LIBRARY} DIRECTORY)
-    list(APPEND CMAKE_INSTALL_RPATH ${DRC_QPOASES_LIBDIR})
-    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (${QPOASES_LIBRARY})")
+    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (qpOASES_ROOT: ${QPOASES_LIBRARY})")
   endif()
 endif()
+
 if(NOT DRC_HAVE_QPOASES)
   find_package(qpOASES QUIET CONFIG)
-  if(qpOASES_FOUND)
+  if(qpOASES_FOUND AND qpOASES_LIBRARY AND qpOASES_INCLUDE_DIR)
+    set(QPOASES_LIBRARY     ${qpOASES_LIBRARY})
+    set(QPOASES_INCLUDE_DIR ${qpOASES_INCLUDE_DIR})
     set(DRC_HAVE_QPOASES TRUE)
-    if(qpOASES_LIBRARY)
-      set(DRC_QPOASES_LIBS ${qpOASES_LIBRARY})        # variable-style config package
-    else()
-      set(DRC_QPOASES_LIBS qpOASES)                   # imported-target-style config package
-    endif()
-    if(qpOASES_INCLUDE_DIR)
-      set(QPOASES_INCLUDE_DIR ${qpOASES_INCLUDE_DIR})
-    endif()
-    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (config package: ${DRC_QPOASES_LIBS})")
+    message(STATUS "dyros_robot_controller: qpOASES backend ENABLED (config package: ${QPOASES_LIBRARY})")
   else()
     message(STATUS "dyros_robot_controller: qpOASES backend disabled (qpOASES not found; hint with -DqpOASES_ROOT=...)")
   endif()
 endif()
 
+if(DRC_HAVE_QPOASES AND NOT TARGET qpOASES::qpOASES)
+  add_library(qpOASES::qpOASES UNKNOWN IMPORTED)
+  set_target_properties(qpOASES::qpOASES PROPERTIES
+    IMPORTED_LOCATION "${QPOASES_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${QPOASES_INCLUDE_DIR}")
+  # a local (non-system) libqpOASES.so must stay resolvable after `make install`
+  get_filename_component(DRC_QPOASES_LIBDIR "${QPOASES_LIBRARY}" DIRECTORY)
+  list(APPEND CMAKE_INSTALL_RPATH "${DRC_QPOASES_LIBDIR}")
+endif()
+
 if(NOT DRC_HAVE_OSQP AND NOT DRC_HAVE_QPOASES)
-  message(FATAL_ERROR "dyros_robot_controller: no QP backend found. Install osqp-eigen and/or qpOASES (hint a custom qpOASES build with -DqpOASES_ROOT=...).")
+  message(FATAL_ERROR
+    "dyros_robot_controller: no QP backend found. At least one of osqp-eigen or qpOASES "
+    "is required. Run ./install.sh to build both into externals/install/, or hint an "
+    "existing qpOASES build with -DqpOASES_ROOT=...")
 endif()
 
 include_directories(
@@ -129,8 +199,6 @@ target_sources(${PROJECT_NAME} PRIVATE
   src/manipulator/QP_IK.cpp
   src/manipulator/HQP_IK.cpp
   src/manipulator/HQP_ID.cpp
-  src/manipulator/Backup_QP_IK.cpp
-  src/manipulator/Backup_QP_ID.cpp
   src/mobile_manipulator/QP_ID.cpp
   src/mobile_manipulator/QP_IK.cpp
   src/mobile_manipulator/HQP_IK.cpp
@@ -154,7 +222,7 @@ if(DRC_HAVE_OSQP)
   target_compile_definitions(${PROJECT_NAME} PUBLIC DRC_USE_OSQP)
 endif()
 if(DRC_HAVE_QPOASES)
-  target_link_libraries(${PROJECT_NAME} PUBLIC ${DRC_QPOASES_LIBS})
+  target_link_libraries(${PROJECT_NAME} PUBLIC qpOASES::qpOASES)
   if(QPOASES_INCLUDE_DIR)
     # BUILD_INTERFACE only: the include dir may live inside the source tree (e.g. a
     # local PIC build under .deps/), which CMake forbids in an exported target.
@@ -162,6 +230,16 @@ if(DRC_HAVE_QPOASES)
     target_include_directories(${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${QPOASES_INCLUDE_DIR}>)
   endif()
   target_compile_definitions(${PROJECT_NAME} PUBLIC DRC_USE_QPOASES)
+endif()
+
+# PUBLIC, not PRIVATE: executables linking this library pull in libosqp.so /
+# libOsqpEigen.so / libeigenpy.so transitively, and those have unversioned
+# SONAMEs. With the default DT_RUNPATH a consumer resolves them through
+# LD_LIBRARY_PATH first and can pick up a different build (e.g. the osqp 0.6.x in
+# /opt/ros/*/lib against an osqp-eigen 1.x header set → undefined symbols at
+# startup). Propagating the flag gives consumers DT_RPATH as well.
+if(DRC_DTAGS_LINK_OPTION)
+  target_link_options(${PROJECT_NAME} PUBLIC ${DRC_DTAGS_LINK_OPTION})
 endif()
 
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
@@ -185,6 +263,10 @@ set_target_properties(${PROJECT_NAME}_cpp_wrapper PROPERTIES
   PREFIX ""
   SUFFIX ".so"
 )
+
+if(DRC_DTAGS_LINK_OPTION)
+  target_link_options(${PROJECT_NAME}_cpp_wrapper PRIVATE ${DRC_DTAGS_LINK_OPTION})
+endif()
 
 # ── Install targets ──────────────────────────────────────────────────────────
 

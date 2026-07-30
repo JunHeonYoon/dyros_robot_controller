@@ -1,9 +1,39 @@
 @PACKAGE_INIT@
 
+# This library was linked against a specific set of third-party builds. Put the
+# same prefixes in front of CMAKE_PREFIX_PATH so that the find_dependency() calls
+# below resolve to those exact builds and not to another copy on the machine.
+set(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES "@DRC_EXTERNAL_PREFIXES@")
+if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
+  set(CMAKE_PREFIX_PATH
+      ${DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES}
+      ${CMAKE_PREFIX_PATH})
+endif()
+
 include(CMakeFindDependencyMacro)
 find_dependency(Eigen3 REQUIRED)
 find_dependency(pinocchio REQUIRED)
-find_dependency(OsqpEigen REQUIRED)
 find_dependency(eigenpy REQUIRED)
+find_dependency(Threads REQUIRED)
+
+# QP backends are optional at build time; only re-resolve the ones this library
+# was actually compiled with. DRC_USE_OSQP / DRC_USE_QPOASES are also carried on
+# the imported target as PUBLIC compile definitions, so consumers see the same
+# set of QPBase members that the library was built with.
+set(DYROS_ROBOT_CONTROLLER_HAVE_OSQP    @DRC_HAVE_OSQP@)
+set(DYROS_ROBOT_CONTROLLER_HAVE_QPOASES @DRC_HAVE_QPOASES@)
+
+if(DYROS_ROBOT_CONTROLLER_HAVE_OSQP)
+  find_dependency(OsqpEigen REQUIRED)
+endif()
+
+# qpOASES ships no imported target upstream, so recreate it from the paths that
+# were resolved when this library was built.
+if(DYROS_ROBOT_CONTROLLER_HAVE_QPOASES AND NOT TARGET qpOASES::qpOASES)
+  add_library(qpOASES::qpOASES UNKNOWN IMPORTED)
+  set_target_properties(qpOASES::qpOASES PROPERTIES
+    IMPORTED_LOCATION "@QPOASES_LIBRARY@"
+    INTERFACE_INCLUDE_DIRECTORIES "@QPOASES_INCLUDE_DIR@")
+endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/lib/cmake/dyros_robot_controller/dyros_robot_controllerTargets.cmake")

@@ -47,29 +47,74 @@ Documentation of the **Dyros Robot Controller** is available [here](https://junh
 
 ## Dependencies
 
-- [Pinocchio](https://github.com/stack-of-tasks/pinocchio) – for kinematics and dynamics computation  
-- [OSQP](https://osqp.org/) and [OSQP-Eigen](https://github.com/robotology/osqp-eigen) – for fast Quadratic Programming solvers  
-- [Eigen3](https://eigen.tuxfamily.org/)  
-- [eigenpy](https://github.com/stack-of-tasks/eigenpy) and Boost.Python – for Python bindings  
+Built from source by `install.sh` into an isolated prefix, at the versions pinned
+at the top of that script:
+
+| Dependency | Version | Purpose |
+| ---------- | ------- | ------- |
+| [Pinocchio](https://github.com/stack-of-tasks/pinocchio) | `v4.1.0` | kinematics and dynamics computation |
+| [coal](https://github.com/coal-library/coal) | `v3.0.4` | collision/distance backend required by Pinocchio's geometry API |
+| [OSQP](https://osqp.org/) | `v1.0.0` | Quadratic Programming solver |
+| [OSQP-Eigen](https://github.com/robotology/osqp-eigen) | `v0.11.2` | Eigen interface to OSQP |
+| [qpOASES](https://github.com/coin-or/qpOASES) | `9e40af7d` | active-set Quadratic Programming solver |
+| [eigenpy](https://github.com/stack-of-tasks/eigenpy) | `v3.13.0` | Eigen ↔ NumPy conversions for the Python bindings |
+
+Taken from the system:
+
+- [Eigen3](https://eigen.tuxfamily.org/), Boost (incl. Boost.Python), NumPy  
+- urdfdom, Assimp  
 
 ---
 ## Installation
 
+### Automated (recommended)
+
 ```bash
 git clone https://github.com/JunHeonYoon/dyros_robot_controller.git
 cd dyros_robot_controller
+./install.sh --install-system-deps
+source ~/.bashrc
+```
+
+`install.sh` builds every pinned third-party dependency into its own private
+prefix under `externals/install/<pkg>`, so nothing on the machine is touched and
+no already-installed copy (e.g. the robotpkg tree under `/opt/openrobots`) is
+shadowed or overwritten. It then builds this project into `build/`, installs it
+into `install/`, and appends the required exports to `~/.bashrc` — skipping any
+line that is already there.
+
+Dependency versions are pinned at the top of `install.sh`. Run `./install.sh --help`
+for the available options (`--jobs`, `--clean`, `--skip-externals`, `--no-bashrc`, …).
+
+### Manual
+
+```bash
 mkdir build && cd build
 cmake -DCMAKE_INSTALL_PREFIX:PATH=<custom-folder> ../
 make
 make install
 ```
 
+Pass `-DDRC_USE_EXTERNALS=OFF` to link against the system copies of Pinocchio /
+OSQP-Eigen / qpOASES instead of the isolated tree, or `-DDRC_EXTERNALS_DIR=<dir>`
+to point at a tree somewhere else.
+
 Add to `~/.bashrc`:
 
 ```bash
 export dyros_robot_controller_DIR="<custom-folder>"
 export LD_LIBRARY_PATH="$dyros_robot_controller_DIR/lib:$LD_LIBRARY_PATH"
+export PYTHONPATH="$dyros_robot_controller_DIR/lib/python3.12/site-packages:$PYTHONPATH"
+export CMAKE_PREFIX_PATH="$dyros_robot_controller_DIR:$CMAKE_PREFIX_PATH"
+# so that 'import eigenpy' resolves to the build this library was linked against
+export PYTHONPATH="<repo>/externals/install/eigenpy/lib/python3.12/site-packages:$PYTHONPATH"
 ```
+
+> **Note** — the Python wrapper links the `eigenpy` built under `externals/`.
+> If another `eigenpy` (e.g. `/opt/openrobots`) is loaded into the same Python
+> process — which happens implicitly when you `import pinocchio` from the
+> robotpkg tree — two copies end up in the process and the Boost.Python
+> converter registry is split. Keep the `externals/` entry first on `PYTHONPATH`.
 
 ## Applications
 
