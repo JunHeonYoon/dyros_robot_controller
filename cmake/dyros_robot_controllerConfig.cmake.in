@@ -10,6 +10,28 @@ if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
       ${CMAKE_PREFIX_PATH})
 endif()
 
+# Include directories of the isolated tree, exposed so a consumer can force them
+# ahead of every other copy on the include path:
+#
+#   target_include_directories(my_target BEFORE PUBLIC
+#     ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
+#
+# This matters whenever a second pinocchio is reachable — ROS ships one, and
+# moveit and friends inject `-isystem /opt/ros/<distro>/include`. Compiling
+# against one pinocchio while linking another is not a compile error: the
+# layouts of pinocchio::Model / pinocchio::Data / pinocchio::GeometryData simply
+# disagree, so nq/nv read back as garbage and the first pinocchio::Data(model)
+# either throws std::bad_alloc or corrupts the heap. A plain -I (which BEFORE
+# produces) is searched before every -isystem, which pins the resolution.
+set(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "")
+foreach(_drc_prefix IN LISTS DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
+  if(IS_DIRECTORY "${_drc_prefix}/include")
+    list(APPEND dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "${_drc_prefix}/include")
+  endif()
+endforeach()
+set(DYROS_ROBOT_CONTROLLER_EXTERNAL_INCLUDE_DIRS
+    ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
+
 include(CMakeFindDependencyMacro)
 find_dependency(Eigen3 REQUIRED)
 find_dependency(pinocchio REQUIRED)
