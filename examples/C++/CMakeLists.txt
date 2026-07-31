@@ -55,6 +55,27 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   dyros_robot_controller::dyros_robot_controller
 )
 
+# ---------------------------------------------------------
+# TinyXML2 must be linked here, ahead of MuJoCo.
+# ---------------------------------------------------------
+#
+# --no-as-needed is required: this executable never calls TinyXML2 itself, so
+# the linker would otherwise drop the DT_NEEDED entry and the fix with it.
+find_package(tinyxml2 QUIET)
+if(tinyxml2_FOUND)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(${PROJECT_NAME} PRIVATE
+      -Wl,--no-as-needed tinyxml2::tinyxml2 -Wl,--as-needed)
+  else()
+    target_link_libraries(${PROJECT_NAME} PRIVATE tinyxml2::tinyxml2)
+  endif()
+else()
+  message(WARNING
+    "tinyxml2 development package not found. The example may crash while "
+    "parsing a URDF because MuJoCo's bundled TinyXML2 will be used instead. "
+    "Install it (e.g. 'sudo apt install libtinyxml2-dev').")
+endif()
+
 # =========================================================
 #  MuJoCo - checking for controller
 # ---------------------------------------------------------
@@ -78,12 +99,13 @@ if (NOT TARGET lodepng)
   FetchContent_GetProperties(lodepng)
   if (NOT lodepng_POPULATED)
     FetchContent_Populate(lodepng)
-    add_library(lodepng STATIC
+    add_library(lodepng OBJECT
       ${lodepng_SOURCE_DIR}/lodepng.h
       ${lodepng_SOURCE_DIR}/lodepng.cpp
     )
     target_include_directories(lodepng PUBLIC ${lodepng_SOURCE_DIR})
     target_compile_options(lodepng PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+    set_target_properties(lodepng PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_link_options(lodepng    PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
   endif ()
 endif ()
@@ -91,21 +113,47 @@ endif ()
 # MuJoCo stack
 set(OpenGL_GL_PREFERENCE GLVND)
 find_package(mujoco REQUIRED)
-find_package(glfw3  REQUIRED)
 find_package(Threads REQUIRED)
+find_package(glfw3 QUIET)
+if(NOT glfw3_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(
+        glfw
+        GIT_REPOSITORY https://github.com/glfw/glfw.git
+        GIT_TAG        3.4
+    )
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(glfw)
+endif()
 
-# Attach MuJoCo adapters (windowing/input/step/render)
-target_sources(${PROJECT_NAME} PRIVATE
-  src/mujoco/glfw_adapter.cc
-  src/mujoco/glfw_dispatch.cc
-  src/mujoco/platform_ui_adapter.cc
-  src/mujoco/simulate.cc
+set(SIMULATE_SRCDIR "${CMAKE_CURRENT_SOURCE_DIR}/src/simulate")
+
+add_library(mujoco_simulate STATIC
+    ${SIMULATE_SRCDIR}/simulate.cc
+    ${SIMULATE_SRCDIR}/platform_ui_adapter.cc
+    ${SIMULATE_SRCDIR}/glfw_dispatch.cc
+    ${SIMULATE_SRCDIR}/glfw_adapter.cc
 )
+set_target_properties(mujoco_simulate PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(mujoco_simulate PUBLIC
+    $<BUILD_INTERFACE:${SIMULATE_SRCDIR}>
+    $<INSTALL_INTERFACE:include>
+)
+
+target_link_libraries(mujoco_simulate PUBLIC
+    mujoco::mujoco
+    glfw
+    OpenGL::GL
+)
+
+target_sources(mujoco_simulate PRIVATE $<TARGET_OBJECTS:lodepng>)
+target_include_directories(mujoco_simulate PRIVATE ${lodepng_SOURCE_DIR})
 
 # Link the viewer stack as PRIVATE (implementation detail)
 target_link_libraries(${PROJECT_NAME} PRIVATE
   mujoco::mujoco
-  glfw
-  lodepng
   Threads::Threads
+  mujoco_simulate
 )

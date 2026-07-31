@@ -23,7 +23,7 @@
 #include <condition_variable>
 #include <mutex>
 
-#include "mujoco/glfw_dispatch.h"
+#include "glfw_dispatch.h"
 
 #ifdef __OBJC__
 #import <CoreVideo/CoreVideo.h>

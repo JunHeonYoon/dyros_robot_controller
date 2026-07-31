@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "mujoco/simulate.h"
+#include "simulate.h"
 
 #include <algorithm>
 #include <atomic>
@@ -27,14 +27,14 @@
 #include <type_traits>
 #include <utility>
 
-#include "mujoco/lodepng.h"
+#include "lodepng.h"
 #include <mujoco/mjdata.h>
 #include <mujoco/mjui.h>
 #include <mujoco/mjvisualize.h>
 #include <mujoco/mjxmacro.h>
 #include <mujoco/mujoco.h>
-#include "mujoco/platform_ui_adapter.h"
-#include "mujoco/array_safety.h"
+#include "platform_ui_adapter.h"
+#include "array_safety.h"
 
 // When launched via an App Bundle on macOS, the working directory is the path to the App Bundle's
 // resource directory. This causes files to be saved into the bundle, which is not the desired
@@ -107,6 +107,7 @@ enum {
   SECT_RENDERING,
   SECT_VISUALIZATION,
   SECT_GROUP,
+  SECT_LOGGING,
   NSECT0,
 
   // right ui
@@ -349,7 +350,7 @@ void UpdateProfiler(mj::Simulate* sim, const mjModel* m, const mjData* d) {
       sim->figcost.linepnt[start + 2] = 0;
     }
 
-    for (int i=0; i<sim->figcost.linepnt[0]; i++) {
+    for (int i=0; i<npoints; i++) {
       // x
       sim->figcost.linedata[start + 0][2*i] = i;
       sim->figcost.linedata[start + 1][2*i] = i;
@@ -367,22 +368,27 @@ void UpdateProfiler(mj::Simulate* sim, const mjModel* m, const mjData* d) {
   }
 
   // get timers: total, collision, prepare, solve, other
-  mjtNum total = d->timer[mjTIMER_STEP].duration;
-  int number = d->timer[mjTIMER_STEP].number;
+  mjtNum total = d->timer[mjTIMER_STEP].duration - sim->timer_prev_[mjTIMER_STEP].duration;
+  int number = d->timer[mjTIMER_STEP].number - sim->timer_prev_[mjTIMER_STEP].number;
+  int prev_forward_number = sim->timer_prev_[mjTIMER_FORWARD].number;
+  mjtNum prev_forward_duration = sim->timer_prev_[mjTIMER_FORWARD].duration;
   if (!number) {
-    total = d->timer[mjTIMER_FORWARD].duration;
-    number = d->timer[mjTIMER_FORWARD].number;
+    total = d->timer[mjTIMER_FORWARD].duration - prev_forward_duration;
+    number = d->timer[mjTIMER_FORWARD].number - prev_forward_number;
   }
 
-  if (number) {  // skip update if no measurements
+  if (number > 0) {  // skip update if no measurements
     float tdata[5] = {
-      static_cast<float>(total/number),
-      static_cast<float>(d->timer[mjTIMER_POS_COLLISION].duration/number),
-      static_cast<float>(d->timer[mjTIMER_POS_MAKE].duration/number) +
-      static_cast<float>(d->timer[mjTIMER_POS_PROJECT].duration/number),
-      static_cast<float>(d->timer[mjTIMER_CONSTRAINT].duration/number),
-      0
-    };
+        static_cast<float>(total / number),
+        static_cast<float>((d->timer[mjTIMER_POS_COLLISION].duration -
+                            sim->timer_prev_[mjTIMER_POS_COLLISION].duration) / number),
+        static_cast<float>((d->timer[mjTIMER_POS_MAKE].duration -
+                            sim->timer_prev_[mjTIMER_POS_MAKE].duration +
+                            d->timer[mjTIMER_POS_PROJECT].duration -
+                            sim->timer_prev_[mjTIMER_POS_PROJECT].duration) / number),
+        static_cast<float>((d->timer[mjTIMER_CONSTRAINT].duration -
+                            sim->timer_prev_[mjTIMER_CONSTRAINT].duration) / number),
+        0};
     tdata[4] = tdata[0] - tdata[1] - tdata[2] - tdata[3];
 
     // update figtimer
@@ -398,6 +404,7 @@ void UpdateProfiler(mj::Simulate* sim, const mjModel* m, const mjData* d) {
       sim->figtimer.linedata[n][1] = tdata[n];
     }
   }
+
 
   // get total number of iterations and nonzeros
   mjtNum sqrt_nnz = 0;
@@ -589,9 +596,9 @@ void DetectImageSensors(mj::Simulate* sim, const mjModel* m) {
 
       // Check if this is an image sensor: width*height*3 == dim
       if (width > 0 && height > 0 && width * height * 3 == dim) {
-        const char* name = m->names + m->name_sensoradr[i];
+        const char* name = mj_id2name(m, mjOBJ_SENSOR, i);
         sim->image_sensor_indices.push_back(i);
-        sim->image_sensor_names.push_back(name);
+        sim->image_sensor_names.push_back(name ? name : "");
         sim->image_sensor_count++;
       }
     }
@@ -724,6 +731,15 @@ void UpdateInfoText(mj::Simulate* sim, const mjModel* m, const mjData* d,
     solver_niter += d->solver_niter[i];
   }
 
+  mjtNum step_duration =
+      d->timer[mjTIMER_STEP].duration - sim->timer_prev_[mjTIMER_STEP].duration;
+  int step_number =
+      d->timer[mjTIMER_STEP].number - sim->timer_prev_[mjTIMER_STEP].number;
+  mjtNum forward_duration =
+      d->timer[mjTIMER_FORWARD].duration - sim->timer_prev_[mjTIMER_FORWARD].duration;
+  int forward_number =
+      d->timer[mjTIMER_FORWARD].number - sim->timer_prev_[mjTIMER_FORWARD].number;
+
   // prepare info text
   mju::strcpy_arr(title, "Time\nSize\nCPU\nSolver   \nFPS\nMemory");
   mju::sprintf_arr(content,
@@ -731,8 +747,8 @@ void UpdateInfoText(mj::Simulate* sim, const mjModel* m, const mjData* d,
                    d->time,
                    d->nefc, d->ncon,
                    sim->run ?
-                   d->timer[mjTIMER_STEP].duration / mjMAX(1, d->timer[mjTIMER_STEP].number) :
-                   d->timer[mjTIMER_FORWARD].duration / mjMAX(1, d->timer[mjTIMER_FORWARD].number),
+                   step_duration / mjMAX(1, step_number) :
+                   forward_duration / mjMAX(1, forward_number),
                    solerr, solver_niter,
                    fps,
                    100*d->maxuse_arena/(double)(d->narena),
@@ -756,7 +772,7 @@ void UpdateInfoText(mj::Simulate* sim, const mjModel* m, const mjData* d,
     }
 
     // add islands if enabled
-    if (!mjDISABLED(mjDSBL_ISLAND) && d->nisland > 0) {
+    if (!mjDISABLED(mjDSBL_ISLAND)) {
       mju::sprintf_arr(tmp, "\n%d", d->nisland);
       mju::strcat_arr(content, tmp);
       mju::strcat_arr(title, "\nIslands");
@@ -916,8 +932,9 @@ void MakeRenderingSection(mj::Simulate* sim, const mjModel* m) {
   for (int i=0; i<mjMIN(m->ncam, mjMAXUIMULTI-2); i++) {
     // prepare name
     char camname[mjMAXUINAME] = "\n";
-    if (m->names[m->name_camadr[i]]) {
-      mju::strcat_arr(camname, m->names+m->name_camadr[i]);
+    const char* name = mj_id2name(m, mjOBJ_CAMERA, i);
+    if (name) {
+      mju::strcat_arr(camname, name);
     } else {
       mju::sprintf_arr(camname, "\nCamera %d", i);
     }
@@ -1154,6 +1171,35 @@ void MakeGroupSection(mj::Simulate* sim) {
   mjui_add(&sim->ui0, defGroup);
 }
 
+// make logging section of UI
+void MakeLoggingSection(mj::Simulate* sim) {
+  mjLogConfig cfg = mju_getLogConfig();
+  sim->log_console = cfg.logto_console;
+  sim->log_file = cfg.logto_file;
+  for (int i = 0; i < mjNTOPIC; i++) {
+    sim->log_topics[i] = ((cfg.topics & (1 << i)) != 0);
+  }
+
+  mjuiDef defLogging[] = {
+    {mjITEM_SECTION,    "Logging",          mjPRESERVE, nullptr,            "AL"},
+    {mjITEM_CHECKBYTE,  "Console",          2, &sim->log_console,           ""},
+    {mjITEM_CHECKBYTE,  "File",             2, &sim->log_file,              ""},
+    {mjITEM_SEPARATOR,  "Info topics",      1},
+    {mjITEM_END}
+  };
+  mjui_add(&sim->ui0, defLogging);
+
+  mjuiDef defTopic[] = {
+    {mjITEM_CHECKBYTE,  "",                 2, nullptr,                     ""},
+    {mjITEM_END}
+  };
+  for (int i = 0; i < mjNTOPIC; i++) {
+    mju::strcpy_arr(defTopic[0].name, mjTOPICSTRING[i]);
+    defTopic[0].pdata = sim->log_topics + i;
+    mjui_add(&sim->ui0, defTopic);
+  }
+}
+
 // make joint section of UI
 void MakeJointSection(mj::Simulate* sim) {
   mjuiDef defJoint[] = {
@@ -1192,7 +1238,7 @@ void MakeJointSection(mj::Simulate* sim) {
 
       // set range
       if (sim->jnt_range_[i].has_value())
-        mju::sprintf_arr(defSlider[0].other, "%.4g %.4g",
+        mju::sprintf_arr(defSlider[0].other, "%.17g %.17g",
                          sim->jnt_range_[i]->first, sim->jnt_range_[i]->second);
       else if (sim->jnt_type_[i]==mjJNT_SLIDE) {
         mju::strcpy_arr(defSlider[0].other, "-1 1");
@@ -1251,7 +1297,7 @@ void MakeControlSection(mj::Simulate* sim) {
 
     // set range
     if (sim->actuator_ctrlrange_[i].has_value())
-      mju::sprintf_arr(defSlider[0].other, "%.4g %.4g",
+      mju::sprintf_arr(defSlider[0].other, "%.17g %.17g",
                        sim->actuator_ctrlrange_[i]->first, sim->actuator_ctrlrange_[i]->second);
     else {
       mju::strcpy_arr(defSlider[0].other, "-1 1");
@@ -1304,6 +1350,7 @@ void MakeUiSections(mj::Simulate* sim, const mjModel* m, const mjData* d) {
   MakeRenderingSection(sim, m);
   MakeVisualizationSection(sim, m);
   MakeGroupSection(sim);
+  MakeLoggingSection(sim);
   MakeJointSection(sim);
   MakeControlSection(sim);
   MakeEqualitySection(sim);
@@ -1406,14 +1453,6 @@ mjtNum Timer() {
   return elapsed.count();
 }
 
-// clear all times
-void ClearTimers(mjData* d) {
-  for (int i=0; i<mjNTIMER; i++) {
-    d->timer[i].duration = 0;
-    d->timer[i].number = 0;
-  }
-}
-
 // copy current camera to clipboard as MJCF specification
 void CopyCamera(mj::Simulate* sim) {
   mjvGLCamera* camera = sim->scn.camera;
@@ -1478,6 +1517,28 @@ void UpdateSettings(mj::Simulate* sim, const mjModel* m) {
   }
   if (old_camera != sim->camera) {
     sim->pending_.ui_update_rendering = true;
+  }
+
+  // logging flags
+  mjLogConfig cfg = mju_getLogConfig();
+  bool logging_changed = false;
+  if (sim->log_console != cfg.logto_console) {
+    sim->log_console = cfg.logto_console;
+    logging_changed = true;
+  }
+  if (sim->log_file != cfg.logto_file) {
+    sim->log_file = cfg.logto_file;
+    logging_changed = true;
+  }
+  for (int i = 0; i < mjNTOPIC; i++) {
+    int enabled = ((cfg.topics & (1 << i)) != 0);
+    if (sim->log_topics[i] != enabled) {
+      sim->log_topics[i] = enabled;
+      logging_changed = true;
+    }
+  }
+  if (logging_changed) {
+    sim->pending_.ui_update_logging = true;
   }
 }
 
@@ -1620,6 +1681,10 @@ void UiEvent(mjuiState* state) {
 
     // option section
     else if (it && it->sectionid==SECT_OPTION) {
+      if (it->pdata == &sim->info) {
+        // clear load error/warning when toggling info panel
+        sim->load_error[0] = '\0';
+      }
       if (it->pdata == &sim->spacing) {
         sim->ui0.spacing = mjui_themeSpacing(sim->spacing);
         sim->ui1.spacing = mjui_themeSpacing(sim->spacing);
@@ -1641,34 +1706,41 @@ void UiEvent(mjuiState* state) {
 
     // simulation section
     else if (it && it->sectionid==SECT_SIMULATION) {
+      if (it->itemid == 0) {
+        // clear load error/warning when toggling play/pause
+        sim->load_error[0] = '\0';
+      }
       switch (it->itemid) {
-      case 1:             // Reset
+      case 1:             // Threadpool
+        sim->pending_.update_threadpool = true;
+        break;
+      case 2:             // Reset
         sim->pending_.reset = true;
         break;
 
-      case 2:             // Reload
+      case 3:             // Reload
         sim->uiloadrequest.fetch_add(1);
         break;
 
-      case 3:             // Align
+      case 4:             // Align
         sim->pending_.align = true;
         break;
 
-      case 4:             // Copy key
+      case 5:             // Copy key
         sim->pending_.copy_key = true;
         sim->pending_.copy_key_full_precision = sim->platform_ui->IsShiftKeyPressed();
         break;
 
-      case 5:             // Adjust key
-      case 6:             // Load key
+      case 6:             // Adjust key
+      case 7:             // Load key
         sim->pending_.load_key = true;
         break;
 
-      case 7:             // Save key
+      case 8:             // Save key
         sim->pending_.save_key = true;
         break;
 
-      case 11:            // History scrubber
+      case 12:            // History scrubber
         sim->run = 0;
         sim->pending_.load_from_history = true;
         mjui0_update_section(sim, SECT_SIMULATION);
@@ -1719,7 +1791,6 @@ void UiEvent(mjuiState* state) {
 
     // rendering section
     else if (it && it->sectionid==SECT_RENDERING) {
-
       // only update the camera when the camera itself changed
       if (it->pdata == &sim->camera) {
         if (sim->camera==0) {
@@ -1769,6 +1840,20 @@ void UiEvent(mjuiState* state) {
       }
     }
 
+    // logging section
+    else if (it && it->sectionid==SECT_LOGGING) {
+      mjLogConfig cfg = mju_getLogConfig();
+      cfg.logto_console = sim->log_console;
+      cfg.logto_file = sim->log_file;
+      cfg.topics = 0;
+      for (int i = 0; i < mjNTOPIC; i++) {
+        if (sim->log_topics[i]) {
+          cfg.topics |= (1 << i);
+        }
+      }
+      mju_setLogConfig(cfg);
+    }
+
     // stop if UI processed event
     if (it!=nullptr || (state->type==mjEVENT_KEY && state->key==0)) {
       return;
@@ -1803,6 +1888,7 @@ void UiEvent(mjuiState* state) {
       if (!sim->is_passive_ && sim->m_) {
         sim->run = 1 - sim->run;
         sim->pert.active = 0;
+        sim->load_error[0] = '\0';
 
         if (sim->run) sim->scrub_index = 0;  // reset scrubber
 
@@ -1812,8 +1898,6 @@ void UiEvent(mjuiState* state) {
 
     case mjKEY_RIGHT:           // step forward
       if (!sim->is_passive_ && sim->m_ && !sim->run) {
-        ClearTimers(sim->d_);
-
         // currently in scrubber: increment scrub, load state, update slider UI
         if (sim->scrub_index < 0) {
           sim->scrub_index++;
@@ -1836,7 +1920,6 @@ void UiEvent(mjuiState* state) {
     case mjKEY_LEFT:           // step backward
       if (!sim->is_passive_ && sim->m_) {
         sim->run = 0;
-        ClearTimers(sim->d_);
 
         // decrement scrub, load state
         sim->scrub_index = mjMAX(sim->scrub_index - 1, 1 - sim->nhistory_);
@@ -1951,7 +2034,7 @@ void UiEvent(mjuiState* state) {
   // 3D scroll
   if (state->type==mjEVENT_SCROLL && state->mouserect==3 && model) {
     // emulate vertical mouse motion = 2% of window height
-    mjv_moveCamera(model, mjMOUSE_ZOOM, 0, -zoom_increment*state->sy, &sim->scn, &sim->cam);
+    mjv_moveCamera(model, mjMOUSE_ZOOM, 0, -zoom_increment*state->sy, &sim->cam);
     return;
   }
 
@@ -2010,8 +2093,7 @@ void UiEvent(mjuiState* state) {
       mjv_movePerturb(model, data, action, state->dx / r.height, -state->dy / r.height,
                       &sim->scn, &sim->pert);
     } else {
-      mjv_moveCamera(model, action, state->dx / r.height, -state->dy / r.height,
-                     &sim->scn, &sim->cam);
+      mjv_moveCamera(model, action, state->dx / r.height, -state->dy / r.height, &sim->cam);
     }
     return;
   }
@@ -2057,6 +2139,7 @@ void Simulate::Sync(bool state_only) {
   if (!m_) {
     return;
   }
+
   if (this->exitrequest.load()) {
     return;
   }
@@ -2077,7 +2160,8 @@ void Simulate::Sync(bool state_only) {
 
   for (int i = 0; i < m_->nu; ++i) {
     std::optional<std::pair<mjtNum, mjtNum>> range;
-    if (m_->actuator_ctrllimited[i]) {
+    // a defined ctrlrange sets the slider range, even when ctrl is not clamped
+    if (m_->actuator_ctrlrange[2*i] < m_->actuator_ctrlrange[2*i + 1]) {
       range.emplace(m_->actuator_ctrlrange[2*i], m_->actuator_ctrlrange[2*i + 1]);
     }
     if (actuator_ctrlrange_[i] != range) {
@@ -2141,12 +2225,6 @@ void Simulate::Sync(bool state_only) {
       pending_.ui_update_visualization = true;
       m_->stat = m_passive_->stat;
     }
-
-    // synchronize number of mjWARN_VGEOMFULL warnings
-    if (d_passive_->warning[mjWARN_VGEOMFULL].number > warn_vgeomfull_prev_) {
-      d_->warning[mjWARN_VGEOMFULL].number +=
-          d_passive_->warning[mjWARN_VGEOMFULL].number - warn_vgeomfull_prev_;
-    }
   }
 
   if (pending_.save_xml) {
@@ -2178,8 +2256,14 @@ void Simulate::Sync(bool state_only) {
     pending_.print_data = std::nullopt;
   }
 
+  if (pending_.update_threadpool) {
+    mju_threadpool(d_, nthread);
+    pending_.update_threadpool = false;
+  }
+
   if (pending_.reset) {
     mj_resetData(m_, d_);
+    memset(timer_prev_, 0, sizeof(timer_prev_));
     mj_forward(m_, d_);
     load_error[0] = '\0';
     update_profiler = true;
@@ -2221,7 +2305,7 @@ void Simulate::Sync(bool state_only) {
   }
 
   if (pending_.zero_ctrl) {
-    mju_zero(d_->ctrl, m_->nu);
+    mj_resetCtrl(m_, d_);
     pending_.zero_ctrl = false;
   }
 
@@ -2334,7 +2418,6 @@ void Simulate::Sync(bool state_only) {
     mjopt_prev_ = m_passive_->opt;
     mjvis_prev_ = m_passive_->vis;
     mjstat_prev_ = m_passive_->stat;
-    warn_vgeomfull_prev_ = d_passive_->warning[mjWARN_VGEOMFULL].number;
   }
 
   // update settings
@@ -2362,9 +2445,6 @@ void Simulate::Sync(bool state_only) {
     UpdateSensorImage(this, m_, d_);
   }
 
-  // clear timers once profiler info has been copied
-  ClearTimers(d_);
-
   if (this->run || this->is_passive_) {
     // clear old perturbations, apply new
     mju_zero(d_->xfrc_applied, 6*m_->nbody);
@@ -2372,6 +2452,10 @@ void Simulate::Sync(bool state_only) {
     mjv_applyPerturbForce(m_, d_, &this->pert);
   } else {
     mjv_applyPerturbPose(m_, d_, &this->pert, 1);  // mocap and dynamic bodies
+  }
+
+  for (int i = 0; i < mjNTIMER; i++) {
+    timer_prev_[i] = d_->timer[i];
   }
 }
 
@@ -2447,17 +2531,15 @@ void Simulate::LoadOnRenderThread() {
   jnt_names_.clear();
   jnt_names_.reserve(this->m_->njnt);
   for (int i = 0; i < this->m_->njnt; ++i) {
-    jnt_names_.emplace_back(this->m_->names + this->m_->name_jntadr[i]);
+    const char* name = mj_id2name(this->m_, mjOBJ_JOINT, i);
+    jnt_names_.emplace_back(name ? name : "");
   }
-
-  actuator_group_.resize(this->m_->nu);
-  std::memcpy(actuator_group_.data(), this->m_->actuator_group,
-              sizeof(this->m_->actuator_group[0]) * this->m_->nu);
 
   actuator_ctrlrange_.clear();
   actuator_ctrlrange_.reserve(this->m_->nu);
   for (int i = 0; i < this->m_->nu; ++i) {
-    if (this->m_->actuator_ctrllimited[i]) {
+    // a defined ctrlrange sets the slider range, even when ctrl is not clamped
+    if (this->m_->actuator_ctrlrange[2 * i] < this->m_->actuator_ctrlrange[2 * i + 1]) {
       actuator_ctrlrange_.push_back(std::make_pair(
           this->m_->actuator_ctrlrange[2 * i], this->m_->actuator_ctrlrange[2 * i + 1]));
     } else {
@@ -2465,16 +2547,30 @@ void Simulate::LoadOnRenderThread() {
     }
   }
 
+  // per-control group and name; multi-input actuators suffix the input name
+  actuator_group_.resize(this->m_->nu);
   actuator_names_.clear();
   actuator_names_.reserve(this->m_->nu);
-  for (int i = 0; i < this->m_->nu; ++i) {
-    actuator_names_.emplace_back(this->m_->names + this->m_->name_actuatoradr[i]);
+  for (int i = 0; i < this->m_->nactuator; ++i) {
+    const char* actname = mj_id2name(this->m_, mjOBJ_ACTUATOR, i);
+    int ctrlnum = this->m_->actuator_ctrlnum[i];
+    for (int k = 0; k < ctrlnum; ++k) {
+      actuator_group_[this->m_->actuator_ctrladr[i] + k] = this->m_->actuator_group[i];
+      std::string name = actname ? actname : "";
+      if (ctrlnum > 1 && actname) {
+        const char* input_name = mj_actuatorInputName(this->m_, i, k);
+        name += '/';
+        name += input_name ? input_name : std::to_string(k);
+      }
+      actuator_names_.emplace_back(std::move(name));
+    }
   }
 
   equality_names_.clear();
   equality_names_.reserve(this->m_->neq);
   for (int i = 0; i < this->m_->neq; ++i) {
-    equality_names_.emplace_back(this->m_->names + this->m_->name_eqadr[i]);
+    const char* name = mj_id2name(this->m_, mjOBJ_EQUALITY, i);
+    equality_names_.emplace_back(name ? name : "");
   }
 
   qpos_.resize(this->m_->nq);
@@ -2536,6 +2632,8 @@ void Simulate::LoadOnRenderThread() {
   this->pert.flexselect = -1;
   this->pert.skinselect = -1;
 
+  memset(timer_prev_, 0, sizeof(timer_prev_));
+
   // align and scale view unless reloading the same file
   if (this->filename[0] &&
       mju::strcmp_arr(this->filename, this->previous_filename)) {
@@ -2550,7 +2648,7 @@ void Simulate::LoadOnRenderThread() {
     mjopt_prev_ = m_->opt;
     opt_prev_ = opt;
     cam_prev_ = cam;
-    warn_vgeomfull_prev_ = d_->warning[mjWARN_VGEOMFULL].number;
+
 
     // full copy on init
     m_passive_ = mj_copyModel(nullptr, m_);
@@ -2565,13 +2663,13 @@ void Simulate::LoadOnRenderThread() {
   }
 
   // set keyframe range and divisions
-  this->ui0.sect[SECT_SIMULATION].item[5].slider.range[0] = 0;
-  this->ui0.sect[SECT_SIMULATION].item[5].slider.range[1] = mjMAX(0, this->m_->nkey - 1);
-  this->ui0.sect[SECT_SIMULATION].item[5].slider.divisions = mjMAX(1, this->m_->nkey - 1);
+  this->ui0.sect[SECT_SIMULATION].item[6].slider.range[0] = 0;
+  this->ui0.sect[SECT_SIMULATION].item[6].slider.range[1] = mjMAX(0, this->m_->nkey - 1);
+  this->ui0.sect[SECT_SIMULATION].item[6].slider.divisions = mjMAX(1, this->m_->nkey - 1);
 
   // set scrubber range and divisions
-  this->ui0.sect[SECT_SIMULATION].item[11].slider.range[0] = 1 - nhistory_;
-  this->ui0.sect[SECT_SIMULATION].item[11].slider.divisions = nhistory_;
+  this->ui0.sect[SECT_SIMULATION].item[12].slider.range[0] = 1 - nhistory_;
+  this->ui0.sect[SECT_SIMULATION].item[12].slider.divisions = nhistory_;
 
   // detect image sensors for visualization
   DetectImageSensors(this, this->m_);
@@ -2683,6 +2781,13 @@ void Simulate::Render() {
       mjui0_update_section(this, SECT_VISUALIZATION);
     }
     pending_.ui_update_visualization = false;
+  }
+
+  if (pending_.ui_update_logging) {
+    if (this->ui0_enable && this->ui0.sect[SECT_LOGGING].state) {
+      mjui0_update_section(this, SECT_LOGGING);
+    }
+    pending_.ui_update_logging = false;
   }
 
   if (is_passive_) {
@@ -3022,7 +3127,11 @@ void Simulate::RenderLoop() {
         int nusergeom = user_scn_geoms_.size();
         int ngeom = std::min(nusergeom, this->scn.maxgeom - this->scn.ngeom);
         if (ngeom < nusergeom) {
-          mj_warning(d_passive_, mjWARN_VGEOMFULL, this->scn.maxgeom);
+          if (!this->scn.status) {
+            mju_warning("Pre-allocated visual geom buffer is full. "
+                        "Increase maxgeom above %d.", this->scn.maxgeom);
+            this->scn.status = 1;
+          }
         }
         std::memcpy(this->scn.geoms + this->scn.ngeom, user_scn_geoms_.data(),
                     ngeom * sizeof(mjvGeom));

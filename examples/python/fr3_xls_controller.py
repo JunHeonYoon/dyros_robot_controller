@@ -47,10 +47,13 @@ class FR3XLSController:
         self.dt: float = dt
         self.sim_time: float = 0.0
 
-        # Paths to URDF/SRDF (model files)
+        # Paths to URDF/SRDF (model files). The URDF references its meshes with paths
+        # relative to its own folder (e.g. "assets/fr3/link0.dae"), so that folder is
+        # handed over as the package search path.
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        urdf_file_path = os.path.join(root, "robots", "fr3_xls", "fr3_xls.urdf")
-        srdf_file_path = os.path.join(root, "robots", "fr3_xls", "fr3_xls.srdf")
+        packages_path = os.path.join(root, "robots", "fr3_xls")
+        urdf_file_path = os.path.join(packages_path, "fr3_xls.urdf")
+        srdf_file_path = os.path.join(packages_path, "fr3_xls.srdf")
         
         # Define mobile base kinematics (Mecanum drive) and constraints
         # All geometry is expressed in the base frame:
@@ -83,8 +86,9 @@ class FR3XLSController:
                                     mobile_param=mobile_param, 
                                     joint_idx=joint_idx, 
                                     actuator_idx=actuator_idx, 
-                                    urdf_path=urdf_file_path, 
-                                    srdf_path=srdf_file_path)
+                                    urdf_path=urdf_file_path,
+                                    srdf_path=srdf_file_path,
+                                    packages_path=packages_path)
         self.robot_controller = RobotController(robot_data=self.robot_data)
 
         # Degree of freedom

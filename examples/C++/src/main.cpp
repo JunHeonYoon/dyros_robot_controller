@@ -27,9 +27,9 @@
 #include <dlfcn.h>
 
 #include <mujoco/mujoco.h>
-#include "mujoco/glfw_adapter.h"
-#include "mujoco/simulate.h"
-#include "mujoco/array_safety.h"
+#include "simulate/glfw_adapter.h"
+#include "simulate/simulate.h"
+#include "simulate/array_safety.h"
 
 #include "fr3_controller.hpp"
 #include "xls_controller.hpp"

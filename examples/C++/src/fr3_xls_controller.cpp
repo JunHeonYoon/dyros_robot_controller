@@ -24,9 +24,12 @@
 FR3XLSController::FR3XLSController(const double dt)
 : dt_(dt)
 {
-    // Paths to URDF/SRDF (model files)
-    const std::string urdf = std::string(ROBOTS_DIRECTORY) + "/fr3_xls/" + "fr3_xls.urdf";
-    const std::string srdf = std::string(ROBOTS_DIRECTORY) + "/fr3_xls/" + "fr3_xls.srdf";
+    // Paths to URDF/SRDF (model files). The URDF references its meshes with paths
+    // relative to its own folder (e.g. "assets/fr3/link0.dae"), so that folder is
+    // handed over as the package search path.
+    const std::string packages = std::string(ROBOTS_DIRECTORY) + "/fr3_xls";
+    const std::string urdf = packages + "/fr3_xls.urdf";
+    const std::string srdf = packages + "/fr3_xls.srdf";
 
     // Define kinematic parameters (Mecanum drive) and constraints
     // All geometry is expressed in the base frame:
@@ -60,7 +63,7 @@ FR3XLSController::FR3XLSController(const double dt)
     actuator_idx.mobi_start = 7;
 
     // Instantiate dyros robot model/controller
-    robot_data_ = std::make_shared<drc::MobileManipulator::RobotData>(dt_, mobile_param, joint_idx, actuator_idx, urdf, srdf);
+    robot_data_ = std::make_shared<drc::MobileManipulator::RobotData>(dt_, mobile_param, joint_idx, actuator_idx, urdf, srdf, packages);
     robot_controller_ = std::make_shared<drc::MobileManipulator::RobotController>(robot_data_);
 
     // Degree of freedom

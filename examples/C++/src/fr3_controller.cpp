@@ -24,12 +24,15 @@
 FR3Controller::FR3Controller(const double dt)
 : dt_(dt)
 {
-    // Paths to URDF/SRDF (model files)
-    const std::string urdf = std::string(ROBOTS_DIRECTORY) + "/fr3/" + "fr3.urdf";
-    const std::string srdf = std::string(ROBOTS_DIRECTORY) + "/fr3/" + "fr3.srdf";
+    // Paths to URDF/SRDF (model files). The URDF references its meshes with paths
+    // relative to its own folder (e.g. "assets/link0.dae"), so that folder is handed
+    // over as the package search path.
+    const std::string packages = std::string(ROBOTS_DIRECTORY) + "/fr3";
+    const std::string urdf = packages + "/fr3.urdf";
+    const std::string srdf = packages + "/fr3.srdf";
 
     // Instantiate dyros robot model/controller
-    robot_data_ = std::make_shared<drc::Manipulator::RobotData>(dt_, urdf, srdf);
+    robot_data_ = std::make_shared<drc::Manipulator::RobotData>(dt_, urdf, srdf, packages);
     robot_controller_ = std::make_shared<drc::Manipulator::RobotController>(robot_data_);
 
     // Degree of freedom

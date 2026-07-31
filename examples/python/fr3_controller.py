@@ -46,13 +46,19 @@ class FR3Controller:
         self.dt: float = dt
         self.sim_time: float = 0.0
 
-        # Paths to URDF/SRDF (model files)
+        # Paths to URDF/SRDF (model files). The URDF references its meshes with paths
+        # relative to its own folder (e.g. "assets/link0.dae"), so that folder is handed
+        # over as the package search path.
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        urdf_file_path = os.path.join(root, "robots", "fr3", "fr3.urdf")
-        srdf_file_path = os.path.join(root, "robots", "fr3", "fr3.srdf")
+        packages_path = os.path.join(root, "robots", "fr3")
+        urdf_file_path = os.path.join(packages_path, "fr3.urdf")
+        srdf_file_path = os.path.join(packages_path, "fr3.srdf")
 
         # Instantiate dyros robot model/controller
-        self.robot_data = RobotData(dt=self.dt, urdf_path=urdf_file_path, srdf_path=srdf_file_path)
+        self.robot_data = RobotData(dt=self.dt,
+                                    urdf_path=urdf_file_path,
+                                    srdf_path=srdf_file_path,
+                                    packages_path=packages_path)
         self.robot_controller = RobotController(robot_data=self.robot_data)
 
         # Degree of freedom

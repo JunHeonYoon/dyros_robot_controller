@@ -11,7 +11,7 @@
   <link name="fr3_link0">
     <visual name="fr3_link0_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link0.dae"/>
+        <mesh filename="assets/link0.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -48,7 +48,7 @@
   <link name="fr3_link1">
     <visual name="fr3_link1_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link1.dae"/>
+        <mesh filename="assets/link1.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -95,7 +95,7 @@
   <link name="fr3_link2">
     <visual name="fr3_link2_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link2.dae"/>
+        <mesh filename="assets/link2.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -142,7 +142,7 @@
   <link name="fr3_link3">
     <visual name="fr3_link3_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link3.dae"/>
+        <mesh filename="assets/link3.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -183,7 +183,7 @@
   <link name="fr3_link4">
     <visual name="fr3_link4_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link4.dae"/>
+        <mesh filename="assets/link4.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -236,7 +236,7 @@
   <link name="fr3_link5">
     <visual name="fr3_link5_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link5.dae"/>
+        <mesh filename="assets/link5.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -294,7 +294,7 @@
   <link name="fr3_link6">
     <visual name="fr3_link6_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link6.dae"/>
+        <mesh filename="assets/link6.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -341,7 +341,7 @@
   <link name="fr3_link7">
     <visual name="fr3_link7_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/link7.dae"/>
+        <mesh filename="assets/link7.dae"/>
       </geometry>
     </visual>
     <collision>

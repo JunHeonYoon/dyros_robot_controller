@@ -50,7 +50,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/summit_xls_chassis.stl"/>
+        <mesh filename="assets/xls/bases/xls/summit_xls_chassis.stl"/>
       </geometry>
       <material name="black">
         <color rgba="0.0 0.0 0.0 1"/>
@@ -59,7 +59,7 @@
     <collision>
       <origin rpy="0 0 0 " xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/summit_xls_chassis.stl"/>
+        <mesh filename="assets/xls/bases/xls/summit_xls_chassis.stl"/>
       </geometry>
     </collision>
   </link>
@@ -68,7 +68,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/summit_xls_chapas_inox_tapas.stl"/>
+        <mesh filename="assets/xls/bases/xls/summit_xls_chapas_inox_tapas.stl"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -86,7 +86,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
+        <mesh filename="assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -104,7 +104,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
+        <mesh filename="assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -121,7 +121,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
+        <mesh filename="assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -138,7 +138,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
+        <mesh filename="assets/xls/bases/xls/robotnik_logo_chasis.stl"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -172,7 +172,7 @@
   <link name="front_right_wheel_link">
   <visual>
     <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/wheels/omni_wheel_2.dae"/>
+        <mesh filename="assets/xls/wheels/omni_wheel_2.dae"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.2 0.2 0.2 1"/>
@@ -204,7 +204,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/wheels/omni_wheel_1.dae"/>
+        <mesh filename="assets/xls/wheels/omni_wheel_1.dae"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.2 0.2 0.2 1"/>
@@ -236,7 +236,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/wheels/omni_wheel_1.dae"/>
+        <mesh filename="assets/xls/wheels/omni_wheel_1.dae"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.2 0.2 0.2 1"/>
@@ -268,7 +268,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/xls/wheels/omni_wheel_2.dae"/>
+        <mesh filename="assets/xls/wheels/omni_wheel_2.dae"/>
       </geometry>
       <material name="darkgrey">
         <color rgba="0.2 0.2 0.2 1"/>
@@ -297,7 +297,7 @@
   <link name="fr3_link0">
     <visual name="fr3_link0_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link0.dae"/>
+        <mesh filename="assets/fr3/link0.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -334,7 +334,7 @@
   <link name="fr3_link1">
     <visual name="fr3_link1_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link1.dae"/>
+        <mesh filename="assets/fr3/link1.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -381,7 +381,7 @@
   <link name="fr3_link2">
     <visual name="fr3_link2_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link2.dae"/>
+        <mesh filename="assets/fr3/link2.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -428,7 +428,7 @@
   <link name="fr3_link3">
     <visual name="fr3_link3_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link3.dae"/>
+        <mesh filename="assets/fr3/link3.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -469,7 +469,7 @@
   <link name="fr3_link4">
     <visual name="fr3_link4_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link4.dae"/>
+        <mesh filename="assets/fr3/link4.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -522,7 +522,7 @@
   <link name="fr3_link5">
     <visual name="fr3_link5_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link5.dae"/>
+        <mesh filename="assets/fr3/link5.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -580,7 +580,7 @@
   <link name="fr3_link6">
     <visual name="fr3_link6_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link6.dae"/>
+        <mesh filename="assets/fr3/link6.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -627,7 +627,7 @@
   <link name="fr3_link7">
     <visual name="fr3_link7_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/fr3_xls/assets/fr3/link7.dae"/>
+        <mesh filename="assets/fr3/link7.dae"/>
       </geometry>
     </visual>
     <collision>
@@ -695,7 +695,7 @@
   <link name="fr3_hand">
     <visual name="fr3_hand_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/hand.dae"/>
+        <mesh filename="assets/fr3/hand.dae"/>
       </geometry>
     </visual>
     <collision name="fr3_hand_collision">
@@ -720,7 +720,7 @@
   <link name="fr3_leftfinger">
     <visual name="fr3_leftfinger_visual">
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/finger.dae"/>
+        <mesh filename="assets/fr3/finger.dae"/>
       </geometry>
     </visual>
 
@@ -734,7 +734,7 @@
     <visual name="fr3_rightfinger_visual">
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://mujoco_ros_sim/mujoco_menagerie/franka_fr3_torque/assets/finger.dae"/>
+        <mesh filename="assets/fr3/finger.dae"/>
       </geometry>
     </visual>
     <inertial>
