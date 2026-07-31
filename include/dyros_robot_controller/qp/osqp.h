@@ -37,30 +37,46 @@ namespace drc
         class OsqpBackend : public QPSolverBackend
         {
             public:
-                OsqpBackend() : solver_initialized_(false), warm_start_ready_(false) {}
+                OsqpBackend() : init_nx_(0), init_nc_(0), warm_start_ready_(false) {}
 
                 const char* name() const override { return "osqp"; }
 
                 void reset() override
                 {
-                    if (solver_initialized_)
+                    if (solver_.isInitialized())
                     {
                         solver_.clearSolverVariables();
                         solver_.clearSolver();
                     }
-                    solver_initialized_ = false;
-                    warm_start_ready_   = false;
+                    // clearSolver() leaves OsqpEigen::Data's "already set" flags standing, so
+                    // without this the next cold start fails on setHessianMatrix().
+                    solver_.data()->clearHessianMatrix();
+                    solver_.data()->clearLinearConstraintsMatrix();
+                    warm_start_ready_ = false;
+                    init_nx_ = 0;
+                    init_nc_ = 0;
                 }
 
                 bool solve(const QPData &d, MatrixXd &sol,
                            TimeDuration &ts, SuhanBenchmark &timer) override
                 {
+                    // Re-assigning q_/l_/u_ at a new size moves their buffers, which the
+                    // solver still points into, so a dimension change must cold-start.
+                    if (d.nx != init_nx_ || d.nc != init_nc_) reset();
+
                     SparseMatrix<double> P = d.P->sparseView();
                     SparseMatrix<double> A = d.A->sparseView();
-                    // Local mutable copies: osqp-eigen takes non-const Eigen::Ref for these.
-                    VectorXd q = *d.q, l = *d.l, u = *d.u;
+                    // Members, not locals: osqp-eigen stores raw pointers to the gradient and
+                    // the bounds rather than copying them, and re-reads them whenever it
+                    // re-runs osqp_setup internally (updateHessianMatrix() does that when the
+                    // sparsity pattern changes). They have to stay alive for as long as the
+                    // solver does. Non-const because osqp-eigen takes a mutable Eigen::Ref.
+                    q_ = *d.q; l_ = *d.l; u_ = *d.u;
 
-                    if (!solver_initialized_)
+                    // The solver's own flag, not a local copy of it: osqp-eigen tears the
+                    // solver down on its internal re-init path, and a stale local would
+                    // wedge every later cycle in the update branch below.
+                    if (!solver_.isInitialized())
                     {
                         // settings
                         solver_.settings()->setWarmStart(true);
@@ -72,22 +88,23 @@ namespace drc
                         // set the initial data of the QP solver
                         solver_.data()->setNumberOfVariables(d.nx);
                         solver_.data()->setNumberOfConstraints(d.nc);
-                        if (!solver_.data()->setHessianMatrix(P))           { std::cerr << "[QP] FAILED: setHessianMatrix" << std::endl; return false; }
-                        if (!solver_.data()->setGradient(q))               { std::cerr << "[QP] FAILED: setGradient" << std::endl; return false; }
-                        if (!solver_.data()->setLinearConstraintsMatrix(A)) { std::cerr << "[QP] FAILED: setLinearConstraintsMatrix" << std::endl; return false; }
-                        if (!solver_.data()->setLowerBound(l))             { std::cerr << "[QP] FAILED: setLowerBound" << std::endl; return false; }
-                        if (!solver_.data()->setUpperBound(u))             { std::cerr << "[QP] FAILED: setUpperBound" << std::endl; return false; }
+                        if (!solver_.data()->setHessianMatrix(P))           return fail("setHessianMatrix");
+                        if (!solver_.data()->setGradient(q_))               return fail("setGradient");
+                        if (!solver_.data()->setLinearConstraintsMatrix(A)) return fail("setLinearConstraintsMatrix");
+                        if (!solver_.data()->setLowerBound(l_))             return fail("setLowerBound");
+                        if (!solver_.data()->setUpperBound(u_))             return fail("setUpperBound");
 
                         // instantiate the solver
-                        if (!solver_.initSolver()) { std::cerr << "[QP] FAILED: initSolver" << std::endl; return false; }
-                        solver_initialized_ = true;
+                        if (!solver_.initSolver()) return fail("initSolver");
+                        init_nx_ = d.nx;
+                        init_nc_ = d.nc;
                     }
                     else
                     {
-                        if (!solver_.updateHessianMatrix(P))           { std::cerr << "[QP] FAILED: updateHessianMatrix" << std::endl; return false; }
-                        if (!solver_.updateGradient(q))                { std::cerr << "[QP] FAILED: updateGradient" << std::endl; return false; }
-                        if (!solver_.updateLinearConstraintsMatrix(A)) { std::cerr << "[QP] FAILED: updateLinearConstraintsMatrix" << std::endl; return false; }
-                        if (!solver_.updateBounds(l, u))               { std::cerr << "[QP] FAILED: updateBounds" << std::endl; return false; }
+                        if (!solver_.updateHessianMatrix(P))           return fail("updateHessianMatrix");
+                        if (!solver_.updateGradient(q_))               return fail("updateGradient");
+                        if (!solver_.updateLinearConstraintsMatrix(A)) return fail("updateLinearConstraintsMatrix");
+                        if (!solver_.updateBounds(l_, u_))             return fail("updateBounds");
                     }
 
                     if (warm_start_ready_ &&
@@ -108,9 +125,8 @@ namespace drc
                     // solve the QP problem
                     if (solver_.solveProblem() != OsqpEigen::ErrorExitFlag::NoError)
                     {
-                        std::cerr << "[QP] FAILED: solveProblem returned error" << std::endl;
                         clearWarmStart(d);
-                        return false;
+                        return fail("solveProblem returned error");
                     }
                     qp_status_ = solver_.getStatus();
                     if (qp_status_ != OsqpEigen::Status::Solved &&
@@ -149,6 +165,19 @@ namespace drc
                 }
 
             private:
+                /**
+                 * @brief Report a solver-state failure and drop the solver so the next
+                 *        solve() cold-starts. Without the reset a single failure inside
+                 *        osqp-eigen's internal re-init leaves the solver deallocated and
+                 *        every later cycle fails with "solver has not been initialized".
+                 */
+                bool fail(const char* what)
+                {
+                    std::cerr << "[QP] FAILED: " << what << std::endl;
+                    reset();
+                    return false;
+                }
+
                 void clearWarmStart(const QPData &d)
                 {
                     last_primal_.setZero(d.nx);
@@ -174,7 +203,15 @@ namespace drc
 
                 OsqpEigen::Solver solver_;      // Persistent solver instance to avoid re-init
                 OsqpEigen::Status qp_status_;   // Status of the most recent solve
-                bool solver_initialized_;       // True if solver has been initialized at least once
+
+                // Gradient and bounds handed to the solver. osqp-eigen keeps raw pointers to
+                // them instead of copying, so they must outlive each solve() call.
+                VectorXd q_;                    // Gradient
+                VectorXd l_;                    // Lower bounds
+                VectorXd u_;                    // Upper bounds
+
+                int init_nx_;                   // nx the solver was initialized with (0 if not)
+                int init_nc_;                   // nc the solver was initialized with (0 if not)
 
                 VectorXd last_primal_;          // Primal solution from previous solve (warm start)
                 VectorXd last_dual_;            // Dual solution from previous solve (warm start)
