@@ -26,12 +26,6 @@
 #include <memory>
 
 #include "dyros_robot_controller/qp/backend.h"
-#include "dyros_robot_controller/qp/osqp.h"
-#include "dyros_robot_controller/qp/qpoases.h"
-
-#if !defined(DRC_USE_OSQP) && !defined(DRC_USE_QPOASES)
-#error "QPBase requires at least one QP backend: configure with -DDRC_USE_OSQP=ON and/or -DDRC_USE_QPOASES=ON"
-#endif
 
 using namespace Eigen;
 
@@ -86,13 +80,7 @@ namespace drc
 
                     if (backend_ && solver_type_ == solver) return;
                     solver_type_ = solver;
-
-#ifdef DRC_USE_OSQP
-                    if (solver == SolverType::OSQP) { backend_.reset(new OsqpBackend()); return; }
-#endif
-#ifdef DRC_USE_QPOASES
-                    if (solver == SolverType::QPOASES) { backend_.reset(new QpoasesBackend()); return; }
-#endif
+                    backend_ = makeSolverBackend(solver);
                 }
                 /**
                  * @brief Select the underlying QP solver backend by name.

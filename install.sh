@@ -125,10 +125,12 @@ Options:
       --export-externals-cmake-path
                             Also put externals/install/* on the global
                             CMAKE_PREFIX_PATH in ~/.bashrc. Off by default
-                            because it would shadow the system pinocchio for
-                            every unrelated CMake project on this machine; the
-                            exported dyros_robot_controllerConfig.cmake already
-                            points downstream users at the right prefixes.
+                            because it would shadow the system pinocchio, osqp
+                            and eigenpy for every unrelated CMake project on
+                            this machine. Nothing needs it: these builds are
+                            private to this library, and the exported
+                            dyros_robot_controllerConfig.cmake deliberately
+                            keeps them off a consumer's search path.
   -h, --help                Show this message
 
 Dependency versions are pinned at the top of this file.
@@ -225,38 +227,40 @@ check_eigenpy() {
     die  "run ./install.sh without --skip-externals first"
 }
 
-# Directory eigenpy installed its Python module into (lib/pythonX.Y/site-packages).
-eigenpy_site_packages() {
-    local hit
-    hit="$(compgen -G "${EXTERNALS_INSTALL_DIR}/eigenpy/lib/python*/site-packages" | head -n1 || true)"
-    printf '%s' "${hit}"
-}
-
 # ------------------------------------------------------------------------------
 #  Generic external-dependency helpers
 # ------------------------------------------------------------------------------
 
 # Emit DT_RPATH rather than DT_RUNPATH.
 #
-# This is what actually makes the isolation hold at *run* time. CMake's default
-# (--enable-new-dtags) produces DT_RUNPATH, which the dynamic loader consults
-# only AFTER LD_LIBRARY_PATH. Several of these libraries have an unversioned
-# SONAME — libosqp.so, libOsqpEigen.so, libeigenpy.so — so any LD_LIBRARY_PATH
-# entry holding a same-named copy (/opt/ros/*/lib, /usr/local/lib,
-# /opt/openrobots/lib, ...) would win over the build we just made. DT_RPATH is
-# searched before LD_LIBRARY_PATH and pins the resolution to externals/.
+# CMake's default (--enable-new-dtags) produces DT_RUNPATH, which the dynamic
+# loader consults only AFTER LD_LIBRARY_PATH, so any entry there holding a
+# same-named copy (/opt/ros/*/lib, /usr/local/lib, /opt/openrobots/lib, ...)
+# would win over the build we just made. DT_RPATH is searched first and pins the
+# resolution to externals/. This covers whatever these packages still produce as
+# shared objects — eigenpy's own Python module, pinocchio's tools — and the
+# system libraries they pull in.
 DTAGS_LDFLAGS="-Wl,--disable-new-dtags"
 
-# force_static_library <name> <file> <sed-expression>
+# Every dependency here is built STATIC on purpose.
 #
-# pinocchio and coal both hardcode SHARED in add_library(), so -DBUILD_SHARED_LIBS=OFF
-# does not reach them and a static build needs a one-token patch to their CMakeLists.
+# This project hides all of them: libdyros_robot_controller.so links them in and a
+# linker version script keeps their symbols local to it (--exclude-libs does the
+# same for the Python module's eigenpy). Symbols in a *shared* dependency could not
+# be hidden that way, and a process that also loads another copy — ROS ships a
+# pinocchio and an osqp, robotpkg a qpOASES and an eigenpy — would resolve each name
+# to whichever object loaded first, silently mixing two ABIs.
 #
-# They have to be static because this project hides them: libdyros_robot_controller.so
-# links them in and a linker version script keeps every pinocchio/coal symbol local to
-# it (see CMakeLists.txt). Symbols in a *shared* pinocchio could not be hidden that way,
-# and a process that also loads another pinocchio — ROS ships one — would resolve each
-# name to whichever copy loaded first, silently mixing two ABIs.
+# The unversioned SONAMEs make that worse than it sounds: libosqp.so,
+# libOsqpEigen.so and libeigenpy.so carry no version at all, so an already-loaded
+# copy satisfies our DT_NEEDED entry outright and no RPATH can override it. Not
+# being on the DT_NEEDED list in the first place is the only real fix.
+
+# force_static_library <name> <file> <sed-expression> <still-to-patch regex>
+#
+# pinocchio, coal and eigenpy all hardcode SHARED in add_library(), so
+# -DBUILD_SHARED_LIBS=OFF does not reach them and a static build needs a one-token
+# patch to their CMakeLists.
 #
 # Idempotent: re-running finds nothing left to replace and says so.
 force_static_library() {
@@ -358,6 +362,26 @@ build_and_install() {
     cmake --install "${build}"
 }
 
+# drop_stale_shared <name> <glob> [<glob>...]
+#
+# `cmake --install` only ever adds files. Re-running this script over a tree that
+# an earlier version of it built — back when these packages were shared — would
+# leave the old .so sitting next to the new .a, and both CMake's find_library and
+# the linker prefer the .so. Remove them so the static build is all there is to
+# find, and so a stale libosqp.so cannot end up as a DT_NEEDED entry again.
+drop_stale_shared() {
+    local name="$1"; shift
+    local libdir="${EXTERNALS_INSTALL_DIR}/${name}/lib" glob f
+
+    for glob in "$@"; do
+        for f in "${libdir}/"${glob}; do
+            [[ -e "${f}" || -L "${f}" ]] || continue
+            info "${name}: removing stale shared library $(basename "${f}")"
+            rm -f "${f}"
+        done
+    done
+}
+
 # Prefixes of every external package that is already installed, joined by $1.
 external_prefix_list() {
     local sep="${1:-;}" out="" pkg
@@ -387,29 +411,34 @@ install_osqp() {
     step "osqp ${OSQP_VERSION:-<HEAD>}"
     clone_source osqp "${OSQP_REPO}" "${OSQP_VERSION}"
     # The option names differ between the 0.6.x and 1.x lines; passing both is
-    # harmless thanks to --no-warn-unused-cli.
+    # harmless thanks to --no-warn-unused-cli. Static only: osqp-eigen then picks
+    # osqp::osqpstatic on its own (see its cmake/OsqpEigenDependencies.cmake).
     build_and_install osqp \
-        -DBUILD_SHARED_LIBS=ON \
-        -DOSQP_BUILD_SHARED_LIB=ON \
-        -DOSQP_BUILD_STATIC_LIB=OFF \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DOSQP_BUILD_SHARED_LIB=OFF \
+        -DOSQP_BUILD_STATIC_LIB=ON \
         -DOSQP_BUILD_DEMO_EXE=OFF \
         -DOSQP_BUILD_UNITTESTS=OFF \
         -DUNITTESTS=OFF
+    drop_stale_shared osqp 'libosqp.so*'
 }
 
 install_osqp_eigen() {
     step "osqp-eigen ${OSQP_EIGEN_VERSION:-<HEAD>}"
     clone_source osqp-eigen "${OSQP_EIGEN_REPO}" "${OSQP_EIGEN_VERSION}"
     build_and_install osqp-eigen \
-        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_SHARED_LIBS=OFF \
         -DOSQPEIGEN_BUILD_TESTING=OFF
+    drop_stale_shared osqp-eigen 'libOsqpEigen.so*'
 }
 
 install_qpoases() {
     step "qpOASES ${QPOASES_VERSION:-<HEAD>}"
     clone_source qpoases "${QPOASES_REPO}" "${QPOASES_VERSION}"
+    # BUILD_SHARED_LIBS already defaults to OFF upstream; set it anyway so a
+    # value cached in an existing build tree cannot carry over.
     build_and_install qpoases \
-        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_SHARED_LIBS=OFF \
         -DQPOASES_BUILD_EXAMPLES=OFF
 
     # Some qpOASES revisions ship an incomplete install() rule; make sure the
@@ -421,26 +450,31 @@ install_qpoases() {
         mkdir -p "${prefix}/include"
         cp -a "${src}/include/qpOASES.hpp" "${src}/include/qpOASES" "${prefix}/include/"
     fi
-    if ! compgen -G "${prefix}/lib/libqpOASES.*" >/dev/null; then
+    if [[ ! -f "${prefix}/lib/libqpOASES.a" ]]; then
         warn "qpOASES did not install its library; copying it manually"
         mkdir -p "${prefix}/lib"
         local found
-        found="$(find "${src}/build" -maxdepth 3 -name 'libqpOASES.*' -print -quit)"
-        [[ -n "${found}" ]] || die "no libqpOASES.* produced by the qpOASES build"
-        cp -a "$(dirname "${found}")"/libqpOASES.* "${prefix}/lib/"
+        found="$(find "${src}/build" -maxdepth 3 -name 'libqpOASES.a' -print -quit)"
+        [[ -n "${found}" ]] || die "no libqpOASES.a produced by the qpOASES build"
+        cp -a "${found}" "${prefix}/lib/"
     fi
+    drop_stale_shared qpoases 'libqpOASES.so*'
 }
 
 install_eigenpy() {
     step "eigenpy ${EIGENPY_VERSION:-<HEAD>}"
     clone_source eigenpy "${EIGENPY_REPO}" "${EIGENPY_VERSION}"
+    force_static_library eigenpy "eigenpy/CMakeLists.txt" \
+        's/^add_library(\${PROJECT_NAME} SHARED /add_library(${PROJECT_NAME} STATIC /' \
+        '^add_library\(\$\{PROJECT_NAME\} SHARED '
     build_and_install eigenpy \
-        -DBUILD_SHARED_LIBS=ON \
+        -DBUILD_SHARED_LIBS=OFF \
         -DPYTHON_EXECUTABLE="$(command -v "${PYTHON_BIN}")" \
         -DBUILD_TESTING_SCIPY=OFF \
         -DBUILD_WITH_CHOLMOD_SUPPORT=OFF \
         -DINSTALL_DOCUMENTATION=OFF \
         -DGENERATE_PYTHON_STUBS=OFF
+    drop_stale_shared eigenpy 'libeigenpy.so*'
 }
 
 install_coal() {
@@ -516,13 +550,22 @@ install_pinocchio() {
 build_project() {
     step "dyros_robot_controller"
 
+    # `cmake --install` never removes anything, so a header that has since become
+    # private stays in the prefix forever — qp/osqp.h and qp/qpoases.h moved to
+    # src/ for exactly that reason and would otherwise keep offering consumers an
+    # #include of <OsqpEigen/OsqpEigen.h>. The whole directory belongs to this
+    # project, so clearing it is safe and keeps it equal to the source tree.
+    if [[ -d "${INSTALL_DIR}/include/dyros_robot_controller" ]]; then
+        info "clearing previously installed headers"
+        rm -rf "${INSTALL_DIR}/include/dyros_robot_controller"
+    fi
+
     log "configuring"
     mkdir -p "${BUILD_DIR}"
     cmake -S "${REPO_DIR}" -B "${BUILD_DIR}" \
         --no-warn-unused-cli \
         -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
         -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
-        -DDRC_USE_EXTERNALS=ON \
         -DDRC_EXTERNALS_DIR="${EXTERNALS_INSTALL_DIR}"
 
     log "building (-j${JOBS})"
@@ -577,18 +620,13 @@ update_bashrc() {
     add_line '^[[:space:]]*export[[:space:]]+CMAKE_PREFIX_PATH=.*dyros_robot_controller_DIR' \
              'export CMAKE_PREFIX_PATH="$dyros_robot_controller_DIR:$CMAKE_PREFIX_PATH"'
 
-    # The wrapper links the eigenpy built in externals/, so 'import eigenpy' has
-    # to resolve to that same build. Without this, a second eigenpy already on
-    # PYTHONPATH (e.g. /opt/openrobots) can be loaded into the same process and
-    # split the Boost.Python converter registry.
-    local eigenpy_sp
-    eigenpy_sp="$(eigenpy_site_packages)"
-    if [[ -n "${eigenpy_sp}" ]]; then
-        add_line '^[[:space:]]*export[[:space:]]+PYTHONPATH=.*externals/install/eigenpy' \
-                 "export PYTHONPATH=\"${eigenpy_sp}:\$PYTHONPATH\""
-    else
-        warn "could not locate the eigenpy site-packages dir; skipping its PYTHONPATH entry"
-    fi
+    # No PYTHONPATH entry for externals/install/eigenpy, deliberately.
+    #
+    # The wrapper carries its own eigenpy, linked in statically and hidden by
+    # --exclude-libs, so it no longer matters which eigenpy 'import eigenpy'
+    # resolves to — and putting this one first would push a private build ahead
+    # of whatever the user's own code expects. Earlier versions of this script
+    # added the entry; remove it by hand from ~/.bashrc if it is still there.
 
     if [[ ${EXPORT_EXTERNALS_CMAKE_PATH} -eq 1 ]]; then
         add_line '^[[:space:]]*export[[:space:]]+CMAKE_PREFIX_PATH=.*externals/install' \

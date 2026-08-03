@@ -1,17 +1,18 @@
 /* Linker version script for libdyros_robot_controller.so.
  *
  * Exports this project's own API and nothing else. Every symbol from the
- * statically linked dependencies — pinocchio, coal, and the template
- * instantiations they produce inside this library's own objects — becomes
- * local, so they are neither visible to nor interposable by the rest of the
- * process.
+ * statically linked dependencies — pinocchio, coal, osqp, osqp-eigen, qpOASES,
+ * and the template instantiations they produce inside this library's own
+ * objects — becomes local, so they are neither visible to nor interposable by
+ * the rest of the process.
  *
- * That is what lets a process load a different pinocchio for its own use.
- * Without it, two pinocchio builds in one address space (ROS ships its own)
+ * That is what lets a process load a different pinocchio, or a different osqp,
+ * for its own use. Without it, two builds of one of these libraries in a single
+ * address space (ROS ships both a pinocchio and, via osqp-vendor, an osqp)
  * export the same mangled names, the dynamic linker binds each name to
  * whichever object loaded first, and calls silently cross between two ABIs
- * whose pinocchio::Model layouts disagree — a std::bad_alloc or a corrupted
- * heap, with nothing to point at the cause.
+ * whose pinocchio::Model or OSQPSolver layouts disagree — a std::bad_alloc or a
+ * corrupted heap, with nothing to point at the cause.
  *
  * `local: *` is the important half: it is the default-deny that makes the
  * isolation hold for symbols nobody thought to list.

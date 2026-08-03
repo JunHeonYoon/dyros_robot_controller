@@ -15,6 +15,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// ============================================================================
+//  INTERNAL HEADER — deliberately not installed.
+//
+//  This is the only place where qpOASES' types are visible. The public headers
+//  know the backend only as the abstract QP::QPSolverBackend interface, which
+//  is spelled in Eigen types alone, so a consumer of this library never
+//  compiles <qpOASES.hpp> and never needs a qpOASES on its include path.
+//
+//  Together with the static link and the linker version script in
+//  CMakeLists.txt, that lets a process hold another qpOASES — robotpkg ships
+//  one under /opt/openrobots — without either copy disturbing the other.
+// ============================================================================
+
 #pragma once
 
 #ifdef DRC_USE_QPOASES

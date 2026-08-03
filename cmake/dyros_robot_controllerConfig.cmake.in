@@ -1,85 +1,35 @@
 @PACKAGE_INIT@
 
-# pinocchio and coal are deliberately absent from this file.
+# pinocchio, coal, osqp, osqp-eigen, qpOASES and eigenpy are deliberately absent
+# from this file.
 #
-# They are statically linked into libdyros_robot_controller.so and hidden by a
-# linker version script, and the public headers expose none of their types (see
-# src/pinocchio_impl.h). A consumer therefore never compiles, links or loads
-# them through this package, and is free to use a different pinocchio — the one
-# ROS ships, say — for its own code without the two interfering.
+# They are statically linked into libdyros_robot_controller.so (eigenpy into the
+# Python module) and hidden by a linker version script, and the installed headers
+# expose none of their types: the pinocchio state lives behind an incomplete type
+# (src/pinocchio_impl.h) and the QP solvers behind the Eigen-only
+# QP::QPSolverBackend interface (src/qp/). A consumer therefore never compiles,
+# links or loads any of them through this package, and is free to use a different
+# osqp — the one ROS ships, say — for its own code without the two interfering.
 #
-# The QP backends are different: OsqpEigen/qpOASES types do appear in the public
-# QP headers, so those still have to be resolved here.
-
-# The third-party builds this library was made against, still needed for the QP
-# backends below. Put them in front so they resolve to those exact builds.
-set(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES "@DRC_EXPORTED_PREFIXES@")
-if(DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
-  set(CMAKE_PREFIX_PATH
-      ${DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES}
-      ${CMAKE_PREFIX_PATH})
-endif()
+# In particular this file must not put externals/install/* on CMAKE_PREFIX_PATH
+# and must not find_dependency() any of them. Doing so would resolve the
+# consumer's own find_package(osqp) to this library's private copy, which is the
+# collision the static link exists to prevent.
 
 include(CMakeFindDependencyMacro)
+
+# Eigen3 alone: Eigen types are all over the public headers. Threads is a
+# PUBLIC link of the imported target (the backup-CBF rollout worker).
 find_dependency(Eigen3 REQUIRED)
-find_dependency(eigenpy REQUIRED)
 find_dependency(Threads REQUIRED)
-
-# QP backends are optional at build time; only re-resolve the ones this library
-# was actually compiled with. DRC_USE_OSQP / DRC_USE_QPOASES are also carried on
-# the imported target as PUBLIC compile definitions, so consumers see the same
-# set of QPBase members that the library was built with.
-set(DYROS_ROBOT_CONTROLLER_HAVE_OSQP    @DRC_HAVE_OSQP@)
-set(DYROS_ROBOT_CONTROLLER_HAVE_QPOASES @DRC_HAVE_QPOASES@)
-
-if(DYROS_ROBOT_CONTROLLER_HAVE_OSQP)
-  find_dependency(OsqpEigen REQUIRED)
-endif()
-
-# qpOASES ships no imported target upstream, so recreate it from the paths that
-# were resolved when this library was built.
-if(DYROS_ROBOT_CONTROLLER_HAVE_QPOASES AND NOT TARGET qpOASES::qpOASES)
-  add_library(qpOASES::qpOASES UNKNOWN IMPORTED)
-  set_target_properties(qpOASES::qpOASES PROPERTIES
-    IMPORTED_LOCATION "@QPOASES_LIBRARY@"
-    INTERFACE_INCLUDE_DIRECTORIES "@QPOASES_INCLUDE_DIR@")
-endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/lib/cmake/dyros_robot_controller/dyros_robot_controllerTargets.cmake")
 
-# Include directories of the QP backends this library was built against, so a
-# consumer can force them ahead of any other copy on the include path:
+# Which QP backends were compiled in, for reporting only.
 #
-#   target_include_directories(my_target BEFORE PUBLIC
-#     ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
-#
-# Imported targets pass their include directories as -isystem, and among -isystem
-# entries the first on the command line wins — an order this package cannot
-# control. A plain -I is searched before every -isystem.
-set(dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "")
-foreach(_drc_prefix IN LISTS DYROS_ROBOT_CONTROLLER_EXTERNAL_PREFIXES)
-  if(IS_DIRECTORY "${_drc_prefix}/include")
-    list(APPEND dyros_robot_controller_EXTERNAL_INCLUDE_DIRS "${_drc_prefix}/include")
-  endif()
-endforeach()
-set(DYROS_ROBOT_CONTROLLER_EXTERNAL_INCLUDE_DIRS
-    ${dyros_robot_controller_EXTERNAL_INCLUDE_DIRS})
-
-# Emitted as -I rather than -isystem, which GCC searches first, so this build's
-# osqp wins over any other copy on the include path. ROS ships one
-# (/opt/ros/<distro>/include/osqp, from osqp-vendor) and the public QP headers
-# reach <osqp.h> through OsqpEigen, so without this a consumer can compile
-# against osqp 0.6.x while linking 1.x.
-#
-# Only osqp. Marking a target non-SYSTEM also un-suppresses its warnings, which
-# turns into hard errors in the many ROS packages built with -Werror, so it is
-# applied where a colliding copy actually exists and nowhere else: neither
-# OsqpEigen nor qpOASES is shipped by ROS, and this package's own headers have
-# no reason to impose warnings on anyone who includes them.
-if(NOT CMAKE_VERSION VERSION_LESS 3.23)
-  foreach(_drc_tgt osqp::osqp)
-    if(TARGET ${_drc_tgt})
-      set_property(TARGET ${_drc_tgt} PROPERTY IMPORTED_NO_SYSTEM TRUE)
-    endif()
-  endforeach()
-endif()
+# There is nothing for a consumer to configure here — QPBase picks a backend
+# through QP::makeSolverBackend() inside the library. Ask QP::isSolverAvailable()
+# at runtime rather than testing a compile definition; DRC_USE_OSQP and
+# DRC_USE_QPOASES are private to this library's own build.
+set(DYROS_ROBOT_CONTROLLER_HAVE_OSQP    @DRC_HAVE_OSQP@)
+set(DYROS_ROBOT_CONTROLLER_HAVE_QPOASES @DRC_HAVE_QPOASES@)

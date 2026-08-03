@@ -15,6 +15,23 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// ============================================================================
+//  INTERNAL HEADER — deliberately not installed.
+//
+//  This is the only place where osqp-eigen's (and, through it, osqp's) types
+//  are visible. The public headers know the backend only as the abstract
+//  QP::QPSolverBackend interface, which is spelled in Eigen types alone, so a
+//  consumer of this library never compiles an OsqpEigen header.
+//
+//  That matters because both libraries carry an unversioned SONAME
+//  (libosqp.so, libOsqpEigen.so) and ROS ships an osqp of its own. A consumer
+//  that compiled against a different osqp than the one this library calls gets
+//  no diagnostic — just a differently sized OSQPSettings/OSQPSolver and
+//  undefined behaviour on the first solve. Together with the static link and
+//  the linker version script in CMakeLists.txt, keeping this header private
+//  lets a process hold another osqp without either copy disturbing the other.
+// ============================================================================
+
 #pragma once
 
 #ifdef DRC_USE_OSQP

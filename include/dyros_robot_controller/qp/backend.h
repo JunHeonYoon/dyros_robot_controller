@@ -19,6 +19,7 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cctype>
+#include <memory>
 #include <string>
 
 #include "suhan_benchmark.h"
@@ -38,24 +39,17 @@ namespace drc
         /**
          * @brief Whether a backend was compiled into this build.
          *
-         * Both backends are optional at configure time: CMake defines DRC_USE_OSQP
-         * and/or DRC_USE_QPOASES depending on what it found, and requires at least
-         * one of them. Code that lets the user pick a backend must consult this
-         * before instantiating one.
+         * Both backends are optional at configure time: CMake enables each one
+         * depending on what it found, and requires at least one of them. Code that
+         * lets the user pick a backend must consult this before instantiating one.
+         *
+         * Answered by the library rather than by a macro the consumer can see: the
+         * solver libraries are private to this build (see makeSolverBackend below),
+         * so which ones exist is not something a consumer's compile can know.
          * @param type (SolverType) Backend to test.
          * @return (bool) True if that backend is available in this build.
          */
-        inline bool isSolverAvailable(SolverType type)
-        {
-#ifdef DRC_USE_OSQP
-            if (type == SolverType::OSQP) return true;
-#endif
-#ifdef DRC_USE_QPOASES
-            if (type == SolverType::QPOASES) return true;
-#endif
-            (void)type;
-            return false;
-        }
+        bool isSolverAvailable(SolverType type);
 
         /**
          * @brief Lower-case name of a backend ("osqp" / "qpoases").
@@ -179,5 +173,21 @@ namespace drc
                 virtual bool solve(const QPData &d, MatrixXd &sol,
                                    TimeDuration &ts, SuhanBenchmark &timer) = 0;
         };
+
+        /**
+         * @brief Construct the concrete backend for a solver type.
+         * @param type (SolverType) Backend to instantiate.
+         * @return (std::unique_ptr<QPSolverBackend>) The backend, or nullptr if that
+         *         one was not compiled into this build.
+         *
+         * The concrete classes live inside libdyros_robot_controller.so and are never
+         * named in a public header, because naming them would mean including
+         * <OsqpEigen/OsqpEigen.h> or <qpOASES.hpp> here. Those libraries are linked
+         * in statically and hidden by the linker version script, so this factory is
+         * the only way across the boundary — and the only thing a consumer needs,
+         * since everything it does with the result goes through QPSolverBackend's
+         * Eigen-only interface.
+         */
+        std::unique_ptr<QPSolverBackend> makeSolverBackend(SolverType type);
     } // namespace QP
 } // namespace drc

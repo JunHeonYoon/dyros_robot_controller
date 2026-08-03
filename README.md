@@ -95,9 +95,12 @@ make
 make install
 ```
 
-Pass `-DDRC_USE_EXTERNALS=OFF` to link against the system copies of Pinocchio /
-OSQP-Eigen / qpOASES instead of the isolated tree, or `-DDRC_EXTERNALS_DIR=<dir>`
-to point at a tree somewhere else.
+This needs the isolated dependency tree to exist already — run `./install.sh
+--only-externals` first, or pass `-DDRC_EXTERNALS_DIR=<dir>` to point at a tree
+somewhere else. There is no option to build against the system copies of
+Pinocchio / OSQP-Eigen / qpOASES / eigenpy instead: they are linked in
+statically and hidden, which a system shared library cannot be (see
+[Isolation from other builds of the dependencies](#isolation-from-other-builds-of-the-dependencies)).
 
 Add to `~/.bashrc`:
 
@@ -106,15 +109,29 @@ export dyros_robot_controller_DIR="<custom-folder>"
 export LD_LIBRARY_PATH="$dyros_robot_controller_DIR/lib:$LD_LIBRARY_PATH"
 export PYTHONPATH="$dyros_robot_controller_DIR/lib/python3.12/site-packages:$PYTHONPATH"
 export CMAKE_PREFIX_PATH="$dyros_robot_controller_DIR:$CMAKE_PREFIX_PATH"
-# so that 'import eigenpy' resolves to the build this library was linked against
-export PYTHONPATH="<repo>/externals/install/eigenpy/lib/python3.12/site-packages:$PYTHONPATH"
 ```
 
-> **Note** — the Python wrapper links the `eigenpy` built under `externals/`.
-> If another `eigenpy` (e.g. `/opt/openrobots`) is loaded into the same Python
-> process — which happens implicitly when you `import pinocchio` from the
-> robotpkg tree — two copies end up in the process and the Boost.Python
-> converter registry is split. Keep the `externals/` entry first on `PYTHONPATH`.
+That is the whole environment — nothing from `externals/` belongs on any of
+these paths.
+
+### Isolation from other builds of the dependencies
+
+Pinocchio, coal, OSQP, osqp-eigen, qpOASES and eigenpy are **private** to this
+library: each is built into `externals/install/<pkg>` as a static archive, linked
+into `libdyros_robot_controller.so` (eigenpy into the Python module), and hidden
+by a linker version script. None of them appears in the installed headers, in
+`dyros_robot_controllerConfig.cmake`, or as a `DT_NEEDED` entry of anything that
+links this library.
+
+So a project using `dyros_robot_controller` can use whatever versions of these
+libraries it likes — the ones ROS ships, the robotpkg tree under
+`/opt/openrobots`, its own build — without the two colliding, and without
+needing an `LD_LIBRARY_PATH`, `PYTHONPATH` or `CMAKE_PREFIX_PATH` entry for
+this library's copies. `import eigenpy` and `import pinocchio` in the same
+Python process resolve to the user's own installs, as they should.
+
+Consumers see exactly two dependencies, both genuinely public: **Eigen3**, whose
+types are all over the API, and **Threads**.
 
 ## Applications
 
