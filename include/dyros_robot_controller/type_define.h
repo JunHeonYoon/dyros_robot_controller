@@ -120,6 +120,46 @@ namespace drc
             }
         };
 
+         /**
+         * @brief Signed distance and its joint-space gradient for ONE collision pair (as opposed to only the global minimum).
+         * @param distance    (double)   Signed distance for this pair [m].
+         * @param grad        (VectorXd) d(distance)/dq for this pair (total_dof).
+         * @param grad_dot    (VectorXd) Time derivative of grad (optional).
+         * @param pair_index  (int)      Index into geom_model_.collisionPairs.
+         * @param link1,link2 (string)   Names of the two geometry objects.
+         */
+        struct PairDistResult
+        {
+            double   distance = 0.0;
+            VectorXd grad;
+            VectorXd grad_dot;
+            int      pair_index = -1;
+            int      link1_id = -1, link2_id = -1;
+            std::string link1, link2;
+
+            void setZero(const int size)
+            {
+                distance = 0.0;
+                grad.setZero(size);
+                grad_dot.setZero(size);
+                pair_index = -1;
+                link1.clear(); link2.clear();
+            }
+        };
+
+        /**
+         * @brief All-pairs signed distances with gradients. `results[i]`
+         *        corresponds to collision pair i (order of
+         *        geom_model_.collisionPairs). `min_index` marks the globally
+         *        closest pair (its distance equals MinDistResult::distance).
+         */
+        struct AllPairDistResult
+        {
+            std::vector<PairDistResult> results;
+            int    min_index = -1;
+            double min_distance = 0.0;
+        };
+
         /**
          * @brief Result of manipulability metric computation.
          *

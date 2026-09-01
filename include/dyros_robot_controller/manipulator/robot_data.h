@@ -170,7 +170,18 @@ namespace drc
                  * @param verbose       (bool) If true, prints the closest pair of links and their minimum distance.
                  * @return (MinDistResult) Minimum distance result containing distance, gradient, and gradient time variation.
                  */
+                
                 virtual MinDistResult computeMinDistance(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool verbose);
+                /**
+                 * @brief Compute the signed distance and joint-space gradient for EVERY collision pair (not only the global minimum). 
+                 * @param q             (VectorXd) Joint positions.
+                 * @param qdot          (VectorXd) Joint velocities.
+                 * @param with_grad     (bool) If true, computes each pair's grad.
+                 * @param with_graddot  (bool) If true, computes each pair's grad_dot.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
+                 */
+                virtual AllPairDistResult computeAllPairDistances(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot , const bool is_per_link = true);
                 /**
                  * @brief Compute the manipulability of the link (which indicates how well the link can move at current joint configuration) and (optionally) its time variations.
                  * @param q             (Eigen::VectorXd) Joint positions.
@@ -283,6 +294,16 @@ namespace drc
                  */
                 virtual std::pair<VectorXd,VectorXd> getJointVelocityLimit() const {return std::make_pair(qdot_lb_, qdot_ub_);}
                 /**
+                 * @brief Get lower and upper joint acceleration limits of the manipulator.
+                 * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint acceleration limits (lower, upper) of the manipulator.
+                 */
+                virtual std::pair<VectorXd,VectorXd> getJointAccelerationLimit() const {return std::make_pair(qddot_lb_, qddot_ub_);}
+                /**
+                 * @brief Get lower and upper joint jerk limits of the manipulator.
+                 * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint jerk limits (lower, upper) of the manipulator.
+                 */
+                virtual std::pair<VectorXd,VectorXd> getJointJerkLimit() const {return std::make_pair(jerk_lb_, jerk_ub_);}
+                /**
                  * @brief Get lower and upper joint effort limits of the manipulator.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint torque limits (lower, upper) of the manipulator.
                  */
@@ -338,6 +359,10 @@ namespace drc
                  * @return (Eigen::VectorXd) Velocity of the link in the task space.
                  */
                 virtual VectorXd getVelocity(const std::string& link_name);
+                /** @brief Number of collision pairs (size of the per-pair result).
+                 * @return (int) Number of collision pairs
+                */
+                virtual int getNumCollisionPairs() const;
                 /**
                  * @brief Get the minimum pairwise distance between the robot's collision meshes and (optionally) its time variations.
                  * @param with_grad     (bool) If true, get the gradient of the minimum distance.
@@ -346,6 +371,14 @@ namespace drc
                  * @return (MinDistResult) Minimum distance result containing distance, gradient, and gradient time variation.
                  */
                 virtual MinDistResult getMinDistance(const bool& with_grad, const bool& with_graddot, const bool verbose);
+                /**
+                 * @brief Get the signed distance and joint-space gradient for EVERY collision pair (not only the global minimum). 
+                 * @param with_grad     (bool) If true, get each pair's grad.
+                 * @param with_graddot  (bool) If true, get each pair's grad_dot.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
+                 */
+                virtual AllPairDistResult getAllPairDistances(const bool& with_grad, const bool& with_graddot, const bool is_per_link = true);
                 /**
                  * @brief Get the manipulability of the link (which indicates how well the link can move at current joint configuration) and (optionally) its time variations.
                  * @param with_grad     (bool) If true, get the gradient of the manipulability.
@@ -398,14 +431,18 @@ namespace drc
                 double dt_;         // Control time step in seconds.
                 
                 // Joint space state
-                VectorXd q_;        // Manipulator joint positions.
-                VectorXd qdot_;     // Manipulator joint velocities.
-                VectorXd q_lb_;     // Lower joint position limits of the manipulator.
-                VectorXd q_ub_;     // Upper joint position limits of the manipulator.
-                VectorXd qdot_lb_;  // Lower joint velocity limits of the manipulator.
-                VectorXd qdot_ub_;  // Upper joint velocity limits of the manipulator.
-                VectorXd torque_lb_;  // Lower joint effort limits of the manipulator.
-                VectorXd torque_ub_;  // Upper joint effort limits of the manipulator.
+                VectorXd q_;         // Manipulator joint positions.
+                VectorXd qdot_;      // Manipulator joint velocities.
+                VectorXd q_lb_;      // Lower joint position limits of the manipulator.
+                VectorXd q_ub_;      // Upper joint position limits of the manipulator.
+                VectorXd qdot_lb_;   // Lower joint velocity limits of the manipulator.
+                VectorXd qdot_ub_;   // Upper joint velocity limits of the manipulator.
+                VectorXd qddot_lb_;  // Lower joint acceleration limits of the manipulator.
+                VectorXd qddot_ub_;  // Upper joint acceleration limits of the manipulator.
+                VectorXd jerk_lb_;   // Lower joint jerk limits of the manipulator.
+                VectorXd jerk_ub_;   // Upper joint jerk limits of the manipulator.
+                VectorXd torque_lb_; // Lower joint effort limits of the manipulator.
+                VectorXd torque_ub_; // Upper joint effort limits of the manipulator.
 
                 // Joint space Dynamics
                 MatrixXd M_;        // Mass matrix of the manipulator.

@@ -146,6 +146,10 @@ namespace drc
             q_ub_ = pin().model.upperPositionLimit;
             qdot_lb_ = -pin().model.velocityLimit;
             qdot_ub_ = pin().model.velocityLimit;
+            qddot_lb_ = pin().model.lowerAccelerationLimit;
+            qddot_ub_ = pin().model.upperAccelerationLimit;
+            jerk_lb_ = pin().model.lowerJerkLimit;
+            jerk_ub_ = pin().model.upperJerkLimit;
             torque_lb_ = -pin().model.effortLimit;
             torque_ub_ = pin().model.effortLimit;
 
@@ -487,6 +491,130 @@ namespace drc
             return result;  
         }
         
+        AllPairDistResult RobotData::computeAllPairDistances(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool is_per_link)
+        {
+            AllPairDistResult result;
+            const std::size_t nPairs = pin().geom_model.collisionPairs.size();
+            result.results.resize(nPairs);
+
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::GeometryData geom_data = pinocchio::GeometryData(pin().geom_model);
+            pinocchio::updateGeometryPlacements(pin().model, data, pin().geom_model, geom_data, q);
+            if (with_grad || with_graddot) pinocchio::computeJointJacobians(pin().model, data, q);
+            if (with_graddot) pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
+
+            auto skew = [](const Vector3d &v)->Matrix3d{
+                        return (Matrix3d() <<     0, -v.z(),  v.y(),
+                                              v.z(),      0, -v.x(),
+                                             -v.y(),  v.x(),     0).finished(); };
+
+            for (std::size_t idx = 0; idx < nPairs; ++idx)
+            {
+                PairDistResult& pr = result.results[idx];
+                pr.setZero(static_cast<int>(q.size()));
+                pr.pair_index = static_cast<int>(idx);
+
+                const auto &pair = pin().geom_model.collisionPairs[idx];
+                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
+                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
+                pr.link1 = gA.name;
+                pr.link2 = gB.name;
+                pr.link1_id = static_cast<int>(gA.parentJoint);
+                pr.link2_id = static_cast<int>(gB.parentJoint);
+
+                pinocchio::computeDistance(pin().geom_model, geom_data, idx);
+                const double pairDist = geom_data.distanceResults[idx].min_distance;
+                pr.distance = pairDist;
+
+                // Gradient for every pair when requested.
+                if (with_grad || with_graddot)
+                {
+                    const int geomA = pair.first,  geomB = pair.second;
+                    const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
+                    const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
+
+                    const auto &res = geom_data.distanceResults[idx];
+                    const Vector3d pA = res.nearest_points[0];
+                    const Vector3d pB = res.nearest_points[1];
+                    const Vector3d pB_minus_pA = pB - pA;
+                    const double witness_dist = pB_minus_pA.norm();
+                    if (!std::isfinite(witness_dist) || witness_dist <= 1e-12) continue; // leave zero gradient
+                    const Vector3d n = pB_minus_pA / witness_dist;
+
+                    MatrixXd J_jointA = MatrixXd::Zero(6, q.size());
+                    MatrixXd J_jointB = MatrixXd::Zero(6, q.size());
+                    pinocchio::getJointJacobian(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                    pinocchio::getJointJacobian(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+
+                    const Vector3d rAo = pA - data.oMi[jointA].translation();
+                    const Vector3d rBo = pB - data.oMi[jointB].translation();
+
+                    const MatrixXd JA = J_jointA.topRows<3>() - skew(rAo) * J_jointA.bottomRows<3>();
+                    const MatrixXd JB = J_jointB.topRows<3>() - skew(rBo) * J_jointB.bottomRows<3>();
+
+                    pr.grad = (n.transpose() * (JB - JA)).transpose();
+                    if (pairDist < 0) pr.grad *= -1.0;
+
+                    if (with_graddot)
+                    {
+                        MatrixXd J_jointA_dot = MatrixXd::Zero(6, q.size());
+                        MatrixXd J_jointB_dot = MatrixXd::Zero(6, q.size());
+                        pinocchio::getJointJacobianTimeVariation(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                        pinocchio::getJointJacobianTimeVariation(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+
+                        const Vector3d pA_dot = JA * qdot;
+                        const Vector3d pB_dot = JB * qdot;
+                        const Vector3d rA_dot = pA_dot - J_jointA.topRows<3>() * qdot;
+                        const Vector3d rB_dot = pB_dot - J_jointB.topRows<3>() * qdot;
+
+                        const MatrixXd JA_dot = J_jointA_dot.topRows<3>() - (skew(rA_dot) * J_jointA.bottomRows<3>() + skew(rAo) * J_jointA_dot.bottomRows<3>());
+                        const MatrixXd JB_dot = J_jointB_dot.topRows<3>() - (skew(rB_dot) * J_jointB.bottomRows<3>() + skew(rBo) * J_jointB_dot.bottomRows<3>());
+
+                        pr.grad_dot = (n.transpose() * (JB_dot - JA_dot)).transpose();
+                    }
+                }
+            }
+
+            if (is_per_link)
+            {
+                std::map<std::pair<int, int>, PairDistResult> closest_by_link;
+                for (const PairDistResult& primitive : result.results)
+                {
+                    int first = primitive.link1_id;
+                    int second = primitive.link2_id;
+                    if (first > second) std::swap(first, second);
+                    const auto key = std::make_pair(first, second);
+                    const auto found = closest_by_link.find(key);
+                    if (found == closest_by_link.end() || primitive.distance < found->second.distance)
+                    {
+                        closest_by_link[key] = primitive;
+                    }
+                }
+
+                result.results.clear();
+                result.results.reserve(closest_by_link.size());
+                for (const auto& item : closest_by_link)
+                    result.results.push_back(item.second);
+            }
+
+            // min_index/min_distance must be computed against the final results
+            // array: is_per_link may have reduced and reordered it above, so an
+            // index recorded during the primitive-pair loop would no longer
+            // line up with result.results.
+            result.min_index = -1;
+            result.min_distance = std::numeric_limits<double>::max();
+            for (std::size_t i = 0; i < result.results.size(); ++i)
+            {
+                if (result.results[i].distance < result.min_distance)
+                {
+                    result.min_distance = result.results[i].distance;
+                    result.min_index = static_cast<int>(i);
+                }
+            }
+
+            return result;
+        }
+
         ManipulabilityResult RobotData::computeManipulability(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
             ManipulabilityResult result;
@@ -620,6 +748,11 @@ namespace drc
             return getJacobian(link_name) * qdot_;
         }
 
+        int RobotData::getNumCollisionPairs() const
+        {
+            return static_cast<int>(pin().geom_model.collisionPairs.size());
+        }
+
         MinDistResult RobotData::getMinDistance(const bool& with_grad, const bool& with_graddot, const bool verbose)
         {
             MinDistResult result;
@@ -649,10 +782,8 @@ namespace drc
                 double pairDist;
                 if (aabb_valid)
                 {
-                    const Vector3d posA = pin().geom_data.oMg[pair.first].act(
-                        gA.geometry->aabb_center.cast<double>());
-                    const Vector3d posB = pin().geom_data.oMg[pair.second].act(
-                        gB.geometry->aabb_center.cast<double>());
+                    const Vector3d posA = pin().geom_data.oMg[pair.first].act(gA.geometry->aabb_center.cast<double>());
+                    const Vector3d posB = pin().geom_data.oMg[pair.second].act(gB.geometry->aabb_center.cast<double>());
                     const double approx_dist = (posA - posB).norm() - rA - rB;
 
                     if (approx_dist > broadphase_margin)
@@ -765,6 +896,126 @@ namespace drc
             return result;     
         }
     
+        AllPairDistResult RobotData::getAllPairDistances(const bool& with_grad, const bool& with_graddot, const bool is_per_link)
+        {
+            AllPairDistResult result;
+            const std::size_t nPairs = pin().geom_model.collisionPairs.size();
+            result.results.resize(nPairs);
+
+            pinocchio::updateGeometryPlacements(pin().model, pin().data, pin().geom_model, pin().geom_data, q_);
+
+            auto skew = [](const Vector3d &v)->Matrix3d{
+                        return (Matrix3d() <<     0, -v.z(),  v.y(),
+                                              v.z(),      0, -v.x(),
+                                             -v.y(),  v.x(),     0).finished(); };
+
+            for (std::size_t idx = 0; idx < nPairs; ++idx)
+            {
+                PairDistResult& pr = result.results[idx];
+                pr.setZero(static_cast<int>(q_.size()));
+                pr.pair_index = static_cast<int>(idx);
+
+                const auto &pair = pin().geom_model.collisionPairs[idx];
+                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
+                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
+                pr.link1 = gA.name;
+                pr.link2 = gB.name;
+                pr.link1_id = static_cast<int>(gA.parentJoint);
+                pr.link2_id = static_cast<int>(gB.parentJoint);
+
+                pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
+                const double pairDist = pin().geom_data.distanceResults[idx].min_distance;
+                pr.distance = pairDist;
+
+                // Gradient for every pair when requested.
+                if (with_grad || with_graddot)
+                {
+                    const int geomA = pair.first,  geomB = pair.second;
+                    const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
+                    const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
+
+                    const auto &res = pin().geom_data.distanceResults[idx];
+                    const Vector3d pA = res.nearest_points[0];
+                    const Vector3d pB = res.nearest_points[1];
+                    const Vector3d pB_minus_pA = pB - pA;
+                    const double witness_dist = pB_minus_pA.norm();
+                    if (!std::isfinite(witness_dist) || witness_dist <= 1e-12) continue; // leave zero gradient
+                    const Vector3d n = pB_minus_pA / witness_dist;
+
+                    MatrixXd J_jointA = MatrixXd::Zero(6, q_.size());
+                    MatrixXd J_jointB = MatrixXd::Zero(6, q_.size());
+                    pinocchio::getJointJacobian(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                    pinocchio::getJointJacobian(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+
+                    const Vector3d rAo = pA - pin().data.oMi[jointA].translation();
+                    const Vector3d rBo = pB - pin().data.oMi[jointB].translation();
+
+                    const MatrixXd JA = J_jointA.topRows<3>() - skew(rAo) * J_jointA.bottomRows<3>();
+                    const MatrixXd JB = J_jointB.topRows<3>() - skew(rBo) * J_jointB.bottomRows<3>();
+
+                    pr.grad = (n.transpose() * (JB - JA)).transpose();
+                    if (pairDist < 0) pr.grad *= -1.0;
+
+                    if (with_graddot)
+                    {
+                        MatrixXd J_jointA_dot = MatrixXd::Zero(6, q_.size());
+                        MatrixXd J_jointB_dot = MatrixXd::Zero(6, q_.size());
+                        pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                        pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+
+                        const Vector3d pA_dot = JA * qdot_;
+                        const Vector3d pB_dot = JB * qdot_;
+                        const Vector3d rA_dot = pA_dot - J_jointA.topRows<3>() * qdot_;
+                        const Vector3d rB_dot = pB_dot - J_jointB.topRows<3>() * qdot_;
+
+                        const MatrixXd JA_dot = J_jointA_dot.topRows<3>() - (skew(rA_dot) * J_jointA.bottomRows<3>() + skew(rAo) * J_jointA_dot.bottomRows<3>());
+                        const MatrixXd JB_dot = J_jointB_dot.topRows<3>() - (skew(rB_dot) * J_jointB.bottomRows<3>() + skew(rBo) * J_jointB_dot.bottomRows<3>());
+
+                        pr.grad_dot = (n.transpose() * (JB_dot - JA_dot)).transpose();
+                    }
+                }
+            }
+
+            if (is_per_link)
+            {
+                std::map<std::pair<int, int>, PairDistResult> closest_by_link;
+                for (const PairDistResult& primitive : result.results)
+                {
+                    int first = primitive.link1_id;
+                    int second = primitive.link2_id;
+                    if (first > second) std::swap(first, second);
+                    const auto key = std::make_pair(first, second);
+                    const auto found = closest_by_link.find(key);
+                    if (found == closest_by_link.end() || primitive.distance < found->second.distance)
+                    {
+                        closest_by_link[key] = primitive;
+                    }
+                }
+
+                result.results.clear();
+                result.results.reserve(closest_by_link.size());
+                for (const auto& item : closest_by_link)
+                    result.results.push_back(item.second);
+            }
+
+            // min_index/min_distance must be computed against the final results
+            // array: is_per_link may have reduced and reordered it above, so an
+            // index recorded during the primitive-pair loop would no longer
+            // line up with result.results.
+            result.min_index = -1;
+            result.min_distance = std::numeric_limits<double>::max();
+            for (std::size_t i = 0; i < result.results.size(); ++i)
+            {
+                if (result.results[i].distance < result.min_distance)
+                {
+                    result.min_distance = result.results[i].distance;
+                    result.min_index = static_cast<int>(i);
+                }
+            }
+
+            return result;
+        }
+
         ManipulabilityResult RobotData::getManipulability(const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
             ManipulabilityResult result;

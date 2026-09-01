@@ -332,6 +332,21 @@ namespace drc
             return Manipulator::RobotData::computeMinDistance(q, qdot, with_grad, with_graddot, verbose);
         }
 
+        Manipulator::AllPairDistResult RobotData::computeAllPairDistances(const Eigen::Ref<const VectorXd>& q_virtual,
+                                                                          const Eigen::Ref<const VectorXd>& q_mobile,
+                                                                          const Eigen::Ref<const VectorXd>& q_mani,
+                                                                          const Eigen::Ref<const VectorXd>& qdot_virtual,
+                                                                          const Eigen::Ref<const VectorXd>& qdot_mobile,
+                                                                          const Eigen::Ref<const VectorXd>& qdot_mani, 
+                                                                          const bool& with_grad, 
+                                                                          const bool& with_graddot, 
+                                                                          const bool is_per_link)
+        {
+            VectorXd q = getJointVector(q_virtual, q_mobile, q_mani);
+            VectorXd qdot = getJointVector(qdot_virtual, qdot_mobile, qdot_mani);
+            return Manipulator::RobotData::computeAllPairDistances(q, qdot, with_grad, with_graddot, is_per_link);
+        }
+
         Manipulator::ManipulabilityResult RobotData::computeManipulability(const Eigen::Ref<const VectorXd>& q_mani, 
                                                                            const Eigen::Ref<const VectorXd>& qdot_mani, 
                                                                            const bool& with_grad, 

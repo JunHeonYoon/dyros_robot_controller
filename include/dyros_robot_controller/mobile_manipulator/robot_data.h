@@ -97,6 +97,20 @@ namespace drc
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
+                    std::pair<VectorXd,VectorXd> getJointAccelerationLimit() const override
+                    {
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointAccelerationLimit();
+                        return std::make_pair(
+                            whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
+                            whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
+                    }
+                    std::pair<VectorXd,VectorXd> getJointJerkLimit() const override
+                    {
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointJerkLimit();
+                        return std::make_pair(
+                            whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
+                            whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
+                    }
                     std::pair<VectorXd,VectorXd> getJointEffortLimit() const override
                     {
                         const auto whole_limit = src_.Manipulator::RobotData::getJointEffortLimit();
@@ -280,6 +294,35 @@ namespace drc
                         }
                         if (with_graddot && full.grad_dot.size() >= start + src_.mani_dof_) {
                             result.grad_dot = full.grad_dot.segment(start, src_.mani_dof_);
+                        }
+                        return result;
+                    }
+
+                    Manipulator::AllPairDistResult computeAllPairDistances(const Eigen::Ref<const VectorXd>& q_mani,
+                                                                           const Eigen::Ref<const VectorXd>& qdot_mani,
+                                                                           const bool& with_grad,
+                                                                           const bool& with_graddot,
+                                                                           const bool is_per_link = true) override
+                    {
+                        return src_.computeAllPairDistances(src_.q_virtual_, src_.q_mobile_, q_mani,
+                                                            src_.qdot_virtual_, src_.qdot_mobile_, qdot_mani,
+                                                            with_grad, with_graddot, is_per_link);
+                    }
+
+                    Manipulator::AllPairDistResult getAllPairDistances(const bool& with_grad,
+                                                                       const bool& with_graddot,
+                                                                       const bool is_per_link = true) override
+                    {
+                        const auto full = src_.Manipulator::RobotData::getAllPairDistances(with_grad, with_graddot, is_per_link);
+                        Manipulator::AllPairDistResult result = full;
+                        
+                        const int start = src_.joint_idx_.mani_start;
+                        for(size_t i = 0; i<full.results.size(); ++i)
+                        {
+                            result.results[i].grad.setZero(src_.mani_dof_);
+                            result.results[i].grad_dot.setZero(src_.mani_dof_);
+                            if (with_grad && full.results[i].grad.size() >= start + src_.mani_dof_) result.results[i].grad = full.results[i].grad.segment(start, src_.mani_dof_);
+                            if (with_graddot && full.results[i].grad_dot.size() >= start + src_.mani_dof_) result.results[i].grad_dot = full.results[i].grad_dot.segment(start, src_.mani_dof_);
                         }
                         return result;
                     }
@@ -567,6 +610,28 @@ namespace drc
                                                                       const bool& with_grad, 
                                                                       const bool& with_graddot, 
                                                                       const bool verbose);
+                /**
+                 * @brief Compute the signed distance and joint-space gradient for EVERY collision pair (not only the global minimum). 
+                 * @param q_virtual     (Eigen::VectorXd) Joint positions of the floating base.
+                 * @param q_mobile      (Eigen::VectorXd) Wheel positions.
+                 * @param q_mani        (Eigen::VectorXd) Joint positions of the manipulator.
+                 * @param qdot_virtual  (Eigen::VectorXd) Joint velocities of the floating base.
+                 * @param qdot_mobile   (Eigen::VectorXd) Wheel velocities.
+                 * @param qdot_mani     (Eigen::VectorXd) Joint velocities of the manipulator.
+                 * @param with_grad     (bool) If true, computes the gradient of the minimum distance.
+                 * @param with_graddot  (bool) If true, computes the gradient time variation of the minimum distance.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
+                */                                  
+                virtual Manipulator::AllPairDistResult computeAllPairDistances(const Eigen::Ref<const VectorXd>& q_virtual,
+                                                                               const Eigen::Ref<const VectorXd>& q_mobile,
+                                                                               const Eigen::Ref<const VectorXd>& q_mani,
+                                                                               const Eigen::Ref<const VectorXd>& qdot_virtual,
+                                                                               const Eigen::Ref<const VectorXd>& qdot_mobile,
+                                                                               const Eigen::Ref<const VectorXd>& qdot_mani, 
+                                                                               const bool& with_grad, 
+                                                                               const bool& with_graddot, 
+                                                                               const bool is_per_link);
                 /**
                  * @brief Compute the selection matrix that excludes floating base.
                  * @param q_virtual     (Eigen::VectorXd) Joint positions of the floating base.
