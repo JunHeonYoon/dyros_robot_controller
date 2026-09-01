@@ -49,12 +49,23 @@ set -euo pipefail
 #
 #  NOTE on qpOASES: upstream only ever tagged 'releases/3.x.y' and has not cut a
 #  release since 3.2.2, so it is pinned to a commit instead.
+#
+#  NOTE on urdfdom / urdfdom_headers: vendored here rather than left to apt
+#  because distro packages lag far behind. Pinocchio's URDF parser only
+#  recognizes the <capsule> collision geometry element when built against
+#  urdfdom_headers >= 2.1.0 (PINOCCHIO_URDFDOM_HEADERS_VERSION_AT_LEAST(2, 1, 0)
+#  in its src/parsers/urdf/geometry.cpp), and urdfdom itself hard-requires
+#  urdfdom_headers >= 3.0.0. Ubuntu 22.04's apt urdfdom_headers is 1.0.5, so a
+#  robot model using <capsule> geometry would silently lose it if Pinocchio
+#  fell back to the system copy.
 # ------------------------------------------------------------------------------
 OSQP_VERSION="v1.0.0"
 OSQP_EIGEN_VERSION="v0.11.2"
 QPOASES_VERSION="9e40af7d170f440b7887fc4f9cf162f3f3ae24e8"
 EIGENPY_VERSION="v3.13.0"
 COAL_VERSION="v3.0.4"
+URDFDOM_HEADERS_VERSION="3.0.0"
+URDFDOM_VERSION="6.0.0"
 PINOCCHIO_VERSION="v4.1.0"
 
 OSQP_REPO="https://github.com/osqp/osqp.git"
@@ -62,10 +73,13 @@ OSQP_EIGEN_REPO="https://github.com/robotology/osqp-eigen.git"
 QPOASES_REPO="https://github.com/coin-or/qpOASES.git"
 EIGENPY_REPO="https://github.com/stack-of-tasks/eigenpy.git"
 COAL_REPO="https://github.com/coal-library/coal.git"
+URDFDOM_HEADERS_REPO="https://github.com/ros/urdfdom_headers.git"
+URDFDOM_REPO="https://github.com/ros/urdfdom.git"
 PINOCCHIO_REPO="https://github.com/stack-of-tasks/pinocchio.git"
 
-# Build order matters: osqp before osqp-eigen, coal before pinocchio.
-EXTERNAL_PACKAGES=(osqp osqp-eigen qpoases eigenpy coal pinocchio)
+# Build order matters: osqp before osqp-eigen, urdfdom_headers before urdfdom,
+# coal and urdfdom before pinocchio (which needs both).
+EXTERNAL_PACKAGES=(osqp osqp-eigen qpoases eigenpy coal urdfdom_headers urdfdom pinocchio)
 
 # ------------------------------------------------------------------------------
 #  Paths and defaults
@@ -171,8 +185,8 @@ APT_PACKAGES=(
     libboost-serialization-dev
     libboost-system-dev
     libboost-python-dev
-    liburdfdom-dev
-    liburdfdom-headers-dev
+    libtinyxml2-dev
+    libconsole-bridge-dev
     libassimp-dev
     python3-dev
     python3-numpy
@@ -258,7 +272,7 @@ DTAGS_LDFLAGS="-Wl,--disable-new-dtags"
 
 # force_static_library <name> <file> <sed-expression> <still-to-patch regex>
 #
-# pinocchio, coal and eigenpy all hardcode SHARED in add_library(), so
+# pinocchio, coal, eigenpy and urdfdom all hardcode SHARED in add_library(), so
 # -DBUILD_SHARED_LIBS=OFF does not reach them and a static build needs a one-token
 # patch to their CMakeLists.
 #
@@ -513,6 +527,56 @@ install_coal() {
     fi
 }
 
+install_urdfdom_headers() {
+    step "urdfdom_headers ${URDFDOM_HEADERS_VERSION:-<HEAD>}"
+    clone_source urdfdom_headers "${URDFDOM_HEADERS_REPO}" "${URDFDOM_HEADERS_VERSION}"
+    # Header-only (INTERFACE library): nothing to patch for a static build.
+    build_and_install urdfdom_headers
+}
+
+install_urdfdom() {
+    step "urdfdom ${URDFDOM_VERSION:-<HEAD>}"
+    clone_source urdfdom "${URDFDOM_REPO}" "${URDFDOM_VERSION}"
+    force_static_library urdfdom "urdfdom/urdf_parser/CMakeLists.txt" \
+        's/^  add_library(\${add_urdfdom_library_LIBNAME} SHARED$/  add_library(${add_urdfdom_library_LIBNAME} STATIC/' \
+        '^  add_library\(\$\{add_urdfdom_library_LIBNAME\} SHARED$'
+    build_and_install urdfdom \
+        -DBUILD_SHARED_LIBS=OFF
+    drop_stale_shared urdfdom 'liburdfdom_model.so*' 'liburdfdom_world.so*' 'liburdfdom_sensor.so*'
+
+    # Repair the installed config, same category of problem as coal+assimp
+    # above: urdfdom_model/urdfdom_world link console_bridge and TinyXML2
+    # PRIVATEly, which is invisible while urdfdom is shared but, built
+    # static, resurfaces as a $<LINK_ONLY:...> in the exported targets'
+    # link interface. Anything that then finds urdfdom -- Pinocchio, in
+    # particular -- fails at configure time with
+    #
+    #     Target "..." links to target "console_bridge::console_bridge" /
+    #     "tinyxml2::tinyxml2" but the target was not found.
+    #
+    # console_bridge has a normal Config-mode apt package, so a plain
+    # find_package() call fixes that half. TinyXML2 does not: Ubuntu's
+    # libtinyxml2-dev ships no CMake package at all, and urdfdom only
+    # locates it via its own cmake/FindTinyXML2.cmake find-module, which
+    # upstream never installs. Ship that module alongside the patched
+    # config so a consumer's find_package(urdfdom) can fall back to it.
+    local urdfdom_cmake_dir="${EXTERNALS_INSTALL_DIR}/urdfdom/lib/urdfdom/cmake"
+    local urdfdom_config="${urdfdom_cmake_dir}/urdfdom-config.cmake"
+    if [[ -f "${urdfdom_config}" ]]; then
+        cp "${EXTERNALS_DIR}/urdfdom/cmake/FindTinyXML2.cmake" "${urdfdom_cmake_dir}/FindTinyXML2.cmake"
+        if ! grep -q "find_package(console_bridge" "${urdfdom_config}"; then
+            log "urdfdom: adding the missing console_bridge / TinyXML2 lookups to its installed config"
+            # Inserted right after urdfdom-config.cmake's own
+            # CMAKE_MODULE_PATH addition so find_package(TinyXML2) can see
+            # the FindTinyXML2.cmake module just copied next to it.
+            sed -i 's|^list(APPEND CMAKE_MODULE_PATH "\${urdfdom_DIR}")|&\n\n# added by dyros_robot_controller/install.sh — upstream omits these (static build)\nfind_package(console_bridge REQUIRED)\nfind_package(TinyXML2 REQUIRED)|' \
+                "${urdfdom_config}"
+            grep -q "find_package(console_bridge" "${urdfdom_config}" \
+                || die "urdfdom: failed to patch ${urdfdom_config}"
+        fi
+    fi
+}
+
 install_pinocchio() {
     step "pinocchio ${PINOCCHIO_VERSION:-<HEAD>}"
     clone_source pinocchio "${PINOCCHIO_REPO}" "${PINOCCHIO_VERSION}"
@@ -522,7 +586,9 @@ install_pinocchio() {
     # Collision support is mandatory: RobotData::computeMinDistance() uses
     # pinocchio::buildGeom(..., pinocchio::COLLISION, ...) and
     # pinocchio::computeDistance(), both of which need coal.
-    # URDF support is mandatory as well (pinocchio::urdf::buildModel).
+    # URDF support is mandatory as well (pinocchio::urdf::buildModel), and is
+    # why urdfdom / urdfdom_headers are vendored above instead of left to
+    # apt -- see the NOTE on them next to the version pins.
     # The Python interface stays off: this project binds pinocchio through its
     # own wrapper, and installing a second 'pinocchio' module would collide with
     # the one already on the machine.
@@ -676,6 +742,8 @@ main() {
         install_qpoases
         install_eigenpy
         install_coal
+        install_urdfdom_headers
+        install_urdfdom
         install_pinocchio
     else
         info "skipping externals (--skip-externals)"

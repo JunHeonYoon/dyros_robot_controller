@@ -48,7 +48,7 @@ if(NOT IS_DIRECTORY "${DRC_EXTERNALS_DIR}")
 endif()
 
 set(DRC_EXTERNAL_PREFIXES "")
-foreach(_drc_pkg osqp osqp-eigen qpoases eigenpy coal pinocchio)
+foreach(_drc_pkg osqp osqp-eigen qpoases eigenpy coal urdfdom_headers urdfdom pinocchio)
   if(IS_DIRECTORY "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
     list(APPEND DRC_EXTERNAL_PREFIXES "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
     string(TOUPPER "${_drc_pkg}" _drc_pkg_upper)
@@ -57,11 +57,18 @@ foreach(_drc_pkg osqp osqp-eigen qpoases eigenpy coal pinocchio)
   endif()
 endforeach()
 
-# pinocchio, coal and eigenpy are not optional. Without this check the
-# find_package(... REQUIRED) calls below would wander off and resolve them
-# against the platform's copies, which is exactly the outcome being avoided.
+# pinocchio, coal, eigenpy, urdfdom and urdfdom_headers are not optional.
+# Without this check the find_package(... REQUIRED) calls below would wander
+# off and resolve them against the platform's copies, which is exactly the
+# outcome being avoided -- urdfdom_headers in particular: Pinocchio's own
+# private copy was built against this project's vendored, capsule-capable
+# urdfdom_headers, but a *consumer's* URDF model still goes through
+# pinocchio::urdf::buildModel() here in this project's own sources, and the
+# platform's urdfdom_headers (ROS ships one, well below the >= 2.1.0 that
+# Pinocchio's parser needs for the <capsule> geometry element) would silently
+# take over if it were ever allowed to resolve first.
 # (The two QP backends are checked separately: either one alone will do.)
-foreach(_drc_pkg pinocchio coal eigenpy)
+foreach(_drc_pkg pinocchio coal eigenpy urdfdom_headers urdfdom)
   if(NOT IS_DIRECTORY "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
     message(FATAL_ERROR
       "dyros_robot_controller: ${_drc_pkg} is missing from ${DRC_EXTERNALS_DIR}. "
