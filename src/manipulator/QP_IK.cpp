@@ -181,17 +181,7 @@ namespace drc
             u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
             // Manipulator Joint Velocity Limit
-            const auto qdot_lim = robot_data_->getJointVelocityLimit();
-            const VectorXd qdot_min_raw = qdot_lim.first;
-            const VectorXd qdot_max_raw = qdot_lim.second;
-            const VectorXd qdot_min =
-                (qdot_min_raw.array() < 0.0)
-                    .select(qdot_min_raw.array() * 0.9, qdot_min_raw.array() * 1.1)
-                    .matrix();
-            const VectorXd qdot_max =
-                (qdot_max_raw.array() > 0.0)
-                    .select(qdot_max_raw.array() * 0.9, qdot_max_raw.array() * 1.1)
-                    .matrix();
+            const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
 
             l_bound_ds_.segment(si_index_.qdot_start,si_index_.qdot_size) = qdot_min;
             u_bound_ds_.segment(si_index_.qdot_start,si_index_.qdot_size) = qdot_max;
@@ -215,17 +205,7 @@ namespace drc
             const double alpha = QP::CBF_ALPHA;
     
             // Manipulator Joint Angle Limit (CBF)
-            const auto q_lim = robot_data_->getJointPositionLimit();
-            const VectorXd q_min_raw = q_lim.first;
-            const VectorXd q_max_raw = q_lim.second;
-            const VectorXd q_min =
-                (q_min_raw.array() < 0.0)
-                    .select(q_min_raw.array() * 0.9, q_min_raw.array() * 1.1)
-                    .matrix();
-            const VectorXd q_max =
-                (q_max_raw.array() > 0.0)
-                    .select(q_max_raw.array() * 0.9, q_max_raw.array() * 1.1)
-                    .matrix();
+            const auto [q_min, q_max] = robot_data_->getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
 
             // const VectorXd q_min = robot_data_->getJointPositionLimit().first;
             // const VectorXd q_max = robot_data_->getJointPositionLimit().second;
