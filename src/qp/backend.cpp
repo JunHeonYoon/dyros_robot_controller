@@ -25,6 +25,7 @@
 
 #include "qp/osqp_backend.h"
 #include "qp/qpoases_backend.h"
+#include "qp/daqp_backend.h"
 
 #if !defined(DRC_USE_OSQP) && !defined(DRC_USE_QPOASES)
 #error "QPBase requires at least one QP backend; CMake enables whichever of osqp-eigen / qpOASES it finds and fails the configure step when neither is present"
@@ -42,6 +43,9 @@ namespace drc
 #ifdef DRC_USE_QPOASES
             if (type == SolverType::QPOASES) return true;
 #endif
+#ifdef DRC_USE_DAQP
+            if (type == SolverType::DAQP) return true;
+#endif
             (void)type;
             return false;
         }
@@ -55,6 +59,10 @@ namespace drc
 #ifdef DRC_USE_QPOASES
             if (type == SolverType::QPOASES)
                 return std::unique_ptr<QPSolverBackend>(new QpoasesBackend());
+#endif
+#ifdef DRC_USE_DAQP
+            if (type == SolverType::DAQP)
+                return std::unique_ptr<QPSolverBackend>(new DaqpBackend());
 #endif
             (void)type;
             return nullptr;

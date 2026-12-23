@@ -57,6 +57,7 @@ at the top of that script:
 | [OSQP](https://osqp.org/) | `v1.0.0` | Quadratic Programming solver |
 | [OSQP-Eigen](https://github.com/robotology/osqp-eigen) | `v0.11.2` | Eigen interface to OSQP |
 | [qpOASES](https://github.com/coin-or/qpOASES) | `9e40af7d` | active-set Quadratic Programming solver |
+| [DAQP](https://github.com/darnstrom/daqp) | `v0.10.0` | dual active-set Quadratic Programming solver (default) |
 | [eigenpy](https://github.com/stack-of-tasks/eigenpy) | `v3.13.0` | Eigen ↔ NumPy conversions for the Python bindings |
 
 Taken from the system:
@@ -98,7 +99,7 @@ make install
 This needs the isolated dependency tree to exist already — run `./install.sh
 --only-externals` first, or pass `-DDRC_EXTERNALS_DIR=<dir>` to point at a tree
 somewhere else. There is no option to build against the system copies of
-Pinocchio / OSQP-Eigen / qpOASES / eigenpy instead: they are linked in
+Pinocchio / OSQP-Eigen / qpOASES / DAQP / eigenpy instead: they are linked in
 statically and hidden, which a system shared library cannot be (see
 [Isolation from other builds of the dependencies](#isolation-from-other-builds-of-the-dependencies)).
 
@@ -116,7 +117,7 @@ these paths.
 
 ### Isolation from other builds of the dependencies
 
-Pinocchio, coal, OSQP, osqp-eigen, qpOASES and eigenpy are **private** to this
+Pinocchio, coal, OSQP, osqp-eigen, qpOASES, DAQP and eigenpy are **private** to this
 library: each is built into `externals/install/<pkg>` as a static archive, linked
 into `libdyros_robot_controller.so` (eigenpy into the Python module), and hidden
 by a linker version script. None of them appears in the installed headers, in

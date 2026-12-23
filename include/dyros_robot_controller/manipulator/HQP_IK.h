@@ -88,13 +88,13 @@ namespace drc
                  *                   (= sum of 6 * tasks_per_level for levels 0..k-1).
                  * @param nshared_ineq (int) Number of shared inequality constraint rows supplied by HQPIK.
                  * @param solver (QP::SolverType) QP backend to use. Defaults to
-                 *               QP::SolverType::OSQP; pass QP::SolverType::QPOASES for qpOASES.
+                 *               QP::SolverType::DAQP; pass QP::SolverType::OSQP or QP::SolverType::QPOASES for the others.
                  */
                 HQP_IK_base(std::shared_ptr<Manipulator::RobotData> robot_data,
                              const double dt,
                              const int neqc,
                              const int nshared_ineq,
-                             QP::SolverType solver = QP::SolverType::OSQP);
+                             QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Set the desired task space velocity for the link.
@@ -281,14 +281,14 @@ namespace drc
                  * @param robot_data (std::shared_ptr<Manipulator::RobotData>) Shared pointer to the RobotData class.
                  * @param dt (double) Control loop time step in seconds.
                  * @param solver (QP::SolverType) QP backend used by every priority
-                 *               level. Defaults to QP::SolverType::OSQP.
+                 *               level. Defaults to QP::SolverType::DAQP.
                  */
                 HQPIK(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt,
-                      QP::SolverType solver = QP::SolverType::OSQP);
+                      QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Select the QP backend used by every priority level.
-                 * @param solver (QP::SolverType) QP::SolverType::OSQP or QP::SolverType::QPOASES.
+                 * @param solver (QP::SolverType) QP::SolverType::DAQP, QP::SolverType::OSQP or QP::SolverType::QPOASES.
                  *
                  * Applies to the levels currently allocated and to any level rebuilt
                  * later when the task hierarchy changes.
@@ -398,7 +398,7 @@ namespace drc
                 int    nshared_ineq_;  // total shared inequality rows = sum of si_index_ sizes
 
                 std::vector<std::unique_ptr<HQP_IK_base>> qp_levels_;
-                QP::SolverType qp_solver_ = QP::SolverType::OSQP; // backend handed to every level
+                QP::SolverType qp_solver_ = QP::SolverType::DAQP; // backend handed to every level
                 std::vector<int> task_structure_;  // task count per level; change detection
                 std::vector<std::map<std::string, Vector6d>> tasks_;  // stored by setDesiredTaskVel()
 

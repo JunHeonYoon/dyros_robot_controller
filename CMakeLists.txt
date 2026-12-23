@@ -48,7 +48,7 @@ if(NOT IS_DIRECTORY "${DRC_EXTERNALS_DIR}")
 endif()
 
 set(DRC_EXTERNAL_PREFIXES "")
-foreach(_drc_pkg osqp osqp-eigen qpoases eigenpy coal urdfdom_headers urdfdom pinocchio)
+foreach(_drc_pkg osqp osqp-eigen qpoases daqp eigenpy coal urdfdom_headers urdfdom pinocchio)
   if(IS_DIRECTORY "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
     list(APPEND DRC_EXTERNAL_PREFIXES "${DRC_EXTERNALS_DIR}/${_drc_pkg}")
     string(TOUPPER "${_drc_pkg}" _drc_pkg_upper)
@@ -196,6 +196,21 @@ if(DRC_HAVE_QPOASES AND NOT TARGET qpOASES::qpOASES)
   list(APPEND CMAKE_INSTALL_RPATH "${DRC_QPOASES_LIBDIR}")
 endif()
 
+# DAQP (dual active-set, Arnstrom, Bemporad and Axehill, IEEE TAC 2022): optional, static and
+# position-independent like qpOASES, looked up in externals/install only.
+set(DRC_HAVE_DAQP FALSE)
+if(DEFINED DRC_EXT_DAQP)
+  find_path(DAQP_INCLUDE_DIR NAMES daqp/api.h HINTS "${DRC_EXT_DAQP}/include" NO_DEFAULT_PATH)
+  find_library(DAQP_LIBRARY NAMES daqpstat HINTS "${DRC_EXT_DAQP}/lib" NO_DEFAULT_PATH)
+  if(DAQP_INCLUDE_DIR AND DAQP_LIBRARY)
+    set(DRC_HAVE_DAQP TRUE)
+    message(STATUS "dyros_robot_controller: DAQP backend ENABLED (${DAQP_LIBRARY})")
+  endif()
+endif()
+if(NOT DRC_HAVE_DAQP)
+  message(STATUS "dyros_robot_controller: DAQP backend disabled (daqp not in ${DRC_EXTERNALS_DIR})")
+endif()
+
 if(NOT DRC_HAVE_OSQP AND NOT DRC_HAVE_QPOASES)
   message(FATAL_ERROR
     "dyros_robot_controller: no QP backend in ${DRC_EXTERNALS_DIR}. At least one of "
@@ -213,9 +228,9 @@ include_directories(
 
 # src/ holds the internal headers the public ones only forward-declare or hide
 # behind an abstract interface: pinocchio_impl.h for the pinocchio state, and
-# qp/{osqp,qpoases}_backend.h for the two solver backends. Build-tree only —
-# none of them is installed, so consumers never see a pinocchio, OsqpEigen or
-# qpOASES type.
+# qp/{osqp,qpoases,daqp}_backend.h for the solver backends. Build-tree only —
+# none of them is installed, so consumers never see a pinocchio, OsqpEigen,
+# qpOASES or DAQP type.
 include_directories(
   ${PROJECT_SOURCE_DIR}/src
 )
@@ -289,6 +304,11 @@ if(DRC_HAVE_QPOASES)
   endif()
   target_compile_definitions(${PROJECT_NAME} PRIVATE DRC_USE_QPOASES)
 endif()
+if(DRC_HAVE_DAQP)
+  target_link_libraries(${PROJECT_NAME} PRIVATE ${DAQP_LIBRARY})
+  target_include_directories(${PROJECT_NAME} PRIVATE ${DAQP_INCLUDE_DIR})
+  target_compile_definitions(${PROJECT_NAME} PRIVATE DRC_USE_DAQP)
+endif()
 
 # PUBLIC so that the INTERFACE rpath below reaches a consumer as DT_RPATH rather
 # than DT_RUNPATH: DT_RUNPATH applies only to the object that carries it and is
@@ -323,7 +343,7 @@ endif()
 
 # ── Keep the statically linked dependencies invisible ────────────────────────
 #
-# pinocchio, coal, osqp, osqp-eigen and qpOASES are linked in statically, which
+# pinocchio, coal, osqp, osqp-eigen, qpOASES and DAQP are linked in statically, which
 # by itself would re-export every one of their symbols from this library. The
 # version script exports only drc::* and makes everything else local, so none of
 # their symbols is visible to — or interposable by — the rest of the process.

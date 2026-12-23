@@ -21,7 +21,7 @@ The Python API mirrors the C++ API. Method names use `snake_case` equivalents of
 | `drc.manipulator` | `RobotData`, `RobotController` for single-arm robots |
 | `drc.mobile` | `RobotData`, `RobotController` for mobile bases |
 | `drc.mobile_manipulator` | `RobotData`, `RobotController` for whole-body mobile manipulators |
-| `drc.type_define` | `TaskSpaceData`, `KinematicParam`, `JointIndex`, `ActuatorIndex` |
+| `drc.type_define` | `TaskSpaceData`, `KinematicParam`, `JointIndex`, `ActuatorIndex`, `QPSolverType` |
 
 ---
 
@@ -191,6 +191,15 @@ ok, qdot = robot_ctrl.HQPIK_cubic(hierarchy, duration=3.0)
 # HQPIDStep / HQPIDCubic
 ok, tau = robot_ctrl.HQPID_step(hierarchy)
 ok, tau = robot_ctrl.HQPID_cubic(hierarchy, duration=3.0)
+```
+
+### QP solver
+
+```python
+from drc.type_define import QPSolverType
+
+robot_ctrl.set_qp_solver(QPSolverType.DAQP)  # default; or QPSolverType.OSQP, QPSolverType.QPOASES
+solver = robot_ctrl.get_qp_solver()
 ```
 
 ---
