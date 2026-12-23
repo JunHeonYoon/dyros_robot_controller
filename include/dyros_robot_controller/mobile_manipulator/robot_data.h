@@ -139,6 +139,10 @@ namespace drc
                     {
                         src_.Manipulator::RobotData::setEffortLimitWithoutGravity(without_gravity);
                     }
+                    void setJointAccelerationLimit(const std::vector<std::tuple<std::string, double, double>>& joint_limits) override
+                    {
+                        src_.Manipulator::RobotData::setJointAccelerationLimit(joint_limits);
+                    }
 
                     MatrixXd getMassMatrix() const override
                     {

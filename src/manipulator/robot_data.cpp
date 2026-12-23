@@ -942,6 +942,27 @@ namespace drc
             return static_cast<int>(pin().model.joints[joint_id].idx_v());
         }
 
+        void RobotData::setJointAccelerationLimit(const std::vector<std::tuple<std::string, double, double>>& joint_limits)
+        {
+            for (const auto& [name, lower, upper] : joint_limits)
+            {
+                const pinocchio::JointIndex joint_id = pin().model.getJointId(name);
+                if (joint_id == 0 || !pin().model.existJointName(name))
+                {
+                    std::cerr << "\033[1;33m" << "Warning: Joint name " << name << " not found in URDF. Its acceleration limit is ignored." << "\033[0m" << std::endl;
+                    continue;
+                }
+                if (!(lower < upper))
+                {
+                    std::cerr << "\033[1;33m" << "Warning: The acceleration limit of joint " << name << " needs lower < upper. It is ignored." << "\033[0m" << std::endl;
+                    continue;
+                }
+                const auto& joint = pin().model.joints[joint_id];
+                qddot_lb_.segment(joint.idx_v(), joint.nv()).setConstant(lower);
+                qddot_ub_.segment(joint.idx_v(), joint.nv()).setConstant(upper);
+            }
+        }
+
         // Task space  
         Affine3d RobotData::getPose(const std::string& link_name) const
         {
