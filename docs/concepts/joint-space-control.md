@@ -18,6 +18,8 @@ M(q)\,\ddot{q} + c(q,\dot{q}) + g(q) = \tau
 | \(g(q)\) | \(\mathbb{R}^n\) | Gravitational torque vector |
 | \(\tau\) | \(\mathbb{R}^n\) | Actuator torque vector |
 
+The torque laws of this page compensate gravity only; the Coriolis and centrifugal vector \(c(q,\dot{q})\) is not added.
+
 ## PD Torque Control
 
 ### `moveJointTorqueStep(q_target, qdot_target)`
@@ -56,7 +58,7 @@ Feeds a pre-computed desired acceleration directly:
 \tau = M(q)\,\ddot{q}_d + g(q)
 \]
 
-Use this when you already have a desired acceleration from another controller (e.g., task-space OSF or QPID output).
+Use this when you already have a desired joint acceleration, for example from a joint-space trajectory.
 
 ## Cubic Polynomial Trajectory
 
@@ -100,7 +102,7 @@ Pure gravity compensation (gravity torques only, no acceleration term) is a spec
 \tau = g(q)
 \]
 
-obtained by calling `moveJointTorqueStep(qddot_target = 0)`.
+obtained by calling `moveJointTorqueStep` with a zero acceleration, `moveJointTorqueStep(Eigen::VectorXd::Zero(dof))`, or directly from `RobotData::getGravity()`.
 
 ## API Summary
 
