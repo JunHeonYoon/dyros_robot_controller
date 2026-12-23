@@ -18,7 +18,7 @@
 import numpy as np
 import dyros_robot_controller_cpp_wrapper as drc_cpp
 from .robot_data import RobotData
-from drc import TaskSpaceData, QPSolverType
+from drc import TaskSpaceData, QPSolverType, BackupCBFType
 
 
 def _as_vector(value, name: str, size: int) -> np.ndarray:
@@ -760,3 +760,111 @@ class RobotController(drc_cpp.ManipulatorRobotController):
             (tuple[bool, np.ndarray]) Success flag, desired joint torques.
         """
         return super().HQPIDCubic(_as_task_hierarchy(task_hierarchy), duration)
+
+    def load_backup_CBF_param(self, yaml_path: str):
+        """
+        Load the backup CBF parameter file and build the backup CBF. If the file has no calibrated coefficients, or they were calibrated for another robot or parameter, the coefficients are calibrated (minutes) and written to the file.
+
+        Parameters:
+            yaml_path : (str) Path to the parameter file.
+        """
+        super().loadBackupCBFParam(str(yaml_path))
+
+    def set_backup_CBF_gain(self,
+                            *,
+                            w_tracking: np.ndarray | None = None,
+                            link_w_tracking: dict[str, np.ndarray] | None = None,
+                            w_vel_damping: np.ndarray,
+                            w_acc_damping: np.ndarray,
+                            ):
+        """
+        Set the weights of the backup CBF's QP.
+
+        Parameters:
+            w_tracking     : (np.ndarray | None) Weight for task acceleration tracking for every link.
+            link_w_tracking: (dict[str, np.ndarray] | None) Weight for task acceleration tracking per links.
+            w_vel_damping  : (np.ndarray) Weight for velocity damping; its size must same as dof.
+            w_acc_damping  : (np.ndarray) Weight for acceleration damping; its size must same as dof.
+        """
+        if (w_tracking is None) == (link_w_tracking is None):
+            raise ValueError("One of w_tracking or link_w_tracking must be set")
+
+        tracking = _as_vector(w_tracking, "w_tracking", 6) if w_tracking is not None else _as_gain_map(link_w_tracking, "link_w_tracking")
+        super().setBackupCBFGain(tracking,
+                                 _as_vector(w_vel_damping, "w_vel_damping", self._robot_data.dof),
+                                 _as_vector(w_acc_damping, "w_acc_damping", self._robot_data.dof))
+
+    def set_backup_CBF_thread(self, cpu: int, realtime: bool):
+        """
+        Set the CPU and the scheduling of the backup CBF's thread (the rollout loop of MULTI_RATE, the control update of SINGLE_RATE).
+
+        Parameters:
+            cpu      : (int) CPU to which the thread is pinned, not pinned if negative.
+            realtime : (bool) If true, SCHED_FIFO with priority 60 is used.
+        """
+        super().setBackupCBFThread(int(cpu), bool(realtime))
+
+    def backup_CBF(self,
+                   link_task_data: dict[str, TaskSpaceData],
+                   type: BackupCBFType = BackupCBFType.MULTI_RATE,
+                   ) -> tuple[bool, np.ndarray]:
+        """
+        Filtered joint torques for the desired task accelerations (xddot_desired), by the backup CBF. The time of the update is the tasks' current_time. If the backup policy was applied, the output is its command and False is returned.
+
+        Parameters:
+            link_task_data : (dict[str, TaskSpaceData]) Task space data per links; it must include xddot_desired and current_time.
+            type           : (BackupCBFType) MULTI_RATE or SINGLE_RATE; a change of the type discards the rollout data.
+
+        Returns:
+            (tuple[bool, np.ndarray]) Success flag (True if the QP's solution was applied), desired joint torques.
+        """
+        return super().BackupCBF(_as_task_map(link_task_data), drc_cpp.BackupCBFType(int(type)))
+
+    def backup_CBF_step(self,
+                        link_task_data: dict[str, TaskSpaceData],
+                        type: BackupCBFType = BackupCBFType.MULTI_RATE,
+                        ) -> tuple[bool, np.ndarray]:
+        """
+        backup_CBF for the desired pose (x_desired) and velocity (xdot_desired) of a link, through the task-space PD of set_ID_gain, as QPID_step.
+
+        Parameters:
+            link_task_data : (dict[str, TaskSpaceData]) Task space data per links; it must include x_desired, xdot_desired and current_time.
+            type           : (BackupCBFType) MULTI_RATE or SINGLE_RATE; a change of the type discards the rollout data.
+
+        Returns:
+            (tuple[bool, np.ndarray]) Success flag (True if the QP's solution was applied), desired joint torques.
+        """
+        return super().BackupCBFStep(_as_task_map(link_task_data), drc_cpp.BackupCBFType(int(type)))
+
+    def backup_CBF_cubic(self,
+                         link_task_data: dict[str, TaskSpaceData],
+                         duration: float,
+                         type: BackupCBFType = BackupCBFType.MULTI_RATE,
+                         ) -> tuple[bool, np.ndarray]:
+        """
+        backup_CBF_step along a cubic between the initial and the desired pose over the duration, as QPID_cubic.
+
+        Parameters:
+            link_task_data : (dict[str, TaskSpaceData]) Task space data per links; it must include (x_init, xdot_init, x_desired, xdot_desired, control_start_time, current_time).
+            duration       : (float) Time duration.
+            type           : (BackupCBFType) MULTI_RATE or SINGLE_RATE; a change of the type discards the rollout data.
+
+        Returns:
+            (tuple[bool, np.ndarray]) Success flag (True if the QP's solution was applied), desired joint torques.
+        """
+        return super().BackupCBFCubic(_as_task_map(link_task_data), duration, drc_cpp.BackupCBFType(int(type)))
+
+    def get_backup_CBF_info(self):
+        """
+        The status of the backup CBF and the record of its last control update.
+
+        Returns:
+            (BackupCBFInfo) updates, backup_updates, rollouts, C_c, C_r, T_c, qp_success, t, x, eta_dot, torque, t_r, x_r, N, delta_x.
+        """
+        return super().getBackupCBFInfo()
+
+    def reset_backup_CBF_info(self):
+        """
+        Clear the counters of the backup CBF (after a preparation call whose input is not applied).
+        """
+        super().resetBackupCBFInfo()

@@ -38,6 +38,16 @@ class QPSolverType(IntEnum):
     QPOASES = int(drc_cpp.QPSolverType.QPOASES)
     DAQP    = int(drc_cpp.QPSolverType.DAQP)
 
+class BackupCBFType(IntEnum):
+    """Enum class defining the type of the backup CBF.
+
+    MULTI_RATE  : rollout loop and control loop run in parallel.
+    SINGLE_RATE : every control update computes its own rollout.
+    """
+
+    MULTI_RATE  = int(drc_cpp.BackupCBFType.MULTI_RATE)
+    SINGLE_RATE = int(drc_cpp.BackupCBFType.SINGLE_RATE)
+
 def qp_solver_available(solver: QPSolverType) -> bool:
     """Whether the given QP backend was compiled into this build.
 

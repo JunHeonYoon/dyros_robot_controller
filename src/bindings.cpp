@@ -204,6 +204,33 @@ namespace
         return bp::make_tuple(qp_success, qddot_mobi, torque_mani);
     }
 
+    bp::tuple MM_RC_BackupCBF_tuple(MM_RC& self, const std::map<std::string, TaskSpaceData>& link_task_data, const Manipulator::BackupCBFType type)
+    {
+        VectorXd qddot_mobi(self.getMobileDof()), torque_mani(self.getManipulatorDof());
+        qddot_mobi.setZero(); torque_mani.setZero();
+        const bool qp_success = self.BackupCBF(link_task_data, type, qddot_mobi, torque_mani);
+        return bp::make_tuple(qp_success, qddot_mobi, torque_mani);
+    }
+
+    bp::tuple MM_RC_BackupCBFStep_tuple(MM_RC& self, const std::map<std::string, TaskSpaceData>& link_task_data, const Manipulator::BackupCBFType type)
+    {
+        VectorXd qddot_mobi(self.getMobileDof()), torque_mani(self.getManipulatorDof());
+        qddot_mobi.setZero(); torque_mani.setZero();
+        const bool qp_success = self.BackupCBFStep(link_task_data, type, qddot_mobi, torque_mani);
+        return bp::make_tuple(qp_success, qddot_mobi, torque_mani);
+    }
+
+    bp::tuple MM_RC_BackupCBFCubic_tuple(MM_RC& self,
+                                         const std::map<std::string, TaskSpaceData>& link_task_data,
+                                         const double& duration,
+                                         const Manipulator::BackupCBFType type)
+    {
+        VectorXd qddot_mobi(self.getMobileDof()), torque_mani(self.getManipulatorDof());
+        qddot_mobi.setZero(); torque_mani.setZero();
+        const bool qp_success = self.BackupCBFCubic(link_task_data, duration, type, qddot_mobi, torque_mani);
+        return bp::make_tuple(qp_success, qddot_mobi, torque_mani);
+    }
+
     bp::tuple MN_RC_CLIK_tuple(MN_RC& self,
                                const std::map<std::string, TaskSpaceData>& link_task_data,
                                const Eigen::Ref<const VectorXd>& null_qdot)
@@ -423,6 +450,33 @@ namespace
         VectorXd torque(self.getDof());
         torque.setZero();
         const bool qp_success = self.QPIDCubic(link_task_data, duration, torque);
+        return bp::make_tuple(qp_success, torque);
+    }
+
+    bp::tuple MN_RC_BackupCBF_tuple(MN_RC& self, const std::map<std::string, TaskSpaceData>& link_task_data, const Manipulator::BackupCBFType type)
+    {
+        VectorXd torque(self.getDof());
+        torque.setZero();
+        const bool qp_success = self.BackupCBF(link_task_data, type, torque);
+        return bp::make_tuple(qp_success, torque);
+    }
+
+    bp::tuple MN_RC_BackupCBFStep_tuple(MN_RC& self, const std::map<std::string, TaskSpaceData>& link_task_data, const Manipulator::BackupCBFType type)
+    {
+        VectorXd torque(self.getDof());
+        torque.setZero();
+        const bool qp_success = self.BackupCBFStep(link_task_data, type, torque);
+        return bp::make_tuple(qp_success, torque);
+    }
+
+    bp::tuple MN_RC_BackupCBFCubic_tuple(MN_RC& self,
+                                         const std::map<std::string, TaskSpaceData>& link_task_data,
+                                         const double& duration,
+                                         const Manipulator::BackupCBFType type)
+    {
+        VectorXd torque(self.getDof());
+        torque.setZero();
+        const bool qp_success = self.BackupCBFCubic(link_task_data, duration, type, torque);
         return bp::make_tuple(qp_success, torque);
     }
 
@@ -872,6 +926,11 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .value("DAQP",    QP::SolverType::DAQP)
         .export_values();
 
+    bp::enum_<Manipulator::BackupCBFType>("BackupCBFType")
+        .value("MULTI_RATE",  Manipulator::BackupCBFType::MULTI_RATE)
+        .value("SINGLE_RATE", Manipulator::BackupCBFType::SINGLE_RATE)
+        .export_values();
+
     // Which backends this build actually contains, so Python can check before
     // asking for one (an unavailable choice falls back with a warning).
     bp::def("qp_solver_available", +[](QP::SolverType t){ return QP::isSolverAvailable(t); },
@@ -905,6 +964,24 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def_readwrite("grad",           &Manipulator::ManipulabilityResult::grad)
         .def_readwrite("grad_dot",       &Manipulator::ManipulabilityResult::grad_dot)
         .def("setZero",                  &Manipulator::ManipulabilityResult::setZero);
+
+    bp::class_<Manipulator::BackupCBFInfo>("BackupCBFInfo")
+        .def(bp::init<>())
+        .def_readwrite("updates",        &Manipulator::BackupCBFInfo::updates)
+        .def_readwrite("backup_updates", &Manipulator::BackupCBFInfo::backup_updates)
+        .def_readwrite("rollouts",       &Manipulator::BackupCBFInfo::rollouts)
+        .def_readwrite("C_c",            &Manipulator::BackupCBFInfo::C_c)
+        .def_readwrite("C_r",            &Manipulator::BackupCBFInfo::C_r)
+        .def_readwrite("T_c",            &Manipulator::BackupCBFInfo::T_c)
+        .def_readwrite("qp_success",     &Manipulator::BackupCBFInfo::qp_success)
+        .def_readwrite("t",              &Manipulator::BackupCBFInfo::t)
+        .def_readwrite("x",              &Manipulator::BackupCBFInfo::x)
+        .def_readwrite("eta_dot",        &Manipulator::BackupCBFInfo::eta_dot)
+        .def_readwrite("torque",         &Manipulator::BackupCBFInfo::torque)
+        .def_readwrite("t_r",            &Manipulator::BackupCBFInfo::t_r)
+        .def_readwrite("x_r",            &Manipulator::BackupCBFInfo::x_r)
+        .def_readwrite("N",              &Manipulator::BackupCBFInfo::N)
+        .def_readwrite("delta_x",        &Manipulator::BackupCBFInfo::delta_x);
 
     bp::class_<MobileManipulator::JointIndex>("JointIndex")
         .def(bp::init<>())
@@ -1152,6 +1229,15 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("HQPID",                                                                                &MN_RC_HQPID_tuple)
         .def("HQPIDStep",                                                                            &MN_RC_HQPIDStep_tuple)
         .def("HQPIDCubic",                                                                           &MN_RC_HQPIDCubic_tuple)
+        .def("loadBackupCBFParam",                                                            &MN_RC::loadBackupCBFParam)
+        .def("setBackupCBFGain", static_cast<void (MN_RC::*)(const Vector6d&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&)>(&MN_RC::setBackupCBFGain))
+        .def("setBackupCBFGain", static_cast<void (MN_RC::*)(const std::map<std::string, Vector6d>&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&)>(&MN_RC::setBackupCBFGain))
+        .def("setBackupCBFThread",                                                            &MN_RC::setBackupCBFThread)
+        .def("BackupCBF",                                                                     &MN_RC_BackupCBF_tuple)
+        .def("BackupCBFStep",                                                                 &MN_RC_BackupCBFStep_tuple)
+        .def("BackupCBFCubic",                                                                &MN_RC_BackupCBFCubic_tuple)
+        .def("getBackupCBFInfo",                                                              &MN_RC::getBackupCBFInfo)
+        .def("resetBackupCBFInfo",                                                            &MN_RC::resetBackupCBFInfo)
         ;
 
     typedef VectorXd (MN_RC::*CLIKStep1)(const Affine3d&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&, const std::string&);
@@ -1226,6 +1312,15 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("HQPID",                                                                                                        &MM_RC_HQPID_tuple)
         .def("HQPIDStep",                                                                                                    &MM_RC_HQPIDStep_tuple)
         .def("HQPIDCubic",                                                                                                   &MM_RC_HQPIDCubic_tuple)
+        .def("loadBackupCBFParam",                                                                                    &MM_RC::loadBackupCBFParam)
+        .def("setBackupCBFGain", static_cast<void (MM_RC::*)(const Vector6d&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&)>(&MM_RC::setBackupCBFGain))
+        .def("setBackupCBFGain", static_cast<void (MM_RC::*)(const std::map<std::string, Vector6d>&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&)>(&MM_RC::setBackupCBFGain))
+        .def("setBackupCBFThread",                                                                                    &MM_RC::setBackupCBFThread)
+        .def("BackupCBF",                                                                                             &MM_RC_BackupCBF_tuple)
+        .def("BackupCBFStep",                                                                                         &MM_RC_BackupCBFStep_tuple)
+        .def("BackupCBFCubic",                                                                                        &MM_RC_BackupCBFCubic_tuple)
+        .def("getBackupCBFInfo",                                                                                      &MM_RC::getBackupCBFInfo)
+        .def("resetBackupCBFInfo",                                                                                    &MM_RC::resetBackupCBFInfo)
         .add_property("mani", bp::make_function(+[](MM_RC& self) -> MN_RC& { return self.mani; }, bp::return_internal_reference<>()))
         .add_property("mobi", bp::make_function(+[](MM_RC& self) -> MO_RC& { return self.mobi; }, bp::return_internal_reference<>()))
         .add_property("moma", bp::make_function(+[](MM_RC& self) -> MM_RC& { return self.moma; }, bp::return_internal_reference<>()))
