@@ -135,6 +135,10 @@ namespace drc
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
+                    void setEffortLimitWithoutGravity(const bool without_gravity) override
+                    {
+                        src_.Manipulator::RobotData::setEffortLimitWithoutGravity(without_gravity);
+                    }
 
                     MatrixXd getMassMatrix() const override
                     {

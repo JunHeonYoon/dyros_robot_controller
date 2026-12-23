@@ -386,6 +386,16 @@ class RobotData(drc_cpp.ManipulatorRobotData):
         """
         return super().getJointEffortLimit(margin_ratio)
 
+    def set_effort_limit_without_gravity(self, without_gravity: bool) -> None:
+        """
+        Select whether the joint effort limit is applied to the torque without gravity.
+
+        Parameters:
+            without_gravity : (bool) If True, tau_min <= tau - g <= tau_max (the robot adds the gravity torque itself);
+                              if False (default), tau_min <= tau <= tau_max.
+        """
+        super().setEffortLimitWithoutGravity(bool(without_gravity))
+
     def get_mass_matrix(self) -> np.ndarray:
         """
         Get the mass matrix of the manipulator.

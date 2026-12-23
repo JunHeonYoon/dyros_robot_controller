@@ -310,9 +310,25 @@ namespace drc
                 /**
                  * @brief Get lower and upper joint effort limits of the manipulator.
                  * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
-                 * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint torque limits (lower, upper) of the manipulator.
+                 * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint torque limits (lower, upper) of the manipulator; with
+                 *         setEffortLimitWithoutGravity(true), the limits of the torque at the current state, the gravity added.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointEffortLimit(const double margin_ratio = 0.0) const {return limitWithMargin(torque_lb_, torque_ub_, margin_ratio);}
+                virtual std::pair<VectorXd,VectorXd> getJointEffortLimit(const double margin_ratio = 0.0) const
+                {
+                    auto torque_limit = limitWithMargin(torque_lb_, torque_ub_, margin_ratio);
+                    if(effort_limit_without_gravity_)
+                    {
+                        torque_limit.first += g_;
+                        torque_limit.second += g_;
+                    }
+                    return torque_limit;
+                }
+                /**
+                 * @brief Select whether the joint effort limit is applied to the torque without gravity.
+                 * @param without_gravity (bool) If true, tau_min <= tau - g <= tau_max (the robot adds the gravity torque itself);
+                 *                        if false (default), tau_min <= tau <= tau_max.
+                 */
+                virtual void setEffortLimitWithoutGravity(const bool without_gravity) {effort_limit_without_gravity_ = without_gravity;}
                 /**
                  * @brief Get the mass matrix of the manipulator.
                  * @return (Eigen::MatrixXd) Mass matrix of the manipulator.
@@ -461,6 +477,7 @@ namespace drc
                 VectorXd jerk_ub_;   // Upper joint jerk limits of the manipulator.
                 VectorXd torque_lb_; // Lower joint effort limits of the manipulator.
                 VectorXd torque_ub_; // Upper joint effort limits of the manipulator.
+                bool effort_limit_without_gravity_ = false; // The joint effort limits are applied to the torque without gravity.
 
                 // Joint space Dynamics
                 MatrixXd M_;        // Mass matrix of the manipulator.

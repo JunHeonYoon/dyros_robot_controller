@@ -810,6 +810,16 @@ class RobotData(drc_cpp.MobileManipulatorRobotData):
         """
         return super().getJointVelocity()
 
+    def set_effort_limit_without_gravity(self, without_gravity: bool) -> None:
+        """
+        Select whether the joint effort limit is applied to the torque without gravity.
+
+        Parameters:
+            without_gravity : (bool) If True, tau_min <= tau - g <= tau_max (the robot adds the gravity torque itself);
+                              if False (default), tau_min <= tau <= tau_max.
+        """
+        super().setEffortLimitWithoutGravity(bool(without_gravity))
+
     def get_joint_position_limit(self, margin_ratio: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
         """
         Get lower and upper joint position limits of the manipulator.
