@@ -1,5 +1,5 @@
 <?xml version="1.0" ?>
-<robot name="fr3_xls">
+<robot name="fr3_xls" version="1.2">
   <link name="world"/>
 
   <!-- Virtual -->
@@ -57,9 +57,10 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0 " xyz="0 0 0"/>
+      <!-- one box over the chassis and the wheels, down to the floor (the chassis mesh's bounding box) -->
+      <origin rpy="0 0 0 " xyz="0 0 0.12755"/>
       <geometry>
-        <mesh filename="assets/xls/bases/xls/summit_xls_chassis.stl"/>
+        <box size="0.719 0.5786 0.5091"/>
       </geometry>
     </collision>
   </link>
@@ -165,7 +166,7 @@
     <child link="front_right_wheel_link"/>
     <origin rpy="0 0 0" xyz="0.2225 -0.2045 0.0"/>
     <axis rpy="0 0 0" xyz="0 1 0"/>
-    <limit effort="100" velocity="100"/>
+    <limit effort="100" lower="-3.141592" upper="3.141592" velocity="100"/>
     <joint_properties damping="0.0" friction="0.0"/>
   </joint>
 
@@ -196,7 +197,7 @@
     <child link="front_left_wheel_link"/>
     <origin rpy="0 0 0" xyz="0.2225 0.2045 0.0"/>
     <axis rpy="0 0 0" xyz="0 1 0"/>
-    <limit effort="100" velocity="100"/>
+    <limit effort="100" lower="-3.141592" upper="3.141592" velocity="100"/>
     <joint_properties damping="0.0" friction="0.0"/>
   </joint>
 
@@ -228,7 +229,7 @@
     <child link="rear_left_wheel_link"/>
     <origin rpy="0 0 0" xyz="-0.2225 0.2045 0.0"/>
     <axis rpy="0 0 0" xyz="0 1 0"/>
-    <limit effort="100" velocity="100"/>
+    <limit effort="100" lower="-3.141592" upper="3.141592" velocity="100"/>
     <joint_properties damping="0.0" friction="0.0"/>
   </joint>
 
@@ -260,7 +261,7 @@
     <child link="rear_right_wheel_link"/>
     <origin rpy="0 0 0" xyz="-0.2225 -0.2045 0.0"/>
     <axis rpy="0 0 0" xyz="0 1 0"/>
-    <limit effort="100" velocity="100"/>
+    <limit effort="100" lower="-3.141592" upper="3.141592" velocity="100"/>
     <joint_properties damping="0.0" friction="0.0"/>
   </joint>
   
@@ -301,27 +302,9 @@
       </geometry>
     </visual>
     <collision>
-      <origin xyz="-0.075 0 0.06" rpy="0 1.570796 0"/>
+      <origin xyz="-0.075 0 0.06" rpy="0 1.570796327 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.03" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0.02 0 0.03" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.07" length="0.06" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="-0.06 0 0.06" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="-0.09 0 0.06" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
+        <capsule radius="0.075" length="0.03" />
       </geometry>
     </collision>
     <inertial>
@@ -340,25 +323,7 @@
     <collision>
       <origin xyz="0 0 -0.1915" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.2830" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.333" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.05" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 -0.05 -0.05" rpy="0.523598667 0 0"/>
-      <geometry>
-        <cylinder radius="0.065" length="0.12" />
+        <capsule radius="0.075" length="0.283" />
       </geometry>
     </collision>
     <inertial>
@@ -373,8 +338,9 @@
     <parent link="fr3_link0"/>
     <child link="fr3_link1"/>
     <axis xyz="0 0 1"/>
-    <limit effort="87.0" lower="-2.7437" upper="2.7437" velocity="2.62"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.7437" soft_upper_limit="2.7437"/>
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007"/>
+    <position_based_velocity_limits deceleration_limit="6.0" velocity_offset="0.652"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -385,27 +351,9 @@
       </geometry>
     </visual>
     <collision>
-      <origin xyz="0 -0.05 0.05" rpy="2.181661111 0 0"/>
-      <geometry>
-        <cylinder radius="0.065" length="0.12" />
-      </geometry>
-    </collision>
-    <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.12" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.08" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 0.08" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
+        <capsule radius="0.075" length="0.12" />
       </geometry>
     </collision>
     <inertial>
@@ -420,8 +368,9 @@
     <parent link="fr3_link1"/>
     <child link="fr3_link2"/>
     <axis xyz="0 0 1"/>
-    <limit effort="87.0" lower="-1.7837" upper="1.7837" velocity="2.62"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-1.7837" soft_upper_limit="1.7837"/>
+    <limit effort="87.0" lower="-1.8361" upper="1.8361" velocity="2.62" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-1.8361" soft_upper_limit="1.8361"/>
+    <position_based_velocity_limits deceleration_limit="2.585" velocity_offset="0.25"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -434,19 +383,7 @@
     <collision>
       <origin xyz="0 0 -0.145" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.15" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.22" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
+        <capsule radius="0.075" length="0.15" />
       </geometry>
     </collision>
     <inertial>
@@ -461,8 +398,9 @@
     <parent link="fr3_link2"/>
     <child link="fr3_link3"/>
     <axis xyz="0 0 1"/>
-    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62"/>
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0"/>
     <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007"/>
+    <position_based_velocity_limits deceleration_limit="3.5" velocity_offset="0.2005"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -475,31 +413,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.12" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 0.06" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="-0.01 0.01 0.07" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.07" length="0.02" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0.01 -0.01 -0.07" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.07" length="0.02" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.06" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
+        <capsule radius="0.075" length="0.12" />
       </geometry>
     </collision>
     <inertial>
@@ -514,8 +428,9 @@
     <parent link="fr3_link3"/>
     <child link="fr3_link4"/>
     <axis xyz="0 0 1"/>
-    <limit effort="87.0" lower="-3.0421" upper="-0.1518" velocity="2.62"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.0421" soft_upper_limit="-0.1518"/>
+    <limit effort="87.0" lower="-3.077" upper="-0.1169" velocity="2.62" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.077" soft_upper_limit="-0.1169"/>
+    <position_based_velocity_limits deceleration_limit="4.0" velocity_offset="0.3542"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -528,37 +443,13 @@
     <collision>
       <origin xyz="0 0 -0.26" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.1" />
+        <capsule radius="0.075" length="0.1" />
       </geometry>
     </collision>
     <collision>
-      <origin xyz="0 0 -0.32" rpy="0 0 0"/>
+      <origin xyz="0 0.08 -0.13" rpy="0 0 0"/>
       <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.22" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0.08 -0.12" rpy="-0.139626311 0 0"/>
-      <geometry>
-        <cylinder radius="0.045" length="0.17" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0.085 0" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0.05 -0.19" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.06" />
+        <capsule radius="0.04" length="0.14" />
       </geometry>
     </collision>
     <inertial>
@@ -573,8 +464,9 @@
     <parent link="fr3_link4"/>
     <child link="fr3_link5"/>
     <axis xyz="0 0 1"/>
-    <limit effort="12.0" lower="-2.8065" upper="2.8065" velocity="5.26"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.8065" soft_upper_limit="2.8065"/>
+    <limit effort="12.0" lower="-2.8763" upper="2.8763" velocity="5.26" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.8763" soft_upper_limit="2.8763"/>
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.5738"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
   <link name="fr3_link6">
@@ -586,25 +478,7 @@
     <collision>
       <origin xyz="0 0 -0.03" rpy="0 0 0"/>
       <geometry>
-        <cylinder radius="0.07" length="0.08" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0.02 0 0.01" rpy="0 1.570796 0"/>
-      <geometry>
-        <cylinder radius="0.07" length="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 0.01" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.07" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.08" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.061" />
+        <capsule radius="0.065" length="0.08" />
       </geometry>
     </collision>
     <inertial>
@@ -619,8 +493,9 @@
     <parent link="fr3_link5"/>
     <child link="fr3_link6"/>
     <axis xyz="0 0 1"/>
-    <limit effort="12.0" lower="0.5445" upper="4.5169" velocity="4.18"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="0.5445" soft_upper_limit="4.5169"/>
+    <limit effort="12.0" lower="0.4398" upper="4.6216" velocity="4.18" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="0.4398" soft_upper_limit="4.6216"/>
+    <position_based_velocity_limits deceleration_limit="5.5" velocity_offset="0.4885"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -631,33 +506,15 @@
       </geometry>
     </visual>
     <collision>
-      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <origin xyz="0 0 0.01" rpy="0 0 0.7853981634"/>
       <geometry>
-        <cylinder radius="0.055" length="0.14" />
+        <capsule radius="0.055" length="0.14" />
       </geometry>
     </collision>
     <collision>
-      <origin xyz="0 0 0.08" rpy="0 0 0"/>
+      <origin xyz="0.04242640687 0.04242640687 0.082" rpy="0 1.570796327 0.7853981634"/>
       <geometry>
-        <sphere radius="0.05"  />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 -0.06" rpy="0 0 0"/>
-      <geometry>
-        <sphere radius="0.055"  />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0.04 0.04 0.08" rpy="0 0 0.785398"/>
-      <geometry>
-        <box size="0.071 0.071 0.041" />
-      </geometry>
-    </collision>
-    <collision>
-      <origin xyz="0 0 0.079" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.051"  length="0.05"  />
+        <capsule radius="0.045" length="0.01" />
       </geometry>
     </collision>
     <inertial>
@@ -672,8 +529,9 @@
     <parent link="fr3_link6"/>
     <child link="fr3_link7"/>
     <axis xyz="0 0 1"/>
-    <limit effort="12.0" lower="-3.0159" upper="3.0159" velocity="5.26"/>
-    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.0159" soft_upper_limit="3.0159"/>
+    <limit effort="12.0" lower="-3.0508" upper="3.0508" velocity="5.26" acceleration="10.0"/>
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.0508" soft_upper_limit="3.0508"/>
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.4592"/>
     <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16"/>
   </joint>
 
@@ -698,16 +556,22 @@
         <mesh filename="assets/fr3/hand.dae"/>
       </geometry>
     </visual>
-    <collision name="fr3_hand_collision">
-      <origin rpy="0 0 0" xyz="0 0 0.028"/>
+    <collision>
+      <origin xyz="0 -0.0015 0.02" rpy="0 0 0"/>
       <geometry>
-        <box size="0.04 0.201 0.075"/>
+        <box size="0.064 0.205 0.092" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 0.1" rpy="1.570796327 0 0"/>
+      <geometry>
+        <capsule radius="0.035" length="0.1" />
       </geometry>
     </collision>
     <inertial>
       <origin rpy="0 0 0" xyz="-0.01 0.0 0.03"/>
       <mass value="0.73"/>
-      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.0" iyz="0.0" izz="0.0017"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.0025" iyz="0.0" izz="0.0017"/>
     </inertial>
   </link>
   <!-- Define the hand_tcp frame -->

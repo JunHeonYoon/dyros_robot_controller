@@ -59,6 +59,7 @@ class FR3Controller:
                                     urdf_path=urdf_file_path,
                                     srdf_path=srdf_file_path,
                                     packages_path=packages_path)
+        self.robot_data.set_effort_limit_without_gravity(True)  # the FR3 adds the gravity torque itself
         self.robot_controller = RobotController(robot_data=self.robot_data)
 
         # Degree of freedom
@@ -229,8 +230,9 @@ class FR3Controller:
             self.link_ee_task[self.ee_link_name].xddot_desired = np.zeros(6)
             _, self.tau_desired = self.robot_controller.QPID(link_task_data=self.link_ee_task)
 
-        # Format output for simulator actuators
-        return {f"fr3_joint{i+1}": float(self.tau_desired[i]) for i in range(self.dof)}
+        # Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
+        gravity = self.robot_data.get_gravity()
+        return {f"fr3_joint{i+1}": float(self.tau_desired[i] - gravity[i]) for i in range(self.dof)}
 
     def _set_mode(self, control_mode: str) -> None:
         """

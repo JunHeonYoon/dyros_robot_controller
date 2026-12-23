@@ -89,6 +89,7 @@ class FR3XLSController:
                                     urdf_path=urdf_file_path,
                                     srdf_path=srdf_file_path,
                                     packages_path=packages_path)
+        self.robot_data.set_effort_limit_without_gravity(True)  # the FR3 adds the gravity torque itself
         self.robot_controller = RobotController(robot_data=self.robot_data)
 
         # Degree of freedom
@@ -326,14 +327,15 @@ class FR3XLSController:
             # Integrate mobile acceleration output to wheel velocity command
             self.qdot_mobile_desired = self.qdot_mobile + qddot_mobile_desired * self.dt
 
-        # Format output for simulator actuators
+        # Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
+        gravity = self.robot_data.mani.get_gravity()
         output = {
             "front_left_wheel":  float(self.qdot_mobile_desired[0]),
             "front_right_wheel": float(self.qdot_mobile_desired[1]),
             "rear_left_wheel":   float(self.qdot_mobile_desired[2]),
             "rear_right_wheel":  float(self.qdot_mobile_desired[3]),
         }
-        output.update({f"fr3_joint{i+1}": float(self.tau_mani_desired[i]) for i in range(self.mani_dof)})
+        output.update({f"fr3_joint{i+1}": float(self.tau_mani_desired[i] - gravity[i]) for i in range(self.mani_dof)})
         return output
 
     def _set_mode(self, control_mode: str) -> None:
