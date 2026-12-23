@@ -213,21 +213,21 @@ namespace drc
 
                 /**
                  * @brief Set QPID actuator-space velocity damping weights only.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setQPIDJointVelGain(const Eigen::Ref<const VectorXd>& w_vel_damping);
 
                 /**
                  * @brief Set QPID actuator-space acceleration damping weights only.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setQPIDJointAccGain(const Eigen::Ref<const VectorXd>& w_acc_damping);
                
                 /**
                  * @brief Set the weight vector for the cost terms of the QPID.
                  * @param w_tracking (Vector6d) Weight for task acceleration tracking for every link.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setQPIDGain(const Vector6d& w_tracking,
                                  const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -236,8 +236,8 @@ namespace drc
                 /**
                  * @brief Set the weight vector for the cost terms of the QPID.
                  * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task acceleration tracking per links.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setQPIDGain(const std::map<std::string, Vector6d>& link_w_tracking,
                                  const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -301,21 +301,21 @@ namespace drc
 
                 /**
                  * @brief Set HQPID actuator-space velocity damping weights only.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setHQPIDJointVelGain(const Eigen::Ref<const VectorXd>& w_vel_damping);
 
                 /**
                  * @brief Set HQPID actuator-space acceleration damping weights only.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setHQPIDJointAccGain(const Eigen::Ref<const VectorXd>& w_acc_damping);
 
                 /**
                  * @brief Set the weight vector for the cost terms of the HQPID.
                  * @param w_tracking (Vector6d) Weight for task acceleration tracking for every link.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setHQPIDGain(const Vector6d& w_tracking,
                                   const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -324,8 +324,8 @@ namespace drc
                 /**
                  * @brief Set the weight vector for the cost terms of the HQPID.
                  * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task acceleration tracking per links.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
                  */
                 void setHQPIDGain(const std::map<std::string, Vector6d>& link_w_tracking,
                                   const Eigen::Ref<const VectorXd>& w_vel_damping,
