@@ -108,21 +108,9 @@ namespace drc
                     // decision variables
                     int qddot_start; 
                     int torque_start;
-                    int slack_q_min_start;
-                    int slack_q_max_start;
-                    int slack_qdot_min_start;
-                    int slack_qdot_max_start;
-                    int slack_sing_start;
-                    int slack_sel_col_start;
 
                     int qddot_size;
                     int torque_size;
-                    int slack_q_min_size;
-                    int slack_q_max_size;
-                    int slack_qdot_min_size;
-                    int slack_qdot_max_size;
-                    int slack_sing_size;
-                    int slack_sel_col_size;
                     
                     // equality
                     int con_dyn_start; // dynamics constraint
@@ -141,7 +129,7 @@ namespace drc
                     int con_q_max_size;    // max joint angle size
                     int con_qdot_min_size; // min joint velocity size
                     int con_qdot_max_size; // max joint velocity size
-                    int con_sing_size;     // singularity size
+                    int con_sing_size;     // singularity size (one per task link)
                     int con_sel_col_size;  // self collision size
 
                 }si_index_;
@@ -155,57 +143,52 @@ namespace drc
                 VectorXd w_vel_damping_;                             // weight for joint velocity damping;               || q_ddot*dt + qdot ||
                 VectorXd w_acc_damping_;                             // weight for joint acceleration damping;           || q_ddot ||
 
-                // self-collision CBF gradient exponential filter
-                // smooths discontinuous jumps when the closest collision pair changes
-                VectorXd col_grad_filtered_;
-                VectorXd col_grad_dot_filtered_;
-                bool     col_grad_initialized_  = false;
-                double   col_grad_filter_alpha_ = 0.2;  // filter coefficient (0~1): larger = faster tracking, less smoothing
+                AllPairDistResult dist_data_; // self collision distances of every pair of vertices
+                VectorXd torque_prev_;        // torque of the last call
+
+                /** @brief Update the number of singularity rows and the self collision distances with their rows. */
+                void updateSelfCollision();
                 
                 /**
                  * @brief Set the cost function which minimizes task space acceleration error.
-                 *        Use slack variables (s) to increase feasibility of QP.
+                 *        tau_prev is tau of the last call.
                  *
                  *   ```
                  *      min      Σ_i || x_i_ddot_des - J_i*qddot - J_i_dot*qdot ||_W1_i^2
-                 * [qddot,tau,s]   + || qddot ||_W2^2
+                 *  [qddot,tau]    + || qddot ||_W2^2
                  *                 + || dt*qddot + qdot ||_W3^2
-                 *                 + 100*s
+                 *                 + 10*|| tau - tau_prev ||^2
                  *
-                 *   =>    min       1/2 [ qddot ]^T * [ 2*Σ(J_i.T*W1_i*J_i) + 2*W2 + 2*dt^2*W3   0   0 ] * [ qddot ]
-                 *   [qddot,tau,s]       [  tau  ]     [                        0                   0   0 ]   [  tau  ]
-                 *                       [   s   ]     [                        0                   0   0 ]   [   s   ]
+                 *   =>    min       1/2 [ qddot ]^T * [ 2*Σ(J_i.T*W1_i*J_i) + 2*W2 + 2*dt^2*W3    0   ] * [ qddot ]
+                 *     [qddot,tau]       [  tau  ]     [                        0                 20*I ]   [  tau  ]
                  *
                  *                     + [ -2*Σ(J_i.T*W1_i*(x_i_ddot_des - J_i_dot*qdot)) + 2*dt*W3*qdot ].T * [ qddot ]
-                 *                       [                                0                                 ]     [  tau  ]
-                 *                       [                               100                                ]     [   s   ]
+                 *                       [                          -20*tau_prev                          ]     [  tau  ]
                  *   ```
                  */
                 void setCost() override;
                 /**
-                 * @brief Set variable bounds.
+                 * @brief Set the bound constraint which limits the joint accelerations and the torque command.
                  *
                  *   ```
-                 *   subject to [ -inf    ] <= [ qddot  ] <= [ inf     ]
-                 *              [ tau_min ]    [ torque ]    [ tau_max ]
-                 *              [   0     ]    [    s   ]    [ inf     ]
+                 *   subject to [  qddot_min  ] <= [ qddot  ] <= [  qddot_max  ]
+                 *              [   tau_min   ]    [ torque ]    [   tau_max   ]
                  *   ```
                  */
                 void setBoundConstraint() override;
                 /**
                  * @brief Set inequality constraints for joint limits, singularity and self collision.
                  *
-                 * 1st-order CBF condition with slack: hdot(x) >= -a*h(x) - s
-                 * 2nd-order CBF condition with slack: hddot(x) >= -2*a*hdot(x) - a^2*h(x) - s
+                 * 1st-order CBF condition: hdot(x) >= -a*h(x)
+                 * 2nd-order CBF condition: hddot(x) >= -2*a*hdot(x) - a^2*h(x)
                  *
                  *  1. (2nd-order CBF) Manipulator joint angle limit:
                  *     h_p_min(q) = q - q_min >= 0  ->  hdot_p_min(q) = qdot   ->  hddot_p_min(q) = qddot
                  *     h_p_max(q) = q_max - q >= 0  ->  hdot_p_max(q) = -qdot  ->  hddot_p_max(q) = -qddot
                  *
                  *   ```
-                 *   => subject to [  I  0  I ] * [ qddot  ] >= [ -2*a*qdot - a^2*(q - q_min) ]
-                 *                 [ -I  0  I ]   [ torque ]    [  2*a*qdot - a^2*(q_max - q) ]
-                 *                               [    s   ]
+                 *   => subject to [  I  0 ] * [ qddot  ] >= [ -2*a*qdot - a^2*(q - q_min) ]
+                 *                 [ -I  0 ]   [ torque ]    [  2*a*qdot - a^2*(q_max - q) ]
                  *   ```
                  *
                  *  2. (1st-order CBF) Manipulator joint velocity limit:
@@ -213,13 +196,19 @@ namespace drc
                  *     h_v_max(qdot) = qdot_max - qdot >= 0  ->  hdot_v_max(qdot) = -qddot
                  *
                  *   ```
-                 *   => subject to [  I  0  I ] * [ qddot  ] >= [ -a*(qdot - qdot_min) ]
-                 *                 [ -I  0  I ]   [ torque ]    [ -a*(qdot_max - qdot) ]
-                 *                               [    s   ]
+                 *   => subject to [  I  0 ] * [ qddot  ] >= [ -a*(qdot - qdot_min) ]
+                 *                 [ -I  0 ]   [ torque ]    [ -a*(qdot_max - qdot) ]
                  *   ```
                  *
-                 *  3. Singularity avoidance:
-                 *     A CBF row is allocated for this term, but it is currently inactive in the implementation.
+                 *  3. (2nd-order CBF) Singularity avoidance of every task link:
+                 *     h_sing(q) = manipulability(q) - eps_sing_min >= 0
+                 *     hdot_sing = ∇_q manipulability.T * qdot
+                 *     hddot_sing = (∇_q manipulability.T)dot * qdot + ∇_q manipulability.T * qddot
+                 *
+                 *   ```
+                 *   => subject to [ ∇_(q) manipulability.T  0 ] * [ qddot  ] >= [ -(∇_q manipulability.T)dot*qdot - 2*a*∇_q manipulability.T*qdot - a^2*(manipulability - eps_sing_min) ]
+                 *                                                 [ torque ]
+                 *   ```
                  *
                  *  4. (2nd-order CBF) Self collision avoidance (active only when a valid distance gradient is available):
                  *     h_selcol(q) = self_dist(q) - eps_selcol_min >= 0
@@ -227,9 +216,8 @@ namespace drc
                  *     hddot_selcol = (∇_q self_dist.T)dot * qdot + ∇_q self_dist.T * qddot
                  *
                  *   ```
-                 *   => subject to [ ∇_(q) self_dist.T  0  I ] * [ qddot  ] >= [ -(∇_q self_dist.T)dot*qdot - 2*a*∇_q self_dist.T*qdot - a^2*(self_dist - eps_selcol_min) ]
-                 *                                               [ torque ]
-                 *                                               [    s   ]
+                 *   => subject to [ ∇_(q) self_dist.T  0 ] * [ qddot  ] >= [ -(∇_q self_dist.T)dot*qdot - 2*a*∇_q self_dist.T*qdot - a^2*(self_dist - eps_selcol_min) ]
+                 *                                            [ torque ]
                  *   ```
                  */
                 void setIneqConstraint() override;
@@ -239,9 +227,8 @@ namespace drc
                  *   ```
                  *   subject to M * qddot + nle = torque
                  *
-                 *   => subject to [ M  -I  0 ] * [ qddot  ] = [ -nle ]
-                 *                               [ torque ]
-                 *                               [    s   ]
+                 *   => subject to [ M  -I ] * [ qddot  ] = [ -nle ]
+                 *                             [ torque ]
                  *   ```
                  */
                 void setEqConstraint() override;
