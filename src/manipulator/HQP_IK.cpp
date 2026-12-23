@@ -122,7 +122,6 @@ bool HQP_IK_base::getOptJointVel(Eigen::Ref<VectorXd> opt_qdot, QP::TimeDuration
     MatrixXd sol;
     if (!solveQP(sol, time_status))
     {
-        std::cerr << "[HQP_IK_base] QP solve failed." << std::endl;
         opt_qdot.setZero();
         time_status.setZero();
         return false;
@@ -230,7 +229,7 @@ void HQP_IK_base::setIneqConstraint()
                          shared_ineq_.q_min_size,           si_index_.slack_q_min_size)   = MatrixXd::Identity(shared_ineq_.q_min_size,   si_index_.slack_q_min_size);
         A_ineq_ds_.block(rs + shared_ineq_.q_max_start,   si_index_.slack_q_max_start,
                          shared_ineq_.q_max_size,           si_index_.slack_q_max_size)   = MatrixXd::Identity(shared_ineq_.q_max_size,   si_index_.slack_q_max_size);
-        A_ineq_ds_(rs + shared_ineq_.sel_col_start, si_index_.slack_sel_col_start) = 1.0;
+        A_ineq_ds_.block(rs + shared_ineq_.sel_col_start, si_index_.slack_sel_col_start, shared_ineq_.sel_col_size, 1).setOnes();
         A_ineq_ds_(rs + shared_ineq_.sing_start,    si_index_.slack_sing_start)    = 1.0;
     }
 }
@@ -306,6 +305,17 @@ SharedIneqData HQPIK::computeSharedConstraints()
 {
     const int n = joint_dof_;
 
+    // one self-collision row per pair of vertices of the collision pairs
+    dist_data_ = robot_data_->getAllPairDistances(true, false, false);
+    const int num_added = static_cast<int>(dist_data_.results.size()) - si_index_.con_sel_col_size;
+    if (num_added > 0)
+    {
+        si_index_.con_sel_col_size += num_added;
+        si_index_.con_sing_start += num_added;
+        nshared_ineq_ += num_added;
+        initializeLevels(tasks_);
+    }
+
     SharedIneqData data;
     data.A.setZero(nshared_ineq_, n);
     data.l.setConstant(nshared_ineq_, -QP::DRC_QP_INFTY);
@@ -331,33 +341,13 @@ SharedIneqData HQPIK::computeSharedConstraints()
     data.l.segment(si_index_.con_q_max_start, si_index_.con_q_max_size)     = -alpha * (q_max - q);
 
     // self-collision avoidance CBF: grad^T * qdot >= -alpha*(dist - eps)
-    const MinDistResult min_dist_res = robot_data_->getMinDistance(true, false, false);
-    const bool valid_col_grad =
-        std::isfinite(min_dist_res.distance)   &&
-        min_dist_res.grad.size() == joint_dof_  &&
-        min_dist_res.grad.allFinite()            &&
-        min_dist_res.grad.squaredNorm() > 1e-12;
+    for (size_t i = 0; i < dist_data_.results.size(); ++i)
+    {
+        const auto& dist_data = dist_data_.results[i];
+        if (!std::isfinite(dist_data.distance) || !dist_data.grad.allFinite() || dist_data.grad.squaredNorm() <= 1e-12) continue;  // row stays trivial
 
-    if (valid_col_grad)
-    {
-        if (!col_grad_initialized_)
-        {
-            col_grad_filtered_    = min_dist_res.grad;
-            col_grad_initialized_ = true;
-        }
-        else
-        {
-            col_grad_filtered_ = (1.0 - col_grad_filter_alpha_) * col_grad_filtered_
-                               + col_grad_filter_alpha_          * min_dist_res.grad;
-        }
-        data.A.row(si_index_.con_sel_col_start) = col_grad_filtered_.transpose();
-        data.l(si_index_.con_sel_col_start)     = -alpha * (min_dist_res.distance - 0.01);
-        data.u(si_index_.con_sel_col_start)     = QP::DRC_QP_INFTY;
-    }
-    else
-    {
-        col_grad_initialized_ = false;
-        // si_index_.con_sel_col_start row stays trivial
+        data.A.row(si_index_.con_sel_col_start + i) = dist_data.grad.transpose();
+        data.l(si_index_.con_sel_col_start + i) = -alpha * (dist_data.distance - QP::COLLISION_MARGIN);
     }
 
     // singularity avoidance CBF (reserved – activate by uncommenting below)
@@ -439,7 +429,6 @@ bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_qdot, QP::TimeDuration& time
 
         if (!ok)
         {
-            std::cerr << "[HQPIK] level " << k << " solve failed, stopping hierarchy." << std::endl;
             all_ok = false;
             break;
         }

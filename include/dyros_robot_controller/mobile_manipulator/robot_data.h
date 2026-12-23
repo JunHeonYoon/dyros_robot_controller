@@ -640,7 +640,7 @@ namespace drc
                  * @param qdot_mani     (Eigen::VectorXd) Joint velocities of the manipulator.
                  * @param with_grad     (bool) If true, computes the gradient of the minimum distance.
                  * @param with_graddot  (bool) If true, computes the gradient time variation of the minimum distance.
-                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per pair of vertices of every primitive pair.
                  * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
                 */                                  
                 virtual Manipulator::AllPairDistResult computeAllPairDistances(const Eigen::Ref<const VectorXd>& q_virtual,

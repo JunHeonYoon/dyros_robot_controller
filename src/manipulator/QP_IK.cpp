@@ -110,10 +110,16 @@ namespace drc
                 time_status.setZero();
                 return false;
             }
+            // one self collision row per pair of vertices of the collision pairs
+            dist_data_ = robot_data_->getAllPairDistances(true, false, false);
+            if(static_cast<int>(dist_data_.results.size()) > si_index_.con_sel_col_size)
+            {
+                si_index_.con_sel_col_size = dist_data_.results.size();
+                QPBase::setQPsize(nx_, nbc_, si_index_.con_sel_col_start + si_index_.con_sel_col_size, neqc_);
+            }
             MatrixXd sol;
             if(!solveQP(sol, time_status))
             {
-                std::cerr << "QP IK failed to compute optimal joint velocity." << std::endl;
                 opt_qdot.setZero();
                 time_status.setZero();
                 return false;
@@ -228,31 +234,16 @@ namespace drc
             // l_ineq_ds_(si_index_.con_sing_start) = - alpha*(mani_result.manipulability -0.01);
     
             // self collision avoidance (CBF)
-            const Manipulator::MinDistResult min_dist_res = robot_data_->getMinDistance(true, false, false);
-            const bool valid_col_grad =
-                std::isfinite(min_dist_res.distance) &&
-                min_dist_res.grad.size() == joint_dof_ &&
-                min_dist_res.grad.allFinite() &&
-                min_dist_res.grad.squaredNorm() > 1e-12;
-
-            if (valid_col_grad)
+            for(size_t i=0; i<dist_data_.results.size(); ++i)
             {
+                const auto& dist_data = dist_data_.results[i];
                 // Skip the CBF row when the distance Jacobian becomes undefined.
-                if (!col_grad_initialized_) {
-                    col_grad_filtered_    = min_dist_res.grad;
-                    col_grad_initialized_ = true;
-                } else {
-                    col_grad_filtered_ = (1.0 - col_grad_filter_alpha_) * col_grad_filtered_
-                                       + col_grad_filter_alpha_ * min_dist_res.grad;
-                }
+                if(!std::isfinite(dist_data.distance) || !dist_data.grad.allFinite() || dist_data.grad.squaredNorm() <= 1e-12) continue;
 
-                A_ineq_ds_.block(si_index_.con_sel_col_start, si_index_.qdot_start, si_index_.con_sel_col_size, si_index_.qdot_size) = col_grad_filtered_.transpose();
-                A_ineq_ds_.block(si_index_.con_sel_col_start, si_index_.slack_sel_col_start, si_index_.con_sel_col_size, si_index_.slack_sel_col_size) = MatrixXd::Identity(si_index_.con_sel_col_size, si_index_.slack_sel_col_size);
-                l_ineq_ds_(si_index_.con_sel_col_start) = -alpha * (min_dist_res.distance - 0.01);
-            }
-            else
-            {
-                col_grad_initialized_ = false;
+                const int row = si_index_.con_sel_col_start + i;
+                A_ineq_ds_.block(row, si_index_.qdot_start, 1, si_index_.qdot_size) = dist_data.grad.transpose();
+                A_ineq_ds_(row, si_index_.slack_sel_col_start) = 1.0;
+                l_ineq_ds_(row) = -alpha * (dist_data.distance - QP::COLLISION_MARGIN);
             }
         }
     
