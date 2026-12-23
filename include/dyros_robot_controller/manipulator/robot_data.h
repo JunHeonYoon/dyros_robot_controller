@@ -250,14 +250,14 @@ namespace drc
                  * @param name (std::string) Joint name.
                  * @return (int) Start index in q. Returns -1 if no joint with the given name exists.
                  */
-                int getJointQIndex(const std::string& name);
+                virtual int getJointQIndex(const std::string& name);
 
                 /**
                  * @brief Get the start index of the given joint in the generalized velocity vector v.
                  * @param name (std::string) Joint name.
                  * @return (int) Start index in v. Returns -1 if no joint with the given name exists.
                  */
-                int getJointVIndex(const std::string& name);
+                virtual int getJointVIndex(const std::string& name);
 
                 // Root link (base link default)
                 /**

@@ -65,6 +65,9 @@ namespace drc
                     explicit ManipulatorProxy(drc::MobileManipulator::RobotData& src) : src_(src)
                     {
                         dt_ = src_.Mobile::RobotData::getDt();
+                        urdf_path_ = src_.getURDFPath();
+                        srdf_path_ = src_.getSRDFPath();
+                        packages_path_ = src_.getPackagePath();
                         link_frame_names_ = src_.Manipulator::RobotData::getLinkFrameVector();
                         joint_frame_names_ = src_.Manipulator::RobotData::getJointFrameVector();
                         joint_names_ = src_.Manipulator::RobotData::getJointNames();
@@ -80,7 +83,21 @@ namespace drc
                         }
                     }
 
+                    std::string getVerbose() const override { return src_.getVerbose(); }
+
                     int      getDof()           const override { return src_.mani_dof_; }
+                    int      getNumCollisionPairs() const override { return src_.getNumCollisionPairs(); }
+                    /// Returns the index in the manipulator joint vector, -1 if the joint is not a manipulator joint.
+                    int getJointQIndex(const std::string& name) override
+                    {
+                        const int index = src_.getJointQIndex(name) - src_.joint_idx_.mani_start;
+                        return (index >= 0 && index < src_.mani_dof_) ? index : -1;
+                    }
+                    int getJointVIndex(const std::string& name) override
+                    {
+                        const int index = src_.getJointVIndex(name) - src_.joint_idx_.mani_start;
+                        return (index >= 0 && index < src_.mani_dof_) ? index : -1;
+                    }
                     VectorXd getJointPosition() const override { return src_.q_mani_; }
                     VectorXd getJointVelocity() const override { return src_.qdot_mani_; }
                     std::pair<VectorXd,VectorXd> getJointPositionLimit() const override
@@ -274,9 +291,12 @@ namespace drc
                                                                const bool& with_graddot,
                                                                const bool verbose) override
                     {
-                        return src_.computeMinDistance(src_.q_virtual_, src_.q_mobile_, q_mani,
-                                                       src_.qdot_virtual_, src_.qdot_mobile_, qdot_mani,
-                                                       with_grad, with_graddot, verbose);
+                        Manipulator::MinDistResult result = src_.computeMinDistance(src_.q_virtual_, src_.q_mobile_, q_mani,
+                                                                                    src_.qdot_virtual_, src_.qdot_mobile_, qdot_mani,
+                                                                                    with_grad, with_graddot, verbose);
+                        result.grad     = result.grad.segment(src_.joint_idx_.mani_start, src_.mani_dof_).eval();
+                        result.grad_dot = result.grad_dot.segment(src_.joint_idx_.mani_start, src_.mani_dof_).eval();
+                        return result;
                     }
 
                     Manipulator::MinDistResult getMinDistance(const bool& with_grad,
@@ -304,27 +324,23 @@ namespace drc
                                                                            const bool& with_graddot,
                                                                            const bool is_per_link = true) override
                     {
-                        return src_.computeAllPairDistances(src_.q_virtual_, src_.q_mobile_, q_mani,
-                                                            src_.qdot_virtual_, src_.qdot_mobile_, qdot_mani,
-                                                            with_grad, with_graddot, is_per_link);
+                        // grad_dot at a normal vector which moves with the base
+                        Manipulator::AllPairDistResult result = src_.computeAllPairDistances(src_.q_virtual_, src_.q_mobile_, q_mani,
+                                                                                             VectorXd::Zero(src_.qdot_virtual_.size()), VectorXd::Zero(src_.qdot_mobile_.size()), qdot_mani,
+                                                                                             with_grad, with_graddot, is_per_link);
+                        for (auto& pair : result.results)
+                        {
+                            pair.grad     = pair.grad.segment(src_.joint_idx_.mani_start, src_.mani_dof_).eval();
+                            pair.grad_dot = pair.grad_dot.segment(src_.joint_idx_.mani_start, src_.mani_dof_).eval();
+                        }
+                        return result;
                     }
 
                     Manipulator::AllPairDistResult getAllPairDistances(const bool& with_grad,
                                                                        const bool& with_graddot,
                                                                        const bool is_per_link = true) override
                     {
-                        const auto full = src_.Manipulator::RobotData::getAllPairDistances(with_grad, with_graddot, is_per_link);
-                        Manipulator::AllPairDistResult result = full;
-                        
-                        const int start = src_.joint_idx_.mani_start;
-                        for(size_t i = 0; i<full.results.size(); ++i)
-                        {
-                            result.results[i].grad.setZero(src_.mani_dof_);
-                            result.results[i].grad_dot.setZero(src_.mani_dof_);
-                            if (with_grad && full.results[i].grad.size() >= start + src_.mani_dof_) result.results[i].grad = full.results[i].grad.segment(start, src_.mani_dof_);
-                            if (with_graddot && full.results[i].grad_dot.size() >= start + src_.mani_dof_) result.results[i].grad_dot = full.results[i].grad_dot.segment(start, src_.mani_dof_);
-                        }
-                        return result;
+                        return computeAllPairDistances(src_.q_mani_, src_.qdot_mani_, with_grad, with_graddot, is_per_link);
                     }
 
                     Manipulator::ManipulabilityResult computeManipulability(const Eigen::Ref<const VectorXd>& q_mani,
