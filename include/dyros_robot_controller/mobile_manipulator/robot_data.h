@@ -100,37 +100,37 @@ namespace drc
                     }
                     VectorXd getJointPosition() const override { return src_.q_mani_; }
                     VectorXd getJointVelocity() const override { return src_.qdot_mani_; }
-                    std::pair<VectorXd,VectorXd> getJointPositionLimit() const override
+                    std::pair<VectorXd,VectorXd> getJointPositionLimit(const double margin_ratio = 0.0) const override
                     {
-                        const auto whole_limit = src_.Manipulator::RobotData::getJointPositionLimit();
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointPositionLimit(margin_ratio);
                         return std::make_pair(
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
-                    std::pair<VectorXd,VectorXd> getJointVelocityLimit() const override
+                    std::pair<VectorXd,VectorXd> getJointVelocityLimit(const double margin_ratio = 0.0) const override
                     {
-                        const auto whole_limit = src_.Manipulator::RobotData::getJointVelocityLimit();
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointVelocityLimit(margin_ratio);
                         return std::make_pair(
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
-                    std::pair<VectorXd,VectorXd> getJointAccelerationLimit() const override
+                    std::pair<VectorXd,VectorXd> getJointAccelerationLimit(const double margin_ratio = 0.0) const override
                     {
-                        const auto whole_limit = src_.Manipulator::RobotData::getJointAccelerationLimit();
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointAccelerationLimit(margin_ratio);
                         return std::make_pair(
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
-                    std::pair<VectorXd,VectorXd> getJointJerkLimit() const override
+                    std::pair<VectorXd,VectorXd> getJointJerkLimit(const double margin_ratio = 0.0) const override
                     {
-                        const auto whole_limit = src_.Manipulator::RobotData::getJointJerkLimit();
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointJerkLimit(margin_ratio);
                         return std::make_pair(
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));
                     }
-                    std::pair<VectorXd,VectorXd> getJointEffortLimit() const override
+                    std::pair<VectorXd,VectorXd> getJointEffortLimit(const double margin_ratio = 0.0) const override
                     {
-                        const auto whole_limit = src_.Manipulator::RobotData::getJointEffortLimit();
+                        const auto whole_limit = src_.Manipulator::RobotData::getJointEffortLimit(margin_ratio);
                         return std::make_pair(
                             whole_limit.first.segment(src_.joint_idx_.mani_start, src_.mani_dof_),
                             whole_limit.second.segment(src_.joint_idx_.mani_start, src_.mani_dof_));

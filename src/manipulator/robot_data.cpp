@@ -649,6 +649,14 @@ namespace drc
             return manipulability(computeJacobian(q, link_name), Jdot, with_grad, with_graddot, 0);
         }
 
+        std::pair<VectorXd,VectorXd> RobotData::limitWithMargin(const VectorXd& lb, const VectorXd& ub, const double margin_ratio)
+        {
+            if (!(margin_ratio >= 0.0 && margin_ratio < 0.5)) throw std::invalid_argument("RobotData: margin_ratio of a joint limit must be in [0, 0.5)");
+            const VectorXd range = ub - lb;
+            const VectorXd margin = range.array().isFinite().select(margin_ratio * range, 0.0);
+            return std::make_pair(lb + margin, ub - margin);
+        }
+
         ManipulabilityResult RobotData::manipulability(const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const int joint_start)
         {
             const size_t dof = J.cols();

@@ -350,32 +350,41 @@ class RobotData(drc_cpp.ManipulatorRobotData):
         """
         return super().getJointVelocity()
 
-    def get_joint_position_limit(self) -> Tuple[np.ndarray, np.ndarray]:
+    def get_joint_position_limit(self, margin_ratio: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
         """
         Get lower and upper joint position limits of the manipulator.
         
+        Parameters:
+            margin_ratio : (float) Margin on each side of the limits, ratio of the joint range in [0, 0.5).
+
         Return:
             (Tuple[np.ndarray, np.ndarray]) Joint position limits (lower, upper) of the manipulator.
         """
-        return super().getJointPositionLimit()
+        return super().getJointPositionLimit(margin_ratio)
 
-    def get_joint_velocity_limit(self) -> Tuple[np.ndarray, np.ndarray]:
+    def get_joint_velocity_limit(self, margin_ratio: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
         """
         Get lower and upper joint velocity limits of the manipulator.
         
+        Parameters:
+            margin_ratio : (float) Margin on each side of the limits, ratio of the joint range in [0, 0.5).
+
         Return:
             (Tuple[np.ndarray, np.ndarray]) Joint velocity limits (lower, upper) of the manipulator.
         """
-        return super().getJointVelocityLimit()
+        return super().getJointVelocityLimit(margin_ratio)
 
-    def get_joint_effort_limit(self) -> Tuple[np.ndarray, np.ndarray]:
+    def get_joint_effort_limit(self, margin_ratio: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
         """
         Get lower and upper joint effort limits of the manipulator.
+
+        Parameters:
+            margin_ratio : (float) Margin on each side of the limits, ratio of the joint range in [0, 0.5).
 
         Return:
             (Tuple[np.ndarray, np.ndarray]) Joint torque limits (lower, upper) of the manipulator.
         """
-        return super().getJointEffortLimit()
+        return super().getJointEffortLimit(margin_ratio)
 
     def get_mass_matrix(self) -> np.ndarray:
         """

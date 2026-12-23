@@ -285,29 +285,34 @@ namespace drc
                 virtual VectorXd getJointVelocity() const {return qdot_;}
                 /**
                  * @brief Get lower and upper joint position limits of the manipulator.
+                 * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint position limits (lower, upper) of the manipulator.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointPositionLimit() const {return std::make_pair(q_lb_, q_ub_);}
+                virtual std::pair<VectorXd,VectorXd> getJointPositionLimit(const double margin_ratio = 0.0) const {return limitWithMargin(q_lb_, q_ub_, margin_ratio);}
                 /**
                  * @brief Get lower and upper joint velocity limits of the manipulator.
+                 * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint velocity limits (lower, upper) of the manipulator.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointVelocityLimit() const {return std::make_pair(qdot_lb_, qdot_ub_);}
+                virtual std::pair<VectorXd,VectorXd> getJointVelocityLimit(const double margin_ratio = 0.0) const {return limitWithMargin(qdot_lb_, qdot_ub_, margin_ratio);}
                 /**
                  * @brief Get lower and upper joint acceleration limits of the manipulator.
+                 * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint acceleration limits (lower, upper) of the manipulator.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointAccelerationLimit() const {return std::make_pair(qddot_lb_, qddot_ub_);}
+                virtual std::pair<VectorXd,VectorXd> getJointAccelerationLimit(const double margin_ratio = 0.0) const {return limitWithMargin(qddot_lb_, qddot_ub_, margin_ratio);}
                 /**
                  * @brief Get lower and upper joint jerk limits of the manipulator.
+                 * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint jerk limits (lower, upper) of the manipulator.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointJerkLimit() const {return std::make_pair(jerk_lb_, jerk_ub_);}
+                virtual std::pair<VectorXd,VectorXd> getJointJerkLimit(const double margin_ratio = 0.0) const {return limitWithMargin(jerk_lb_, jerk_ub_, margin_ratio);}
                 /**
                  * @brief Get lower and upper joint effort limits of the manipulator.
+                 * @param margin_ratio (double) Margin on each side of the limits, ratio of the joint range in [0, 0.5). 0.1 moves both limits inward by 10 % of the range.
                  * @return (std::pair<Eigen::VectorXd, Eigen::VectorXd>) Joint torque limits (lower, upper) of the manipulator.
                  */
-                virtual std::pair<VectorXd,VectorXd> getJointEffortLimit() const {return std::make_pair(torque_lb_, torque_ub_);}
+                virtual std::pair<VectorXd,VectorXd> getJointEffortLimit(const double margin_ratio = 0.0) const {return limitWithMargin(torque_lb_, torque_ub_, margin_ratio);}
                 /**
                  * @brief Get the mass matrix of the manipulator.
                  * @return (Eigen::MatrixXd) Mass matrix of the manipulator.
@@ -432,6 +437,11 @@ namespace drc
 
                 std::unordered_set<std::string> link_frame_set_;
                 std::unordered_set<std::string> joint_frame_set_;
+
+                /**
+                 * @brief Move the lower and upper limits inward by margin_ratio of their range. Joints without limits get no margin.
+                 */
+                static std::pair<VectorXd,VectorXd> limitWithMargin(const VectorXd& lb, const VectorXd& ub, const double margin_ratio);
 
                 std::string root_link_name_;
 
