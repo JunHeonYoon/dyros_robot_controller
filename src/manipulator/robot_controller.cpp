@@ -419,15 +419,7 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_qdot,
                                         const Eigen::Ref<const VectorXd>& null_qdot)
         {
-            std::map<std::string, TaskSpaceData> link_task_data_result;
-            for (auto &[link_name, task_data] : link_task_data)
-            {
-                TaskSpaceData task_data_result = task_data;
-                DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                link_task_data_result[link_name] = task_data_result;
-            }
-
-            return CLIKStep(link_task_data_result, opt_qdot, null_qdot);
+            return CLIKStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), opt_qdot, null_qdot);
         }
 
         bool RobotController::CLIKCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
@@ -523,14 +515,7 @@ namespace drc
                                        Eigen::Ref<Eigen::VectorXd> opt_torque,
                                        const Eigen::Ref<const VectorXd>& null_torque)
         {
-            std::map<std::string, TaskSpaceData> link_task_data_result;
-            for (auto &[link_name, task_data] : link_task_data)
-            {
-                TaskSpaceData task_data_result = task_data;
-                DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                link_task_data_result[link_name] = task_data_result;
-            }
-            return OSFStep(link_task_data_result, opt_torque, null_torque);
+            return OSFStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), opt_torque, null_torque);
         }
 
         bool RobotController::OSFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
@@ -633,14 +618,7 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_qdot,
                                         std::string& time_verbose)
         {
-            std::map<std::string, TaskSpaceData> link_task_data_result;
-            for (auto &[link_name, task_data] : link_task_data)
-            {
-                TaskSpaceData task_data_result = task_data;
-                DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                link_task_data_result[link_name] = task_data_result;
-            }
-            return QPIKStep(link_task_data_result, opt_qdot, time_verbose);
+            return QPIKStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), opt_qdot, time_verbose);
         }
 
         bool RobotController::QPIKCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
@@ -746,14 +724,7 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_torque,
                                         std::string& time_verbose)
         {
-            std::map<std::string, TaskSpaceData> link_task_data_result;
-            for (auto &[link_name, task_data] : link_task_data)
-            {
-                TaskSpaceData task_data_result = task_data;
-                DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                link_task_data_result[link_name] = task_data_result;
-            }
-            return QPIDStep(link_task_data_result, opt_torque, time_verbose);
+            return QPIDStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), opt_torque, time_verbose);
         }
 
         bool RobotController::QPIDCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
@@ -945,17 +916,7 @@ namespace drc
                                          std::string& time_verbose)
         {
             std::vector<std::map<std::string, TaskSpaceData>> hierarchy_result;
-            for (const auto& level : task_hierarchy)
-            {
-                std::map<std::string, TaskSpaceData> level_result;
-                for (const auto& [link_name, task_data] : level)
-                {
-                    TaskSpaceData task_data_result = task_data;
-                    DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                    level_result[link_name] = task_data_result;
-                }
-                hierarchy_result.push_back(std::move(level_result));
-            }
+            for (const auto& level : task_hierarchy) hierarchy_result.push_back(DyrosMath::getTaskSpaceCubic(level, duration));
             return HQPIKStep(hierarchy_result, opt_qdot, time_verbose);
         }
 
@@ -1075,17 +1036,7 @@ namespace drc
                                          std::string& time_verbose)
         {
             std::vector<std::map<std::string, TaskSpaceData>> hierarchy_result;
-            for (const auto& level : task_hierarchy)
-            {
-                std::map<std::string, TaskSpaceData> level_result;
-                for (const auto& [link_name, task_data] : level)
-                {
-                    TaskSpaceData task_data_result = task_data;
-                    DyrosMath::getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
-                    level_result[link_name] = task_data_result;
-                }
-                hierarchy_result.push_back(std::move(level_result));
-            }
+            for (const auto& level : task_hierarchy) hierarchy_result.push_back(DyrosMath::getTaskSpaceCubic(level, duration));
             return HQPIDStep(hierarchy_result, opt_torque, time_verbose);
         }
 

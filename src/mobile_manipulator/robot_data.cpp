@@ -353,67 +353,15 @@ namespace drc
                                                                            const bool& with_graddot, 
                                                                            const std::string& link_name)
         {
-            Manipulator::ManipulabilityResult result; 
-            result.setZero(mani_dof_);
-        
             VectorXd q = VectorXd::Zero(dof_);
             q.segment(joint_idx_.mani_start,mani_dof_) = q_mani;
-        
-            MatrixXd J = computeJacobian(q, link_name);
-            J = J.block(0,joint_idx_.mani_start,6,mani_dof_); // singularity does not depends on base frame, so J can be computed on world frame
-            result.manipulability = sqrt((J*J.transpose()).determinant());
-        
-            if(with_grad || with_graddot)
-            {
-                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-                if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
-                {
-                    std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
-                    return result;
-                }
-                
-                MatrixXd JJt = J*J.transpose();
-                MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
-                std::vector<MatrixXd> dJ_dq;
-                dJ_dq.resize(mani_dof_);
-                pinocchio::Data data = pinocchio::Data(pin().model);
-                
-                for(size_t i=0; i<mani_dof_; ++i)
-                {
-                    VectorXd qdot_i = VectorXd::Zero(dof_);
-                    qdot_i[joint_idx_.mani_start + i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot_i);
-                    dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
-                    dJ_dq[i] = dJ_dq[i].block(0,joint_idx_.mani_start,6,mani_dof_);
-        
-                    result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                }
-        
-                if(with_graddot)
-                {
-                    VectorXd qdot = VectorXd::Zero(dof_);
-                    qdot.segment(joint_idx_.mani_start,mani_dof_) = qdot_mani;
-        
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
-                    MatrixXd Jdot;
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
-                    Jdot = Jdot.block(0,joint_idx_.mani_start,6,mani_dof_);
-                    double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
-        
-                    MatrixXd JJt_dot = 2 * Jdot* J.transpose();
-                    MatrixXd JJt_inv_dot = -(JJt_inv * JJt_dot * JJt_inv);
-        
-                    for(size_t i=0; i<mani_dof_; ++i)
-                    {
-                        result.grad_dot(i) = mani_dot * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                        result.grad_dot(i) += result.manipulability * (dJ_dq[i] * Jdot.transpose() * JJt_inv + 
-                                            dJ_dq[i] * J.transpose() * JJt_inv_dot).trace(); // negelect dJ_dq_dot term
-                    }
-                }
-            }
-        
-            return result;
+            VectorXd qdot = VectorXd::Zero(dof_);
+            qdot.segment(joint_idx_.mani_start,mani_dof_) = qdot_mani;
+
+            // singularity does not depends on base frame, so J can be computed on world frame
+            const MatrixXd J = computeJacobian(q, link_name).middleCols(joint_idx_.mani_start, mani_dof_);
+            const MatrixXd Jdot = with_graddot ? MatrixXd(computeJacobianTimeVariation(q, qdot, link_name).middleCols(joint_idx_.mani_start, mani_dof_)) : MatrixXd();
+            return manipulability(q, J, Jdot, with_grad, with_graddot, link_name, joint_idx_.mani_start);
         }
 
         MatrixXd RobotData::computeMobileFKJacobian(const Eigen::Ref<const VectorXd>& q_mobile)
@@ -504,59 +452,10 @@ namespace drc
                                                                        const bool& with_graddot, 
                                                                        const std::string& link_name)
         {
-            Manipulator::ManipulabilityResult result; 
-            result.setZero(mani_dof_);
-                
-            MatrixXd J = getJacobian(link_name);
-            J = J.block(0,joint_idx_.mani_start,6,mani_dof_); // singularity does not depends on base frame, so J can be computed on world frame
-            result.manipulability = sqrt((J*J.transpose()).determinant());
-        
-            if(with_grad || with_graddot)
-            {
-                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-                if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
-                {
-                    std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
-                    return result;
-                }
-                
-                MatrixXd JJt = J*J.transpose();
-                MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
-                std::vector<MatrixXd> dJ_dq;
-                dJ_dq.resize(mani_dof_);
-                pinocchio::Data data = pinocchio::Data(pin().model);
-                
-                for(size_t i=0; i<mani_dof_; ++i)
-                {
-                    VectorXd qdot_i = VectorXd::Zero(dof_);
-                    qdot_i[joint_idx_.mani_start + i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q_, qdot_i);
-                    dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
-                    dJ_dq[i] = dJ_dq[i].block(0,joint_idx_.mani_start,6,mani_dof_);
-        
-                    result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                }
-        
-                if(with_graddot)
-                {      
-                    MatrixXd Jdot = getJacobianTimeVariation(link_name);
-                    Jdot = Jdot.block(0,joint_idx_.mani_start,6,mani_dof_);
-                    double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
-        
-                    MatrixXd JJt_dot = 2 * Jdot* J.transpose();
-                    MatrixXd JJt_inv_dot = -(JJt_inv * JJt_dot * JJt_inv);
-        
-                    for(size_t i=0; i<mani_dof_; ++i)
-                    {
-                        result.grad_dot(i) = mani_dot * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                        result.grad_dot(i) += result.manipulability * (dJ_dq[i] * Jdot.transpose() * JJt_inv + 
-                                            dJ_dq[i] * J.transpose() * JJt_inv_dot).trace(); // negelect dJ_dq_dot term
-                    }
-                }
-            }
-        
-            return result;
+            // singularity does not depends on base frame, so J can be computed on world frame
+            const MatrixXd J = getJacobian(link_name).middleCols(joint_idx_.mani_start, mani_dof_);
+            const MatrixXd Jdot = with_graddot ? MatrixXd(getJacobianTimeVariation(link_name).middleCols(joint_idx_.mani_start, mani_dof_)) : MatrixXd();
+            return manipulability(q_, J, Jdot, with_grad, with_graddot, link_name, joint_idx_.mani_start);
         }
     } // namespace MobileManipulator
 } // namespace drc

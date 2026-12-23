@@ -169,10 +169,10 @@ void HQP_IK_base::setCost()
     }
 
     // for slack
-    q_ds_.segment(si_index_.slack_q_min_start,   si_index_.slack_q_min_size)  .setConstant(100.0);
-    q_ds_.segment(si_index_.slack_q_max_start,   si_index_.slack_q_max_size)  .setConstant(100.0);
-    q_ds_(si_index_.slack_sing_start)    = 100.0;
-    q_ds_(si_index_.slack_sel_col_start) = 100.0;
+    q_ds_.segment(si_index_.slack_q_min_start,   si_index_.slack_q_min_size)  .setConstant(QP::MANIPULATOR_SLACK_WEIGHT);
+    q_ds_.segment(si_index_.slack_q_max_start,   si_index_.slack_q_max_size)  .setConstant(QP::MANIPULATOR_SLACK_WEIGHT);
+    q_ds_(si_index_.slack_sing_start)    = QP::MANIPULATOR_SLACK_WEIGHT;
+    q_ds_(si_index_.slack_sel_col_start) = QP::MANIPULATOR_SLACK_WEIGHT;
 
     // Joint velocity damping: ||qdot||²_Wvel
     P_ds_.block(si_index_.qdot_start, si_index_.qdot_start, si_index_.qdot_size, si_index_.qdot_size) +=
@@ -321,7 +321,7 @@ SharedIneqData HQPIK::computeSharedConstraints()
     data.sel_col_start = si_index_.con_sel_col_start;  data.sel_col_size = si_index_.con_sel_col_size;
     data.sing_start    = si_index_.con_sing_start;     data.sing_size    = si_index_.con_sing_size;
 
-    const double alpha = 100.0;
+    const double alpha = QP::CBF_ALPHA;
 
     const auto     q_lim     = robot_data_->getJointPositionLimit();
     const VectorXd q_min_raw = q_lim.first;

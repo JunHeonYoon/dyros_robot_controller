@@ -417,6 +417,15 @@ namespace drc
                 PinocchioData&       pin()       { return *pin_; }
                 const PinocchioData& pin() const { return *pin_; }
 
+                /**
+                 * @brief Compute the manipulability from the Jacobian, shared by computeManipulability and getManipulability.
+                 * @param q           (Eigen::VectorXd) Joint positions of the whole model.
+                 * @param J           (Eigen::MatrixXd) Jacobian of the link with respect to the manipulator joints.
+                 * @param Jdot        (Eigen::MatrixXd) Time variation of J, used only with with_graddot.
+                 * @param joint_start (int) Index of the first manipulator joint in q.
+                 */
+                ManipulabilityResult manipulability(const Eigen::Ref<const VectorXd>& q, const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const std::string& link_name, const int joint_start);
+
                 // Cached frame name lists
                 std::vector<std::string> link_frame_names_;   // URDF <link> names
                 std::vector<std::string> joint_frame_names_;  // URDF <joint> names
