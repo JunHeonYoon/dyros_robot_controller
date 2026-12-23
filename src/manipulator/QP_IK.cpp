@@ -169,10 +169,10 @@ namespace drc
             }
             
             // for slack
-            q_ds_.segment(si_index_.slack_q_min_start,si_index_.slack_q_min_size) = VectorXd::Constant(si_index_.slack_q_min_size, 100.0);
-            q_ds_.segment(si_index_.slack_q_max_start,si_index_.slack_q_max_size) = VectorXd::Constant(si_index_.slack_q_max_size, 100.0);
-            q_ds_(si_index_.slack_sing_start) = 100.0;
-            q_ds_(si_index_.slack_sel_col_start) = 100.0;
+            q_ds_.segment(si_index_.slack_q_min_start,si_index_.slack_q_min_size) = VectorXd::Constant(si_index_.slack_q_min_size, QP::MANIPULATOR_SLACK_WEIGHT);
+            q_ds_.segment(si_index_.slack_q_max_start,si_index_.slack_q_max_size) = VectorXd::Constant(si_index_.slack_q_max_size, QP::MANIPULATOR_SLACK_WEIGHT);
+            q_ds_(si_index_.slack_sing_start) = QP::MANIPULATOR_SLACK_WEIGHT;
+            q_ds_(si_index_.slack_sel_col_start) = QP::MANIPULATOR_SLACK_WEIGHT;
         }
     
         void QPIK::setBoundConstraint()    
@@ -212,7 +212,7 @@ namespace drc
             l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
             u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
 
-            const double alpha = 100.;
+            const double alpha = QP::CBF_ALPHA;
     
             // Manipulator Joint Angle Limit (CBF)
             const auto q_lim = robot_data_->getJointPositionLimit();

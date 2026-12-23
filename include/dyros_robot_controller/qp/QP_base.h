@@ -33,6 +33,13 @@ namespace drc
 {
     namespace QP
     {
+        // Parameters of the QP formulations. Edit the values here.
+        static constexpr double QP_TIME_LIMIT                   = 3e-4;   // time limit of one QP of OSQP and qpOASES [s]
+
+        // Parameters of the QPIK and the HQPIK, whose constraints have slack variables.
+        static constexpr double CBF_ALPHA                       = 100.0;  // decay rate of the CBF constraints
+        static constexpr double MANIPULATOR_SLACK_WEIGHT        = 100.0;  // weight of the slack variables, manipulator
+
         /**
          * @brief Base class for QP solver.
          *
@@ -292,7 +299,7 @@ namespace drc
                 TimeDuration time_status_;      // Time durations structure for the QP solving process
 
                 SolverType solver_type_ = SolverType::OSQP; // Selected QP backend (OSQP / qpOASES)
-                double time_limit_ = 3e-4;      // Per-solve time budget [s], shared by both backends
+                double time_limit_ = QP_TIME_LIMIT;      // Per-solve time budget [s] of OSQP and qpOASES
                 std::unique_ptr<QPSolverBackend> backend_; // Active solver backend
         };
     } // namespace QP
