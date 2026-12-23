@@ -352,7 +352,7 @@ mani_ctrl = moma_ctrl.mani
 # Gain setters (same effect as calling on moma_ctrl)
 mani_ctrl.set_joint_gain(Kp_arm, Kv_arm)
 mani_ctrl.set_IK_gain({"panda_hand": np.ones(6) * 5.0})
-mani_ctrl.set_QPIK_gain(w_tracking=np.ones(6)*100, w_vel_damping=np.ones(act_dof)*0.01)
+mani_ctrl.set_QPIK_gain(w_tracking=np.ones(6)*100, w_vel_damping=np.ones(mani_dof + 3)*0.01)
 
 # Joint-space (arm only)
 q_ref = mani_ctrl.move_joint_position_cubic(q_target, qdot_target, q_init, qdot_init,
@@ -398,11 +398,11 @@ moma_data.update_state(
 ### Gain setup
 
 Gains are set directly on `RobotController` using the same methods as the Manipulator API.  
-`w_tracking`, `w_vel_damping`, `w_acc_damping` sizes must match `act_dof` for the joint-damping weights and 6 (or `{link: (6,)}`) for tracking weights:
+The tracking weights have 6 entries (or `{link: (6,)}`). The damping weights `w_vel_damping` and `w_acc_damping` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`:
 
 ```python
 moma_ctrl = RobotController(moma_data)
-act_dof   = moma_data.get_actuator_dof()
+mani_dof  = moma_data.mani_dof
 
 # Arm PD gains (size = mani_dof)
 moma_ctrl.set_manipulator_joint_gain(Kp_arm, Kv_arm)
@@ -413,15 +413,15 @@ moma_ctrl.set_IK_gain({"panda_hand": np.ones(6) * 5.0})
 # Whole-body QP-IK weights
 moma_ctrl.set_QPIK_gain(
     w_tracking    = np.array([100.0] * 6),
-    w_vel_damping = np.ones(act_dof) * 0.01,
-    w_acc_damping = np.ones(act_dof) * 0.1,
+    w_vel_damping = np.ones(mani_dof + 3) * 0.01,
+    w_acc_damping = np.ones(mani_dof + 3) * 0.1,
 )
 
 # Whole-body QP-ID weights
 moma_ctrl.set_QPID_gain(
     w_tracking    = np.array([100.0] * 6),
-    w_vel_damping = np.ones(act_dof) * 0.01,
-    w_acc_damping = np.ones(act_dof) * 0.1,
+    w_vel_damping = np.ones(mani_dof + 3) * 0.01,
+    w_acc_damping = np.ones(mani_dof + 3) * 0.1,
 )
 ```
 
@@ -436,9 +436,9 @@ ok, qdot_mobile, qdot_mani = moma_ctrl.CLIK({"panda_hand": task})
 ok, qdot_mobile, qdot_mani = moma_ctrl.CLIK_step({"panda_hand": task})
 ok, qdot_mobile, qdot_mani = moma_ctrl.CLIK_cubic({"panda_hand": task}, duration=3.0)
 
-ok, tau_mobile, tau_mani   = moma_ctrl.OSF({"panda_hand": task})
-ok, tau_mobile, tau_mani   = moma_ctrl.OSF_step({"panda_hand": task})
-ok, tau_mobile, tau_mani   = moma_ctrl.OSF_cubic({"panda_hand": task}, duration=3.0)
+ok, qddot_mobile, tau_mani = moma_ctrl.OSF({"panda_hand": task})
+ok, qddot_mobile, tau_mani = moma_ctrl.OSF_step({"panda_hand": task})
+ok, qddot_mobile, tau_mani = moma_ctrl.OSF_cubic({"panda_hand": task}, duration=3.0)
 ```
 
 #### QP Inverse Kinematics
@@ -452,10 +452,12 @@ ok, qdot_mobile, qdot_mani = moma_ctrl.QPIK_cubic({"panda_hand": task}, duration
 #### QP Inverse Dynamics
 
 ```python
-ok, tau_mobile, tau_mani   = moma_ctrl.QPID({"panda_hand": task})
-ok, tau_mobile, tau_mani   = moma_ctrl.QPID_step({"panda_hand": task})
-ok, tau_mobile, tau_mani   = moma_ctrl.QPID_cubic({"panda_hand": task}, duration=3.0)
+ok, qddot_mobile, tau_mani = moma_ctrl.QPID({"panda_hand": task})
+ok, qddot_mobile, tau_mani = moma_ctrl.QPID_step({"panda_hand": task})
+ok, qddot_mobile, tau_mani = moma_ctrl.QPID_cubic({"panda_hand": task}, duration=3.0)
 ```
+
+`qddot_mobile` holds the wheel accelerations and `tau_mani` the manipulator torques.
 
 #### Hierarchical QP
 
@@ -466,8 +468,8 @@ hierarchy = [
 ]
 ok, qdot_mobile, qdot_mani = moma_ctrl.HQPIK_step(hierarchy)
 ok, qdot_mobile, qdot_mani = moma_ctrl.HQPIK_cubic(hierarchy, duration=3.0)
-ok, tau_mobile,  tau_mani  = moma_ctrl.HQPID_step(hierarchy)
-ok, tau_mobile,  tau_mani  = moma_ctrl.HQPID_cubic(hierarchy, duration=3.0)
+ok, qddot_mobile, tau_mani = moma_ctrl.HQPID_step(hierarchy)
+ok, qddot_mobile, tau_mani = moma_ctrl.HQPID_cubic(hierarchy, duration=3.0)
 ```
 
 #### Joint-space (arm only)

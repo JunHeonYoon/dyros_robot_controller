@@ -364,6 +364,8 @@ where \(r\) = `wheel_radius` and \(L\) = `base_width`.
 | `wheel_offset` | `double` | `Caster` |
 | `max_lin_speed` | `double` | optional (default 2.0 m/s) |
 | `max_ang_speed` | `double` | optional (default 2.0 rad/s) |
+| `max_lin_acc` | `double` | optional (default 2.0 m/s²) |
+| `max_ang_acc` | `double` | optional (default 2.0 rad/s²) |
 
 ---
 
@@ -502,6 +504,16 @@ bool ok = robot_ctrl->QPIKCubic(link_task_data, duration,
 ```
 
 The whole-body Jacobian is formed internally and the solution is split at the mobile/manipulator DoF boundary defined by `JointIndex`.
+
+`QPID` returns the wheel accelerations and the manipulator torques:
+
+```cpp
+Eigen::VectorXd opt_qddot_mobile;
+Eigen::VectorXd opt_torque_mani;
+bool ok = robot_ctrl->QPID(link_task_data, opt_qddot_mobile, opt_torque_mani);
+```
+
+The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain` and `setHQPIDGain` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
 
 ---
 
