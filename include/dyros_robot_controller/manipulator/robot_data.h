@@ -174,11 +174,18 @@ namespace drc
                 virtual MinDistResult computeMinDistance(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool verbose);
                 /**
                  * @brief Compute the signed distance and joint-space gradient for EVERY collision pair (not only the global minimum). 
+                 *
+                 * With is_per_link = false a pair is separated by a plane with the normal vector n between its closest points. Every
+                 * result is n'*(p2 - p1) - r1 - r2 of a vertex p1 of the first and a vertex p2 of the second geometry (sphere: its
+                 * center, capsule and cylinder: the ends of the axis, box: its corners, mesh: its closest point). The smallest one is
+                 * the distance of the pair (cylinder: at most 5 % of its radius smaller), and the distance stays positive while all of
+                 * them are positive for a constant n. grad_dot is exact for a constant n. Vertices more than 0.3 m apart along n are left out.
+                 *
                  * @param q             (VectorXd) Joint positions.
                  * @param qdot          (VectorXd) Joint velocities.
                  * @param with_grad     (bool) If true, computes each pair's grad.
                  * @param with_graddot  (bool) If true, computes each pair's grad_dot.
-                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per pair of vertices of every primitive pair.
                  * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
                  */
                 virtual AllPairDistResult computeAllPairDistances(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot , const bool is_per_link = true);
@@ -396,7 +403,7 @@ namespace drc
                  * @brief Get the signed distance and joint-space gradient for EVERY collision pair (not only the global minimum). 
                  * @param with_grad     (bool) If true, get each pair's grad.
                  * @param with_graddot  (bool) If true, get each pair's grad_dot.
-                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per primitive pair.
+                 * @param is_per_link   (bool) True: one minimum-distance result per link pair. False: one result per pair of vertices of every primitive pair.
                  * @return (AllPairDistResult) Per-pair distances result containing distance, gradient, and gradient time variation.
                  */
                 virtual AllPairDistResult getAllPairDistances(const bool& with_grad, const bool& with_graddot, const bool is_per_link = true);

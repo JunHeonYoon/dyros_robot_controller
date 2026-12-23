@@ -148,10 +148,11 @@ namespace drc
         };
 
         /**
-         * @brief All-pairs signed distances with gradients. `results[i]`
-         *        corresponds to collision pair i (order of
-         *        geom_model_.collisionPairs). `min_index` marks the globally
-         *        closest pair (its distance equals MinDistResult::distance).
+         * @brief All-pairs signed distances with gradients: one result per link
+         *        pair, or one per pair of vertices of every collision pair (see
+         *        computeAllPairDistances). `min_index` marks the globally
+         *        closest pair (its distance equals MinDistResult::distance); it is -1
+         *        when that pair is farther than the broadphase margin and has no result.
          */
         struct AllPairDistResult
         {

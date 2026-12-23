@@ -506,11 +506,172 @@ namespace drc
             return minDistance(pin().model, pin().geom_model, data, geom_data, qdot, with_grad, with_graddot, verbose);
         }
 
+        // Vertices of a collision geometry for the separating plane with the unit normal vector n: the geometry is on one side of
+        // the plane if the balls of the given radius around its vertices are. The vertices are fixed to the link.
+        struct GeometryVertices
+        {
+            std::vector<Vector3d> points;      // in the world frame
+            double radius = 0.0;
+            Vector3d moment = Vector3d::Zero();     // d(radius)/dt = moment.dot(w), w the angular velocity of the link
+            Vector3d moment_dot = Vector3d::Zero();
+        };
+
+        static GeometryVertices getGeometryVertices(const coal::CollisionGeometry& geometry, const pinocchio::SE3& pose, const Vector3d& n,
+                                                    const Vector3d& w, const Vector3d& nearest_point)
+        {
+            GeometryVertices v;
+            const Vector3d axis = pose.rotation().col(2);
+            if (const auto* sphere = dynamic_cast<const coal::Sphere*>(&geometry))
+            {
+                v.points = {pose.translation()};
+                v.radius = sphere->radius;
+            }
+            else if (const auto* capsule = dynamic_cast<const coal::Capsule*>(&geometry))
+            {
+                v.points = {pose.translation() - capsule->halfLength * axis, pose.translation() + capsule->halfLength * axis};
+                v.radius = capsule->radius;
+            }
+            else if (const auto* box = dynamic_cast<const coal::Box*>(&geometry))
+            {
+                for (int i = 0; i < 8; ++i)
+                    v.points.push_back(pose.act(Vector3d(box->halfSide.cwiseProduct(Vector3d(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1)))));
+            }
+            else if (const auto* cylinder = dynamic_cast<const coal::Cylinder*>(&geometry))
+            {
+                // the end discs reach r*sqrt(1 - s^2) along n, s = n'*axis; 0.05 keeps the derivative finite at s = 1 (at most 5 % of r larger)
+                v.points = {pose.translation() - cylinder->halfLength * axis, pose.translation() + cylinder->halfLength * axis};
+                const double r = cylinder->radius, s = n.dot(axis), s_dot = n.dot(w.cross(axis));
+                v.radius = r * std::sqrt(1.0 + 0.05 * 0.05 - s * s);
+                const double a = -r * r * s / v.radius, a_dot = -r * r * s_dot / v.radius * (1.0 + s * s * r * r / (v.radius * v.radius));
+                v.moment = a * axis.cross(n);
+                v.moment_dot = a_dot * axis.cross(n) + a * w.cross(axis).cross(n);
+            }
+            else v.points = {nearest_point};   // mesh: the closest point only
+            return v;
+        }
+
+        // Shared by computeAllPairDistances and getAllPairDistances: one result per pair of vertices of every collision pair.
+        static AllPairDistResult allVertexPairDistances(const pinocchio::Model& model, const pinocchio::GeometryModel& geom_model,
+                                                        const pinocchio::Data& data, pinocchio::GeometryData& geom_data,
+                                                        const Eigen::Ref<const VectorXd>& qdot, const bool with_grad, const bool with_graddot)
+        {
+            // Vertices more than broadphase_margin apart along the normal vector are not in the result, as they constrain nothing.
+            constexpr double broadphase_margin = 0.3;  // [m]
+
+            AllPairDistResult result;
+            result.min_distance = std::numeric_limits<double>::max();
+            for (std::size_t idx = 0; idx < geom_model.collisionPairs.size(); ++idx)
+            {
+                const auto &pair = geom_model.collisionPairs[idx];
+                const std::size_t geom[2] = {pair.first, pair.second};
+                const auto &gA = geom_model.geometryObjects[pair.first];
+                const auto &gB = geom_model.geometryObjects[pair.second];
+                if (gA.geometry->aabb_radius > 0.0 && gB.geometry->aabb_radius > 0.0)
+                {
+                    const Vector3d posA = geom_data.oMg[pair.first].act(Vector3d(gA.geometry->aabb_center));
+                    const Vector3d posB = geom_data.oMg[pair.second].act(Vector3d(gB.geometry->aabb_center));
+                    const double approx_dist = (posA - posB).norm() - gA.geometry->aabb_radius - gB.geometry->aabb_radius;
+                    if (approx_dist > broadphase_margin)
+                    {
+                        if (approx_dist < result.min_distance)
+                        {
+                            result.min_distance = approx_dist;
+                            result.min_index = -1;
+                        }
+                        continue;
+                    }
+                }
+                // the result must not depend on the last call, whose GJK result is kept as the initial guess
+                geom_data.distanceRequests[idx].cached_gjk_guess = Vector3d(1, 0, 0);
+                geom_data.distanceRequests[idx].cached_support_func_guess.setZero();
+                pinocchio::computeDistance(geom_model, geom_data, idx);
+                const auto &res = geom_data.distanceResults[idx];
+                Vector3d n = res.normal;   // from the first to the second geometry
+                if (gA.geometry->getObjectType() == coal::OT_BVH && gB.geometry->getObjectType() == coal::OT_BVH)
+                {
+                    // coal sets no normal vector for a pair of meshes: along their nearest points
+                    n = res.nearest_points[1] - res.nearest_points[0];
+                    if (!(n.norm() > 1e-12)) continue;
+                    n.normalize();
+                }
+                if (res.min_distance > broadphase_margin)
+                {
+                    if (res.min_distance < result.min_distance)
+                    {
+                        result.min_distance = res.min_distance;
+                        result.min_index = -1;
+                    }
+                    continue;
+                }
+
+                // of every vertex: value = n'*p +- radius, and its gradient at a constant n
+                VectorXd value[2];
+                MatrixXd grad[2], grad_dot[2];
+                for (int k = 0; k < 2; ++k)
+                {
+                    const auto &object = geom_model.geometryObjects[geom[k]];
+                    const double sign = k == 0 ? 1.0 : -1.0;
+                    MatrixXd J, J_dot;
+                    Vector3d w = Vector3d::Zero();
+                    if (with_grad || with_graddot)
+                    {
+                        J.setZero(6, qdot.size());
+                        pinocchio::getJointJacobian(model, data, object.parentJoint, pinocchio::LOCAL_WORLD_ALIGNED, J);
+                    }
+                    if (with_graddot)
+                    {
+                        J_dot.setZero(6, qdot.size());
+                        pinocchio::getJointJacobianTimeVariation(model, data, object.parentJoint, pinocchio::LOCAL_WORLD_ALIGNED, J_dot);
+                        w = J.bottomRows<3>() * qdot;
+                    }
+                    const GeometryVertices vertices = getGeometryVertices(*object.geometry, geom_data.oMg[geom[k]], n, w, res.nearest_points[k]);
+                    const int n_points = static_cast<int>(vertices.points.size());
+                    value[k].resize(n_points);
+                    MatrixXd f(6, n_points), f_dot(6, n_points);   // d(value)/dt = f'*(velocity of the joint frame)
+                    for (int i = 0; i < n_points; ++i)
+                    {
+                        const Vector3d r = vertices.points[i] - data.oMi[object.parentJoint].translation();
+                        value[k](i) = n.dot(vertices.points[i]) + sign * vertices.radius;
+                        f.col(i) << n, r.cross(n) + sign * vertices.moment;
+                        f_dot.col(i) << Vector3d::Zero(), w.cross(r).cross(n) + sign * vertices.moment_dot;
+                    }
+                    if (with_grad || with_graddot) grad[k] = J.transpose() * f;
+                    if (with_graddot) grad_dot[k] = J_dot.transpose() * f + J.transpose() * f_dot;
+                }
+
+                for (int i = 0; i < value[0].size(); ++i)
+                    for (int j = 0; j < value[1].size(); ++j)
+                    {
+                        const double distance = value[1](j) - value[0](i);
+                        if (distance > broadphase_margin) continue;
+                        if (distance < result.min_distance)
+                        {
+                            result.min_distance = distance;
+                            result.min_index = static_cast<int>(result.results.size());
+                        }
+                        result.results.emplace_back();
+                        PairDistResult& pr = result.results.back();
+                        pr.setZero(static_cast<int>(qdot.size()));
+                        pr.distance = distance;
+                        if (with_grad || with_graddot) pr.grad = grad[1].col(j) - grad[0].col(i);
+                        if (with_graddot) pr.grad_dot = grad_dot[1].col(j) - grad_dot[0].col(i);
+                        pr.pair_index = static_cast<int>(idx);
+                        pr.link1 = gA.name;
+                        pr.link2 = gB.name;
+                        pr.link1_id = static_cast<int>(gA.parentJoint);
+                        pr.link2_id = static_cast<int>(gB.parentJoint);
+                    }
+            }
+            return result;
+        }
+
         // Shared by computeAllPairDistances and getAllPairDistances.
         static AllPairDistResult allPairDistances(const pinocchio::Model& model, const pinocchio::GeometryModel& geom_model,
                                                   const pinocchio::Data& data, pinocchio::GeometryData& geom_data,
                                                   const Eigen::Ref<const VectorXd>& qdot, const bool with_grad, const bool with_graddot, const bool is_per_link)
         {
+            if (!is_per_link) return allVertexPairDistances(model, geom_model, data, geom_data, qdot, with_grad, with_graddot);
+
             AllPairDistResult result;
             const std::size_t nPairs = geom_model.collisionPairs.size();
 
@@ -520,7 +681,7 @@ namespace drc
                                               v.z(),      0, -v.x(),
                                              -v.y(),  v.x(),     0).finished(); };
 
-            // primitive pairs in the result: the closest one of each link pair, or all of them
+            // primitive pairs in the result: the closest one of each link pair
             std::vector<int> pair_indices;
             const int nJoints = model.njoints;
             MatrixXi closest = MatrixXi::Constant(nJoints, nJoints, -1);
@@ -536,16 +697,9 @@ namespace drc
                 int& closest_idx = closest(std::min(jointA, jointB), std::max(jointA, jointB));
                 if (closest_idx < 0 || geom_data.distanceResults[idx].min_distance < geom_data.distanceResults[closest_idx].min_distance) closest_idx = idx;
             }
-            if (is_per_link)
-            {
-                for (int first = 0; first < nJoints; ++first)
-                    for (int second = first; second < nJoints; ++second)
-                        if (closest(first, second) >= 0) pair_indices.push_back(closest(first, second));
-            }
-            else
-            {
-                for (std::size_t idx = 0; idx < nPairs; ++idx) pair_indices.push_back(idx);
-            }
+            for (int first = 0; first < nJoints; ++first)
+                for (int second = first; second < nJoints; ++second)
+                    if (closest(first, second) >= 0) pair_indices.push_back(closest(first, second));
 
             result.results.resize(pair_indices.size());
             for (std::size_t i = 0; i < pair_indices.size(); ++i)
