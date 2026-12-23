@@ -410,6 +410,8 @@ namespace drc
                 }
             }
             result.distance = minDistance;
+            // the broadphase filter skipped the closest pair: its witness points are needed for the gradient
+            if (minPairIdx >= 0 && minDistance > broadphase_margin && (with_grad || with_graddot)) pinocchio::computeDistance(geom_model, geom_data, minPairIdx);
         
             if (minPairIdx >= 0 && verbose)
             {
