@@ -50,6 +50,9 @@ set -euo pipefail
 #  NOTE on qpOASES: upstream only ever tagged 'releases/3.x.y' and has not cut a
 #  release since 3.2.2, so it is pinned to a commit instead.
 #
+#  NOTE on DAQP: the default QP solver. It is optional for the build: without it
+#  the library falls back to qpOASES or OSQP (see setSolverType in qp/QP_base.h).
+#
 #  NOTE on urdfdom / urdfdom_headers: vendored here rather than left to apt
 #  because distro packages lag far behind. Pinocchio's URDF parser only
 #  recognizes the <capsule> collision geometry element when built against
@@ -62,6 +65,7 @@ set -euo pipefail
 OSQP_VERSION="v1.0.0"
 OSQP_EIGEN_VERSION="v0.11.2"
 QPOASES_VERSION="9e40af7d170f440b7887fc4f9cf162f3f3ae24e8"
+DAQP_VERSION="v0.10.0"
 EIGENPY_VERSION="v3.13.0"
 COAL_VERSION="v3.0.4"
 URDFDOM_HEADERS_VERSION="3.0.0"
@@ -71,6 +75,7 @@ PINOCCHIO_VERSION="v4.1.0"
 OSQP_REPO="https://github.com/osqp/osqp.git"
 OSQP_EIGEN_REPO="https://github.com/robotology/osqp-eigen.git"
 QPOASES_REPO="https://github.com/coin-or/qpOASES.git"
+DAQP_REPO="https://github.com/darnstrom/daqp.git"
 EIGENPY_REPO="https://github.com/stack-of-tasks/eigenpy.git"
 COAL_REPO="https://github.com/coal-library/coal.git"
 URDFDOM_HEADERS_REPO="https://github.com/ros/urdfdom_headers.git"
@@ -79,7 +84,7 @@ PINOCCHIO_REPO="https://github.com/stack-of-tasks/pinocchio.git"
 
 # Build order matters: osqp before osqp-eigen, urdfdom_headers before urdfdom,
 # coal and urdfdom before pinocchio (which needs both).
-EXTERNAL_PACKAGES=(osqp osqp-eigen qpoases eigenpy coal urdfdom_headers urdfdom pinocchio)
+EXTERNAL_PACKAGES=(osqp osqp-eigen qpoases daqp eigenpy coal urdfdom_headers urdfdom pinocchio)
 
 # ------------------------------------------------------------------------------
 #  Paths and defaults
@@ -475,6 +480,15 @@ install_qpoases() {
     drop_stale_shared qpoases 'libqpOASES.so*'
 }
 
+install_daqp() {
+    step "DAQP ${DAQP_VERSION:-<HEAD>}"
+    clone_source daqp "${DAQP_REPO}" "${DAQP_VERSION}"
+    # Upstream builds its static (daqpstat) and its shared (daqp) library
+    # unconditionally; this project links the static one only.
+    build_and_install daqp
+    drop_stale_shared daqp 'libdaqp.so*'
+}
+
 install_eigenpy() {
     step "eigenpy ${EIGENPY_VERSION:-<HEAD>}"
     clone_source eigenpy "${EIGENPY_REPO}" "${EIGENPY_VERSION}"
@@ -740,6 +754,7 @@ main() {
         install_osqp
         install_osqp_eigen
         install_qpoases
+        install_daqp
         install_eigenpy
         install_coal
         install_urdfdom_headers

@@ -6,7 +6,8 @@ Required dependencies:
 
 - Eigen3
 - Pinocchio
-- OSQP and OSQP-Eigen
+- OSQP with OSQP-Eigen, or qpOASES (at least one of the two)
+- DAQP (the default QP solver; optional for the build)
 - eigenpy
 - Boost.Python
 
