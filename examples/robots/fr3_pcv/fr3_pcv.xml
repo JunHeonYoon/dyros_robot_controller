@@ -1,0 +1,338 @@
+<mujoco model="fr3_pcv">
+    <compiler angle="radian" meshdir="assets"/>
+
+    <option timestep="0.001" integrator="implicit"/>
+
+    <default>
+        <default class="fr3_dyros_pcv">
+            <material specular="0.5" shininess="0.25"/>S
+            <joint armature="0.1" damping="1"/>
+            <position inheritrange="1"/>
+            <default class="visual">
+                <geom type="mesh" group="2" contype="0" conaffinity="0"/>
+            </default>
+            <default class="finger">
+                <joint axis="0 1 0" type="slide" range="0 0.04"/>
+            </default>
+            <default class="collision">
+                <geom type="mesh" group="3" mass="0" density="0"/>
+            <default class="fingertip_pad_collision_1">
+                <geom type="box" size="0.0085 0.004 0.0085" pos="0 0.0055 0.0445"/>
+            </default>
+            <default class="fingertip_pad_collision_2">
+                <geom type="box" size="0.003 0.002 0.003" pos="0.0055 0.002 0.05"/>
+            </default>
+            <default class="fingertip_pad_collision_3">
+                <geom type="box" size="0.003 0.002 0.003" pos="-0.0055 0.002 0.05"/>
+            </default>
+            <default class="fingertip_pad_collision_4">
+                <geom type="box" size="0.003 0.002 0.0035" pos="0.0055 0.002 0.0395"/>
+            </default>
+            <default class="fingertip_pad_collision_5">
+                <geom type="box" size="0.003 0.002 0.0035" pos="-0.0055 0.002 0.0395"/>
+            </default>
+            </default>
+            <site size="0.001" rgba="0.5 0.5 0.5 0.3" group="4"/>
+        </default>
+    </default>
+
+    <asset>
+        <!-- PCV -->
+        <material class="fr3_dyros_pcv" name="silver" rgba="0.8 0.8 0.8 1"/>
+        <!-- <material class="fr3_dyros_pcv" name="black" rgba="0.1 0.1 0.1 1"/> -->
+
+        <mesh name="body_bottom"  file="dyros_pcv/body_bottom.stl"/>
+        <mesh name="body_side"    file="dyros_pcv/body_side.stl"/>
+        <mesh name="body_top"     file="dyros_pcv/body_top.stl"/>
+        <mesh name="wheel_body"   file="dyros_pcv/wheel_body.stl"/>
+        <mesh name="wheel_rotate" file="dyros_pcv/wheel_rotate.stl"/>
+
+        <!-- FR3 -->
+        <material name="black" rgba=".2 .2 .2 1"/>
+        <material name="white" rgba="1 1 1 1"/>
+        <material name="off_white" rgba="0.901961 0.921569 0.929412 1"/>
+        <material name="red" rgba="1 0.072272 0.039546 1"/>
+        <material name="gray" rgba="0.863156 0.863156 0.863157 1"/>
+        <material name="button_green" rgba="0.102241 0.571125 0.102242 1"/>
+        <material name="button_red" rgba="0.520996 0.008023 0.013702 1"/>
+        <material name="button_blue" rgba="0.024157 0.445201 0.737911 1"/>
+
+        <mesh file="fr3/link0_0.obj"/>
+        <mesh file="fr3/link0_1.obj"/>
+        <mesh file="fr3/link0_2.obj"/>
+        <mesh file="fr3/link0_3.obj"/>
+        <mesh file="fr3/link0_4.obj"/>
+        <mesh file="fr3/link0_5.obj"/>
+        <mesh file="fr3/link0_6.obj"/>
+        <mesh file="fr3/link1.obj"/>
+        <mesh file="fr3/link2.obj"/>
+        <mesh file="fr3/link3_0.obj"/>
+        <mesh file="fr3/link3_1.obj"/>
+        <mesh file="fr3/link4_0.obj"/>
+        <mesh file="fr3/link4_1.obj"/>
+        <mesh file="fr3/link5_0.obj"/>
+        <mesh file="fr3/link5_1.obj"/>
+        <mesh file="fr3/link5_2.obj"/>
+        <mesh file="fr3/link6_0.obj"/>
+        <mesh file="fr3/link6_1.obj"/>
+        <mesh file="fr3/link6_2.obj"/>
+        <mesh file="fr3/link6_3.obj"/>
+        <mesh file="fr3/link6_4.obj"/>
+        <mesh file="fr3/link6_5.obj"/>
+        <mesh file="fr3/link6_6.obj"/>
+        <mesh file="fr3/link6_7.obj"/>
+        <mesh file="fr3/link7_0.obj"/>
+        <mesh file="fr3/link7_1.obj"/>
+        <mesh file="fr3/link7_2.obj"/>
+        <mesh file="fr3/link7_3.obj"/>
+        <mesh file="fr3/hand_0.obj"/>
+        <mesh file="fr3/hand_1.obj"/>
+        <mesh file="fr3/hand_2.obj"/>
+        <mesh file="fr3/hand_3.obj"/>
+        <mesh file="fr3/hand_4.obj"/>
+        <mesh file="fr3/finger_0.obj"/>
+        <mesh file="fr3/finger_1.obj"/>
+
+        <mesh name="link0_coll" file="fr3/link0.stl"/>
+        <mesh name="link1_coll" file="fr3/link1.stl"/>
+        <mesh name="link2_coll" file="fr3/link2.stl"/>
+        <mesh name="link3_coll" file="fr3/link3.stl"/>
+        <mesh name="link4_coll" file="fr3/link4.stl"/>
+        <mesh name="link5_coll" file="fr3/link5.stl"/>
+        <mesh name="link6_coll" file="fr3/link6.stl"/>
+        <mesh name="link7_coll" file="fr3/link7.stl"/>
+        <mesh name="hand_c"     file="fr3/hand.stl"/>
+
+    </asset>
+
+    <worldbody>
+        <!-- PCV -->
+        <body name="base_footprint" pos="0 0 0.107" childclass="fr3_dyros_pcv">
+            <joint type="free" stiffness="0" damping="0" frictionloss="0" armature="0" />
+
+            <!-- Base link -->
+            <body name="base" pos="0 0 0">
+                <geom class="visual" type="mesh" mesh="body_bottom" material="black" />
+                <geom class="visual" type="mesh" mesh="body_side" material="black" />
+                <geom class="visual" type="mesh" mesh="body_top" material="black" />
+                <geom class="collision" type="box" pos="0 0 0.12" size="0.320 0.23 0.13" group="3"/>
+                <site name="dyros_pcv_site"  size = "0.005" rgba = ".1 .1 .9 1" type = "sphere" />
+                <inertial pos="0 0 0" mass="10.95" diaginertia="0.2491 0.4255 0.5545"/>
+                <!-- <inertial pos="0 0 0" mass="107.95" diaginertia="5.88 5.88 5.88"/> -->
+
+                <!-- Front left steer link and joint -->
+                <body name="front_left_steer" pos="0.215 0.125 0">
+                    <geom type="mesh" class="visual" mesh="wheel_body" material="silver" />
+                    <geom type="cylinder" class="collision" size="0.05 0.03" group="3" />
+                    <joint name="front_left_steer" type="hinge" axis="0 0 1" range="-1000000 1000000" />
+                    <inertial pos="0 0 0" mass="2.0" diaginertia="0.002 0.002 0.002"/>
+
+                    <!-- Front left rotate link and joint -->
+                    <body name="front_left_rotate" pos="-0.02 0 -0.052" >
+                        <geom class="visual" type="mesh" mesh="wheel_rotate" material="black" />
+                        <geom class="collision" type="ellipsoid" size="0.055 0.055 0.015" group="3" euler="-1.5708 0 0" />
+                        <!-- <geom class="collision" type="cylinder" size="0.055 0.015" group="3" euler="-1.5708 0 0" /> -->
+                        <joint name="front_left_rotate" type="hinge" axis="0 1 0" range="-1000000 1000000" />
+                        <inertial pos="0 0 0" mass="0.72" diaginertia="0.0005685 0.001089 0.0005685"/>
+                    </body>
+                </body>
+
+                <!-- Rear left steer link and joint -->
+                <body name="rear_left_steer" pos="-0.215 0.125 0">
+                    <geom class="visual" type="mesh" mesh="wheel_body" material="silver" />
+                    <geom class="collision" type="cylinder" size="0.05 0.03" group="3" />
+                    <joint name="rear_left_steer" type="hinge" axis="0 0 1" range="-1000000 1000000" />
+                    <inertial pos="0 0 0" mass="2.0" diaginertia="0.002 0.002 0.002"/>
+
+                    <!-- Rear left rotate link and joint -->
+                    <body name="rear_left_rotate" pos="-0.02 0 -0.052">
+                        <geom class="visual" type="mesh" mesh="wheel_rotate" material="black" />
+                        <geom class="collision" type="ellipsoid" size="0.055 0.055 0.015" group="3" euler="-1.5708 0 0" />
+                        <!-- <geom class="collision" type="cylinder" size="0.055 0.015" group="3" euler="-1.5708 0 0" /> -->
+                        <joint name="rear_left_rotate" type="hinge" axis="0 1 0" range="-1000000 1000000" />
+                        <inertial pos="0 0 0" mass="0.72" diaginertia="0.0005685 0.001089 0.0005685"/>
+                    </body>
+                </body>
+
+                <!-- Rear right steer link and joint -->
+                <body name="rear_right_steer" pos="-0.215 -0.125 0">
+                    <geom class="visual" type="mesh" mesh="wheel_body" material="silver" />
+                    <geom class="collision" type="cylinder" size="0.05 0.03" group="3" />
+                    <joint name="rear_right_steer" type="hinge" axis="0 0 1" range="-1000000 1000000" />
+                    <inertial pos="0 0 0" mass="2.0" diaginertia="0.002 0.002 0.002"/>
+
+                    <!-- Rear right rotate link and joint -->
+                    <body name="rear_right_rotate" pos="-0.02 0 -0.052">
+                        <geom class="visual" type="mesh" mesh="wheel_rotate" material="black" />
+                        <geom class="collision" type="ellipsoid" size="0.055 0.055 0.015" group="3" euler="-1.5708 0 0" />
+                        <!-- <geom class="collision" type="cylinder" size="0.055 0.015" group="3" euler="-1.5708 0 0" /> -->
+                        <joint name="rear_right_rotate" type="hinge" axis="0 1 0" range="-1000000 1000000" />
+                        <inertial pos="0 0 0" mass="0.72" diaginertia="0.0005685 0.001089 0.0005685"/>
+                    </body>
+                </body>
+
+                <!-- Front right steer link and joint -->
+                <body name="front_right_steer" pos="0.215 -0.125 0">
+                    <geom class="visual" type="mesh" mesh="wheel_body" material="silver" />
+                    <geom class="collision" type="cylinder" size="0.05 0.03" group="3" />
+                    <joint name="front_right_steer" type="hinge" axis="0 0 1" range="-1000000 1000000" />
+                    <inertial pos="0 0 0" mass="2.0" diaginertia="0.002 0.002 0.002"/>
+
+                    <!-- Front right rotate link and joint -->
+                    <body name="front_right_rotate" pos="-0.02 0 -0.052">
+                        <geom class="visual" type="mesh" mesh="wheel_rotate" material="black" />
+                        <geom class="collision" type="ellipsoid" size="0.055 0.055 0.015" group="3" euler="-1.5708 0 0" />
+                        <!-- <geom class="collision" type="cylinder" size="0.055 0.015" group="3" euler="-1.5708 0 0" /> -->
+                        <joint name="front_right_rotate" type="hinge" axis="0 1 0" range="-1000000 1000000" />
+                        <inertial pos="0 0 0" mass="0.72" diaginertia="0.0005685 0.001089 0.0005685"/>
+                    </body>
+                </body>
+
+                <!-- FR3 -->
+                <body name="fr3_base" childclass="fr3_dyros_pcv" pos="0.1 0 0.235">
+
+                    <body name="fr3_link0" gravcomp="1" >
+                        <geom mesh="link0_0" material="black" class="visual"/>
+                        <geom mesh="link0_1" material="white" class="visual"/>
+                        <geom mesh="link0_2" material="white" class="visual"/>
+                        <geom mesh="link0_3" material="white" class="visual"/>
+                        <geom mesh="link0_4" material="white" class="visual"/>
+                        <geom mesh="link0_5" material="red" class="visual"/>
+                        <geom mesh="link0_6" material="black" class="visual"/>
+                        <geom name="fr3_link0_collision" mesh="link0_coll" class="collision"/>
+
+                        <body name="fr3_link1" pos="0 0 0.333" gravcomp="1" >
+                            <inertial pos="4.128e-07 -0.0181251 -0.0386036" quat="0.998098 -0.0605364 0.00380499 0.0110109" mass="2.92747"
+                                diaginertia="0.0239286 0.0227246 0.00610634"/>
+                            <joint name="fr3_joint1" actuatorgravcomp="true" axis="0 0 1" range="-2.9007 2.9007" damping="0.003" frictionloss="0.2"/>
+                            <geom name="fr3_link1_collision" class="collision" mesh="link1_coll"/>
+                            <geom material="white" mesh="link1" class="visual"/>
+
+                            <body name="fr3_link2" quat="1 -1 0 0" gravcomp="1" >
+                                <inertial pos="0.00318289 -0.0743222 0.00881461" quat="0.502599 0.584437 -0.465998 0.434366" mass="2.93554"
+                                diaginertia="0.0629567 0.0411924 0.0246371"/>
+                                <joint name="fr3_joint2" actuatorgravcomp="true" axis="0 0 1" range="-1.8361 1.8361" damping="0.003" frictionloss="0.2"/>
+                                <geom material="white" mesh="link2" class="visual"/>
+                                <geom name="fr3_link2_collision" class="collision" mesh="link2_coll"/>
+
+                                <body name="fr3_link3" pos="0 -0.316 0" quat="1 1 0 0" gravcomp="1" >
+                                    <inertial pos="0.0407016 -0.00482006 -0.0289731" quat="0.921025 -0.244161 0.155272 0.260745" mass="2.2449"
+                                        diaginertia="0.0267409 0.0189869 0.0171587"/>
+                                    <joint name="fr3_joint3" actuatorgravcomp="true" axis="0 0 1" range="-2.9007 2.9007" damping="0.003" frictionloss="0.2"/>
+                                    <geom mesh="link3_0" material="white" class="visual"/>
+                                    <geom mesh="link3_1" material="black" class="visual"/>
+                                    <geom name="fr3_link3_collision" class="collision" mesh="link3_coll"/>
+
+                                    <body name="fr3_link4" pos="0.0825 0 0" quat="1 1 0 0" gravcomp="1" >
+                                        <inertial pos="-0.0459101 0.0630493 -0.00851879" quat="0.438018 0.803311 0.00937812 0.403414"
+                                        mass="2.6156" diaginertia="0.05139 0.0372717 0.0160047"/>
+                                        <joint name="fr3_joint4" actuatorgravcomp="true" axis="0 0 1" range="-3.077 -0.1169" damping="0.003" frictionloss="0.2"/>
+                                        <geom mesh="link4_0" material="white" class="visual"/>
+                                        <geom mesh="link4_1" material="black" class="visual"/>
+                                        <geom name="fr3_link4_collision" class="collision" mesh="link4_coll"/>
+
+                                        <body name="fr3_link5" pos="-0.0825 0.384 0" quat="1 -1 0 0" gravcomp="1" >
+                                            <inertial pos="-0.00160396 0.0292536 -0.0972966" quat="0.919031 0.125604 0.0751531 -0.366003"
+                                                mass="2.32712" diaginertia="0.0579335 0.0449144 0.0130634"/>
+                                            <joint name="fr3_joint5" actuatorgravcomp="true" axis="0 0 1" range="-2.8763 2.8763" damping="0.003" frictionloss="0.2"/>
+                                            <geom mesh="link5_0" material="white" class="visual"/>
+                                            <geom mesh="link5_1" material="white" class="visual"/>
+                                            <geom mesh="link5_2" material="black" class="visual"/>
+                                            <geom name="fr3_link5_collision" class="collision" mesh="link5_coll"/>
+
+                                            <body name="fr3_link6" quat="1 1 0 0" gravcomp="1" >
+                                                <inertial pos="0.0597131 -0.0410295 -0.0101693" quat="0.621301 0.552665 0.510011 0.220081"
+                                                mass="1.81704" diaginertia="0.0175039 0.0161123 0.00193529"/>
+                                                <joint name="fr3_joint6" actuatorgravcomp="true" axis="0 0 1" range="0.4398 4.6216" damping="0.003" frictionloss="0.2"/>
+                                                <geom mesh="link6_0" material="button_green" class="visual"/>
+                                                <geom mesh="link6_1" material="white" class="visual"/>
+                                                <geom mesh="link6_2" material="white" class="visual"/>
+                                                <geom mesh="link6_3" material="gray" class="visual"/>
+                                                <geom mesh="link6_4" material="button_red" class="visual"/>
+                                                <geom mesh="link6_5" material="white" class="visual"/>
+                                                <geom mesh="link6_6" material="black" class="visual"/>
+                                                <geom mesh="link6_7" material="button_blue" class="visual"/>
+                                                <geom name="fr3_link6_collision" class="collision" mesh="link6_coll"/>
+
+                                                <body name="fr3_link7" pos="0.088 0 0" quat="1 1 0 0" gravcomp="1" >
+                                                    <inertial pos="0.00452258 0.00862619 -0.0161633" quat="0.727579 0.0978688 -0.24906 0.63168"
+                                                        mass="0.627143" diaginertia="0.000223836 0.000223642 5.64132e-07"/>
+                                                    <joint name="fr3_joint7" actuatorgravcomp="true" axis="0 0 1" range="-3.0508 3.0508" damping="0.003" frictionloss="0.2"/>
+                                                    <geom mesh="link7_0" material="black" class="visual"/>
+                                                    <geom mesh="link7_1" material="white" class="visual"/>
+                                                    <geom mesh="link7_2" material="white" class="visual"/>
+                                                    <geom mesh="link7_3" material="black" class="visual"/>
+                                                    <geom name="fr3_link7_collision" class="collision" mesh="link7_coll"/>
+                                                    <site name="attachment_site" pos="0 0 0.107"/>
+                                                    <body name="fr3_link8" pos="0 0 0.107">
+                                                        <body euler="0 0 -0.7853981633974483" name="fr3_hand" pos="0 0 0" gravcomp="1">
+                                                            <geom class="visual" material="off_white" mesh="hand_0" name="fr3_hand_0_visual" type="mesh"/>
+                                                            <geom class="visual" material="black" mesh="hand_1" name="fr3_hand_1_visual" type="mesh"/>
+                                                            <geom class="visual" material="black" mesh="hand_2" name="fr3_hand_2_visual" type="mesh"/>
+                                                            <geom class="visual" material="white" mesh="hand_3" name="fr3_hand_3_visual" type="mesh"/>
+                                                            <geom class="visual" material="off_white" mesh="hand_4" name="fr3_hand_4_visual" type="mesh"/>
+                                                            <geom class="collision" mesh="hand_c" name="fr3_hand_coll_collision" type="mesh"/>
+                                                            <inertial diaginertia="0.001 0.0025 0.0017" mass="0.73" pos="-0.01 0 0.03" quat="1 0 0 0"/>
+                                                            <site euler="0 0 0" name="fr3_hand_tcp" pos="0 0 0.1034"/>
+                                                            <body euler="0 0 0" name="fr3_leftfinger" pos="0 0 0.0584" gravcomp="1">
+                                                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683"/>
+                                                                <geom class="visual" material="off_white" mesh="finger_0" name="fr3_leftfinger_0_visual" type="mesh"/>
+                                                                <geom class="visual" material="black" mesh="finger_1" name="fr3_leftfinger_1_visual" type="mesh"/>
+                                                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box"/>
+                                                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box"/>
+                                                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box"/>
+                                                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box"/>
+                                                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box"/>
+                                                            </body>
+                                                            <body euler="0 0 3.141592653589793" name="fr3_rightfinger" pos="0 0 0.0584" gravcomp="1">
+                                                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683"/>
+                                                                <geom class="visual" material="off_white" mesh="finger_0" name="fr3_rightfinger_0_visual" type="mesh"/>
+                                                                <geom class="visual" material="black" mesh="finger_1" name="fr3_rightfinger_1_visual" type="mesh"/>
+                                                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box"/>
+                                                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box"/>
+                                                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box"/>
+                                                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box"/>
+                                                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box"/>
+                                                            </body>
+                                                        </body>
+                                                    </body>
+                                                </body>
+                                            </body>
+                                        </body>
+                                    </body>
+                                </body>
+                            </body>
+                        </body>
+                    </body>
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+    <actuator>
+        <velocity name="front_left_rotate"  joint="front_left_rotate"  kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="front_right_rotate" joint="front_right_rotate" kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="rear_left_rotate"   joint="rear_left_rotate"   kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="rear_right_rotate"  joint="rear_right_rotate"  kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="front_left_steer"   joint="front_left_steer"   kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="front_right_steer"  joint="front_right_steer"  kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="rear_left_steer"    joint="rear_left_steer"    kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+        <velocity name="rear_right_steer"   joint="rear_right_steer"   kv="100" forcerange="-40000 40000" ctrlrange="-30 30"/>
+
+        <motor name="fr3_joint1" joint="fr3_joint1" ctrlrange="-87 87"/>
+        <motor name="fr3_joint2" joint="fr3_joint2" ctrlrange="-87 87"/>
+        <motor name="fr3_joint3" joint="fr3_joint3" ctrlrange="-87 87"/>
+        <motor name="fr3_joint4" joint="fr3_joint4" ctrlrange="-87 87"/>
+        <motor name="fr3_joint5" joint="fr3_joint5" ctrlrange="-12 12"/>
+        <motor name="fr3_joint6" joint="fr3_joint6" ctrlrange="-12 12"/>
+        <motor name="fr3_joint7" joint="fr3_joint7" ctrlrange="-12 12"/>
+    </actuator>
+
+    <sensor>
+        <framepos name="position_sensor" objtype="site" objname="dyros_pcv_site"/>
+        <framequat name="orientation_sensor" objtype="site" objname="dyros_pcv_site"/>
+        <framelinvel name="linear_velocity_sensor" objtype="site" objname="dyros_pcv_site"/>
+        <frameangvel name="angular_velocity_sensor" objtype="site" objname="dyros_pcv_site"/>
+    </sensor>
+
+</mujoco>
