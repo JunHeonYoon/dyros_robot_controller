@@ -32,9 +32,11 @@ Documentation of the **Dyros Robot Controller** is available [here](https://junh
   - Task-space control using Jacobian-based CLIK (Closed-loop Inverse Kinematics)  
   - Dynamic control using OSF (Operational Space Formulation)  
   - QP-based controllers that handle constraints (joint limits, velocity, collision avoidance, etc.)  
+  - Backup CBF safety filter on the inverse dynamics QP (multi-rate and single-rate)
 
 - **Mobile Manipulators**
   - Whole-body velocity-based and torque-based controllers (QP and hierarchical QP)  
+  - Backup CBF safety filter and NRIC (nonlinear robust internal-loop compensator) of the arms
 
 - **Simulation and Real-World Integration**
   - Validated in simulation with:  

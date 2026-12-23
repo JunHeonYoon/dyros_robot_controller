@@ -24,6 +24,7 @@ cd examples/C++/build
 | `2` | QPIK | Move the end-effector with QP inverse kinematics |
 | `3` | Gravity Compensation | Apply gravity compensation torques |
 | `4` | Gravity Compensation W QPID | Hold the pose with the QP inverse dynamics (zero desired task acceleration) |
+| `5` | Backup CBF | Move the end-effector with QPID filtered by the backup CBF |
 
 ## Settings
 
@@ -37,4 +38,4 @@ cd examples/C++/build
 | `examples/C++/src/fr3_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/fr3_controller.hpp` | C++ controller declaration |
 | `examples/python/fr3_controller.py` | Python controller implementation |
-| `examples/robots/fr3` | FR3 model assets |
+| `examples/robots/fr3` | FR3 model assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |

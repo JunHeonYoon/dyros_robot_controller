@@ -21,7 +21,7 @@ The Python API mirrors the C++ API. Most method names are the `snake_case` form 
 | `drc.manipulator` | `RobotData`, `RobotController` for single-arm robots |
 | `drc.mobile` | `RobotData`, `RobotController` for mobile bases |
 | `drc.mobile_manipulator` | `RobotData`, `RobotController` for whole-body mobile manipulators |
-| `drc.type_define` | `TaskSpaceData`, `KinematicParam`, `DriveType`, `JointIndex`, `ActuatorIndex`, `QPSolverType`, `qp_solver_available` |
+| `drc.type_define` | `TaskSpaceData`, `KinematicParam`, `DriveType`, `JointIndex`, `ActuatorIndex`, `QPSolverType`, `qp_solver_available`, `BackupCBFType` |
 
 ---
 
@@ -252,6 +252,32 @@ qp_solver_available(QPSolverType.OSQP)       # False if the library was built wi
 ```
 
 A solver that is not built in is replaced by an available one; `get_qp_solver()` returns the solver in use. The mobile manipulator controller has the same two methods.
+
+### Backup CBF
+
+For the formulation and the parameter file see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
+
+```python
+from drc.type_define import BackupCBFType
+
+# Once. The coefficients of the margins are calibrated at the first load (minutes) and written to the file.
+dof = robot_data.get_dof()
+robot_ctrl.load_backup_CBF_param("path/to/backup_cbf_param.yaml")
+robot_ctrl.set_backup_CBF_gain(
+    w_tracking    = np.array([100.0] * 6),
+    w_vel_damping = np.ones(dof) * 0.01,
+    w_acc_damping = np.ones(dof) * 0.1,
+)
+
+# Every control cycle, after update_state; the task must include current_time
+ok, tau = robot_ctrl.backup_CBF({"end_effector": task}, type=BackupCBFType.MULTI_RATE)
+ok, tau = robot_ctrl.backup_CBF_step({"end_effector": task}, type=BackupCBFType.MULTI_RATE)
+ok, tau = robot_ctrl.backup_CBF_cubic({"end_effector": task}, duration=3.0, type=BackupCBFType.MULTI_RATE)
+
+info = robot_ctrl.get_backup_CBF_info()  # status and record of the last control update
+```
+
+`ok` is `False` when the input of the backup policy was applied instead of the solution of the QP.
 
 ---
 
@@ -532,6 +558,21 @@ ok, qdot_mobile, qdot_mani = moma_ctrl.HQPIK_step(hierarchy)
 ok, qdot_mobile, qdot_mani = moma_ctrl.HQPIK_cubic(hierarchy, duration=3.0)
 ok, qddot_mobile, tau_mani = moma_ctrl.HQPID_step(hierarchy)
 ok, qddot_mobile, tau_mani = moma_ctrl.HQPID_cubic(hierarchy, duration=3.0)
+```
+
+#### Backup CBF
+
+```python
+moma_ctrl.load_backup_CBF_param("path/to/backup_cbf_param.yaml")
+moma_ctrl.set_backup_CBF_gain(
+    w_tracking    = np.array([100.0] * 6),
+    w_vel_damping = np.ones(mani_dof + 3) * 0.01,
+    w_acc_damping = np.ones(mani_dof + 3) * 0.1,
+)
+
+ok, qddot_mobile, tau_mani = moma_ctrl.backup_CBF({"fr3_hand_tcp": task}, type=BackupCBFType.MULTI_RATE)
+ok, qddot_mobile, tau_mani = moma_ctrl.backup_CBF_step({"fr3_hand_tcp": task}, type=BackupCBFType.MULTI_RATE)
+ok, qddot_mobile, tau_mani = moma_ctrl.backup_CBF_cubic({"fr3_hand_tcp": task}, duration=3.0, type=BackupCBFType.MULTI_RATE)
 ```
 
 #### Joint-space (arm only)

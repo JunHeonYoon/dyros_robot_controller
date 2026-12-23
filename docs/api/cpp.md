@@ -52,7 +52,7 @@ auto [qdot_min, qdot_max] = robot_data->getJointVelocityLimit(0.05);  // moved i
 robot_data->setEffortLimitWithoutGravity(true);  // for a robot that adds the gravity torque itself
 ```
 
-By default the joint effort limit is applied to the torque, \(\tau_{\min} \leq \tau \leq \tau_{\max}\). With `setEffortLimitWithoutGravity(true)` it is applied to the torque without gravity, \(\tau_{\min} \leq \tau - g(q) \leq \tau_{\max}\): `getJointEffortLimit` then returns the limits of the torque at the current state, and QPID and HQPID use them.
+By default the joint effort limit is applied to the torque, \(\tau_{\min} \leq \tau \leq \tau_{\max}\). With `setEffortLimitWithoutGravity(true)` it is applied to the torque without gravity, \(\tau_{\min} \leq \tau - g(q) \leq \tau_{\max}\): `getJointEffortLimit` then returns the limits of the torque at the current state, and QPID, HQPID and the backup CBF use them.
 
 ```cpp
 robot_data->setJointAccelerationLimit({{"fr3_joint1", -10.0, 10.0},
@@ -342,6 +342,31 @@ Same pattern as HQPIK but at torque level.
 
 ---
 
+### Backup CBF
+
+For the formulation and the parameter file see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
+
+```cpp
+// Once. The parameter file holds N, rho and the task links; the coefficients of the margins are
+// calibrated at the first load (minutes) and written to the file.
+robot_ctrl->loadBackupCBFParam("path/to/backup_cbf_param.yaml");
+robot_ctrl->setBackupCBFGain(w_tracking, w_vel, w_acc);  // weights of its QP, as setQPIDGain
+robot_ctrl->setBackupCBFThread(cpu, realtime);           // optional: CPU and SCHED_FIFO of its thread
+
+// Every control cycle, after updateState
+bool ok = robot_ctrl->BackupCBFCubic(link_task_data, duration,
+                                     drc::Manipulator::BackupCBFType::MULTI_RATE, opt_torque);
+```
+
+| Method | Required fields of `TaskSpaceData` |
+| --- | --- |
+| `BackupCBF` | `xddot_desired`, `current_time` |
+| `BackupCBFStep` | `x_desired`, `xdot_desired`, `current_time` — task-space PD of `setIDGain`, as `QPIDStep` |
+| `BackupCBFCubic` | the cubic fields, as `QPIDCubic` |
+
+The calls return `false` when the input of the backup policy was applied instead of the solution of the QP.
+`getBackupCBFInfo()` returns the status of the backup CBF and the record of its last control update, and `resetBackupCBFInfo()` clears its counters.
+
 ---
 
 ## Mobile Base
@@ -587,7 +612,36 @@ bool ok = robot_ctrl->QPID(link_task_data, opt_qddot_mobile, opt_torque_mani);
 
 When the QP has no solution the calls return `false`: `QPIK` and `HQPIK` give zero velocities, and `QPID` and `HQPID` give zero wheel accelerations and the gravity torque of the manipulator. A wrong output size prints an error and returns `false`.
 
-The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain` and `setHQPIDGain` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
+The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain`, `setHQPIDGain` and `setBackupCBFGain` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
+
+### Backup CBF for mobile manipulators
+
+Same calls as the [manipulator](#backup-cbf); the outputs are the wheel accelerations and the manipulator torques.
+
+```cpp
+robot_ctrl->loadBackupCBFParam("path/to/backup_cbf_param.yaml");
+robot_ctrl->setBackupCBFGain(w_tracking, w_vel, w_acc);  // w_vel, w_acc: mani_dof + 3 entries
+
+bool ok = robot_ctrl->BackupCBFCubic(link_task_data, duration,
+                                     drc::MobileManipulator::BackupCBFType::MULTI_RATE,
+                                     opt_qddot_mobile, opt_torque_mani);
+```
+
+`backupPolicy(opt_qddot_mobile, opt_torque_mani)` returns the input of the backup policy at the current state, which the caller applies when `QPID` fails.
+
+### NRIC
+
+The nonlinear robust internal-loop compensator of the arms is applied to the control input of each control cycle.
+
+```cpp
+robot_ctrl->loadNRICParam(kr, kp, ki, inertia_floor, reset_error);  // once
+robot_ctrl->resetNRIC();  // nominal state = measured state of this control cycle
+
+// Every control cycle, after the control input is computed
+robot_ctrl->NRIC(tau_n, qddot_mobile, tau_out);  // tau_n: manipulator torques of the controller, tau_out: torques to apply
+```
+
+Once `NRIC` runs, the `QPID` and backup CBF calls of the next cycle act on its nominal arm state, which replaces the measured arm state written by `updateState`.
 
 ---
 

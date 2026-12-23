@@ -317,6 +317,37 @@ The hierarchy is rebuilt automatically when the number of tasks per level change
 
 ---
 
+## Backup CBF {#backup-cbf}
+
+The backup CBF is a safety filter on QPID. From the current state the backup policy \(\pi_b\), which stops the robot (\(\dot{\eta} = \text{Sat}(-k_b\,\eta)\) for the velocity \(\eta\)), is rolled out, and the constraint functions \(h_i\) of QPID — joint position and velocity limits, manipulability of the task links, self collision, and the base position of a mobile manipulator — are constrained along the rollout at \(N\) backup time instances, with the class \(\mathcal{K}\) function \(\alpha(h) = \kappa h\). The cost, the bounds and the dynamics constraint are those of QPID; its CBF inequality constraints are replaced by the conditions of the backup CBF,
+
+\[
+A\,\ddot{q} - c\,\left\| \ddot{q} - \ddot{q}_b \right\|_1 \geq b ,
+\]
+
+where \(\ddot{q}_b\) is the acceleration of the backup policy. Where the solution of the QP cannot be applied, the input of the backup policy is applied and the call returns `false`.
+
+| Type | Description |
+| --- | --- |
+| `BackupCBFType::MULTI_RATE` | The rollout loop runs in its own thread, in parallel with the control loop. |
+| `BackupCBFType::SINGLE_RATE` | Every control update computes its own rollout. |
+
+### Parameter file
+
+`loadBackupCBFParam` reads a YAML file with the parameters
+
+| Key | Meaning |
+| --- | --- |
+| `N` | Number of backup time instances: \(N_{\max}\) of `MULTI_RATE`, \(N\) of `SINGLE_RATE` |
+| `rho` | Radius of the reuse region \(\mathcal{R}(x_r)\) of `MULTI_RATE` |
+| `task_links` | Links whose manipulability is constrained |
+
+The file also holds the coefficients of the margins of the conditions (`L_w`, `c_disc`, `c_reuse_1`, `c_reuse_2`, `eta_ddot_max`, `calibrated_for`). If they are missing, or were calibrated for another robot or parameter, they are calibrated when the file is loaded, which takes minutes, and written to the file.
+
+See the [C++ API](../api/cpp.md#backup-cbf) and the [Python API](../api/python.md#backup-cbf) for the calls.
+
+---
+
 ## Parameters {#parameters}
 
 The parameters of the QP formulations are `constexpr` values in `include/dyros_robot_controller/qp/QP_base.h`. Edit the values there and build the library again.
@@ -330,10 +361,12 @@ The parameters of the QP formulations are `constexpr` values in `include/dyros_r
 | `MANIPULATOR_SLACK_WEIGHT` | 100 | QPIK, HQPIK of a manipulator | Weight of the slack variables |
 | `MOBILE_MANIPULATOR_SLACK_WEIGHT` | 1000 | QPIK, HQPIK of a mobile manipulator | Weight of the slack variables |
 | `HOCBF_ALPHA` | 15 | QPID, HQPID | Decay rate \(\alpha\) of the CBF constraints |
-| `MIN_DISTANCE` | 0.005 | QPID, HQPID | Minimum distance between the links [m] |
-| `MIN_MANIPULABILITY` | 0.03 | QPID, HQPID | Minimum manipulability of a task link |
-| `MIN_JOINT_LIMIT_DISTANCE` | 0.01 | QPID, HQPID | Minimum distance to the joint position limits [rad] |
-| `INPUT_CHANGE_WEIGHT` | 10 | QPID | Weight of the change of the input from the last call |
+| `MIN_DISTANCE` | 0.005 | QPID, HQPID, backup CBF | Minimum distance between the links [m] |
+| `MIN_MANIPULABILITY` | 0.03 | QPID, HQPID, backup CBF | Minimum manipulability of a task link |
+| `MIN_JOINT_LIMIT_DISTANCE` | 0.01 | QPID, HQPID, backup CBF | Minimum distance to the joint position limits [rad] |
+| `INPUT_CHANGE_WEIGHT` | 10 | QPID, backup CBF | Weight of the change of the input from the last call |
+| `BACKUP_CBF_KAPPA` | 15 | backup CBF | \(\kappa\) of the class \(\mathcal{K}\) function \(\alpha(h) = \kappa h\) |
+| `BACKUP_POLICY_GAIN` | 3 | backup CBF | Gain \(k_b\) of the backup policy |
 
 ## QP Solver {#qp-solver}
 
@@ -349,5 +382,6 @@ The parameters of the QP formulations are `constexpr` values in `include/dyros_r
 | `OSF*` | torque | \(\ddot{x}^d\) | none | Dynamics-aware torque control without constraints |
 | `QPIK*` | velocity | \(\dot{x}^d\) | ✓ (with slack variables) | Task tracking with safety constraints |
 | `QPID*` | torque | \(\ddot{x}^d\) | ✓ (without slack variables) | Torque-level tracking with full constraint set |
+| `BackupCBF*` | torque | \(\ddot{x}^d\) | ✓ (backup CBF) | QPID filtered by the backup CBF |
 | `HQPIK*` | velocity | hierarchy of \(\dot{x}^d\) | ✓ | Hard task priorities at velocity level |
 | `HQPID*` | torque | hierarchy of \(\ddot{x}^d\) | ✓ | Hard task priorities at torque level |

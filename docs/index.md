@@ -7,9 +7,9 @@ It provides a unified controller API backed by [Pinocchio](https://stack-of-task
 
 -   :material-robot-industrial: **Manipulator control**
 
-    Joint-space PD, CLIK, OSF, QP-based inverse kinematics and inverse dynamics, and hierarchical QP. The QP-based controllers hold the joint limits and avoid self collision with CBF constraints.
+    Joint-space PD, CLIK, OSF, QP-based inverse kinematics and inverse dynamics, and hierarchical QP. The QP-based controllers hold the joint limits and avoid self collision with CBF constraints. A backup CBF safety filter on the inverse dynamics QP is available for manipulators and mobile manipulators.
 
-    [→ Joint-space control](concepts/joint-space-control.md) · [→ Task-space control](concepts/task-space-control.md) · [→ QP / HQP](concepts/qp-and-hqp.md)
+    [→ Joint-space control](concepts/joint-space-control.md) · [→ Task-space control](concepts/task-space-control.md) · [→ QP / HQP](concepts/qp-and-hqp.md) · [→ Backup CBF](concepts/qp-and-hqp.md#backup-cbf)
 
 -   :material-car: **Mobile robot control**
 

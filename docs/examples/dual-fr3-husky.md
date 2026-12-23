@@ -23,6 +23,7 @@ cd examples/C++/build
 | `1` | Home | Move the manipulators to a predefined home configuration |
 | `2` | QPIK | Move the end-effectors with the whole-body QP inverse kinematics |
 | `3` | Gravity Compensation W QPID | Hold the pose with the whole-body QP inverse dynamics (zero desired task acceleration) |
+| `4` | Backup CBF | Move the end-effectors with QPID filtered by the backup CBF |
 
 ## Settings
 
@@ -46,4 +47,4 @@ cd examples/C++/build
 | `examples/C++/src/dual_fr3_husky_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/dual_fr3_husky_controller.hpp` | C++ controller declaration |
 | `examples/python/dual_fr3_husky_controller.py` | Python controller implementation |
-| `examples/robots/dual_fr3_husky` | Combined mobile manipulator assets |
+| `examples/robots/dual_fr3_husky` | Combined mobile manipulator assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |

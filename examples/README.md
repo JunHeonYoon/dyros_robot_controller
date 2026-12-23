@@ -78,6 +78,7 @@ Each motion can be activated by pressing the corresponding key number in the ter
 | `2` | **QP-IK** | Uses a QP-based inverse kinematics solver to move the end-effector to a target pose in task space. |
 | `3` | **Gravity Compensation** | Applies joint torques to compensate for gravity, keeping the arm passive but balanced. |
 | `4` | **Gravity Compensation W QPID** | Uses the QP-based inverse dynamics solver in the gravity compensation workflow. |
+| `5` | **Backup CBF** | Moves the end-effector to a target pose with the QP-based inverse dynamics solver filtered by the backup CBF. |
 
 ---
 
@@ -109,6 +110,9 @@ The **FR3 XLS** (`fr3_xls`), **FR3 PCV** (`fr3_pcv`) and **Dual FR3 Husky** (`du
 | `1` | **Home** | Moves the manipulator to a predefined joint-space home configuration. |
 | `2` | **QP-IK** | Uses a whole-body QP-based inverse kinematics solver to move the end-effector to a target pose in task space. |
 | `3` | **Gravity Compensation W QPID** | Uses the whole-body QP-based inverse dynamics solver in the gravity compensation workflow. |
+| `4` | **Backup CBF** | Moves the end-effector to a target pose with the QP-based inverse dynamics solver filtered by the backup CBF. |
+
+The backup CBF reads `backup_cbf_param.yaml` in the directory of the robot (`robots/<robot_name>`). The file holds `N`, `rho`, the task links and the calibrated coefficients of its margins. If the coefficients are missing, or were calibrated for another robot or parameter, they are calibrated when the example starts, which takes minutes, and written to the file.
 
 ---
 
