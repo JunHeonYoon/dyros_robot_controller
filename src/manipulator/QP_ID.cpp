@@ -16,6 +16,7 @@
 // limitations under the License.
 
 #include "dyros_robot_controller/manipulator/QP_ID.h"
+#include <algorithm>
 #include <cmath>
 
 namespace drc
@@ -30,12 +31,6 @@ namespace drc
        
             si_index_.qddot_size          = joint_dof_;
             si_index_.torque_size         = joint_dof_;
-            si_index_.slack_q_min_size    = joint_dof_;
-            si_index_.slack_q_max_size    = joint_dof_;
-            si_index_.slack_qdot_min_size = joint_dof_;
-            si_index_.slack_qdot_max_size = joint_dof_;
-            si_index_.slack_sing_size     = 1;
-            si_index_.slack_sel_col_size  = 1;
             si_index_.con_dyn_size        = joint_dof_;
             si_index_.con_q_min_size      = joint_dof_;
             si_index_.con_q_max_size      = joint_dof_;
@@ -45,13 +40,7 @@ namespace drc
             si_index_.con_sel_col_size    = 1;
 
             const int nx = si_index_.qddot_size + 
-                           si_index_.torque_size +
-                           si_index_.slack_q_min_size +
-                           si_index_.slack_q_max_size +
-                           si_index_.slack_qdot_min_size +
-                           si_index_.slack_qdot_max_size +
-                           si_index_.slack_sing_size +
-                           si_index_.slack_sel_col_size;
+                           si_index_.torque_size;
             const int nbound = nx;
             const int nineq = si_index_.con_q_min_size +
                               si_index_.con_q_max_size +
@@ -65,12 +54,6 @@ namespace drc
     
             si_index_.qddot_start          = 0;
             si_index_.torque_start         = si_index_.qddot_start          + si_index_.qddot_size;
-            si_index_.slack_q_min_start    = si_index_.torque_start         + si_index_.torque_size;
-            si_index_.slack_q_max_start    = si_index_.slack_q_min_start    + si_index_.slack_q_min_size;
-            si_index_.slack_qdot_min_start = si_index_.slack_q_max_start    + si_index_.slack_q_max_size;
-            si_index_.slack_qdot_max_start = si_index_.slack_qdot_min_start + si_index_.slack_qdot_min_size;
-            si_index_.slack_sing_start     = si_index_.slack_qdot_max_start + si_index_.slack_qdot_max_size;
-            si_index_.slack_sel_col_start  = si_index_.slack_sing_start     + si_index_.slack_sing_size;
             si_index_.con_dyn_start        = 0;
             si_index_.con_q_min_start      = 0;
             si_index_.con_q_max_start      = si_index_.con_q_min_start    + si_index_.con_q_min_size;
@@ -125,10 +108,10 @@ namespace drc
                 time_status.setZero();
                 return false;
             }
+            updateSelfCollision();
             MatrixXd sol;
             if(!solveQP(sol, time_status))
             {
-                std::cerr << "QP ID failed to compute optimal joint torque." << std::endl;
                 opt_qddot.setZero();
                 opt_torque.setZero();
                 time_status.setZero();
@@ -138,11 +121,25 @@ namespace drc
             {
                 opt_qddot = sol.block(si_index_.qddot_start,0,si_index_.qddot_size,1);
                 opt_torque = sol.block(si_index_.torque_start,0,si_index_.torque_size,1);
+                torque_prev_ = opt_torque;
                 time_status.total = total_timer.elapsed();
                 return true;
             }
         }
     
+        void QPID::updateSelfCollision()
+        {
+            // one singularity row per task link and one self collision row per pair of vertices of the collision pairs
+            dist_data_ = robot_data_->getAllPairDistances(true, true, false);
+            if(static_cast<int>(link_xddot_desired_.size()) != si_index_.con_sing_size || static_cast<int>(dist_data_.results.size()) > si_index_.con_sel_col_size)
+            {
+                si_index_.con_sing_size = link_xddot_desired_.size();
+                si_index_.con_sel_col_start = si_index_.con_sing_start + si_index_.con_sing_size;
+                si_index_.con_sel_col_size = std::max(si_index_.con_sel_col_size, static_cast<int>(dist_data_.results.size()));
+                QPBase::setQPsize(nx_, nbc_, si_index_.con_sel_col_start + si_index_.con_sel_col_size, neqc_);
+            }
+        }
+
         void QPID::setCost()
         {
             P_ds_.setZero(nx_, nx_);
@@ -169,14 +166,12 @@ namespace drc
                                                                                                                   2.0 * dt_ * dt_ * w_vel_damping_.asDiagonal().toDenseMatrix();
             q_ds_.segment(si_index_.qddot_start,si_index_.qddot_size) += 2.0 * dt_ * w_vel_damping_.asDiagonal() * qdot;
 
-            // for slack
-            q_ds_.segment(si_index_.slack_q_min_start,si_index_.slack_q_min_size) = VectorXd::Constant(si_index_.slack_q_min_size, 100.0); 
-            q_ds_.segment(si_index_.slack_q_max_start,si_index_.slack_q_max_size) = VectorXd::Constant(si_index_.slack_q_max_size, 100.0); 
-            q_ds_.segment(si_index_.slack_qdot_min_start,si_index_.slack_qdot_min_size) = VectorXd::Constant(si_index_.slack_qdot_min_size, 100.0); 
-            q_ds_.segment(si_index_.slack_qdot_max_start,si_index_.slack_qdot_max_size) = VectorXd::Constant(si_index_.slack_qdot_max_size, 100.0); 
-            q_ds_(si_index_.slack_sing_start) = 100.0;
-            q_ds_(si_index_.slack_sel_col_start) = 100.0;
-            
+            // for input change
+            if(torque_prev_.size() == joint_dof_)
+            {
+                P_ds_.block(si_index_.torque_start, si_index_.torque_start, si_index_.torque_size, si_index_.torque_size) += 2.0 * QP::INPUT_CHANGE_WEIGHT * MatrixXd::Identity(si_index_.torque_size, si_index_.torque_size);
+                q_ds_.segment(si_index_.torque_start, si_index_.torque_size) += -2.0 * QP::INPUT_CHANGE_WEIGHT * torque_prev_;
+            }
         }
     
         void QPID::setBoundConstraint()    
@@ -184,19 +179,15 @@ namespace drc
             l_bound_ds_.setConstant(nbc_,-QP::DRC_QP_INFTY);
             u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
-            const auto torque_limit = robot_data_->getJointEffortLimit();
-            
+            // for acceleration limit
+            const auto qddot_limit = robot_data_->getJointAccelerationLimit();
+            l_bound_ds_.segment(si_index_.qddot_start, si_index_.qddot_size) = qddot_limit.first.cwiseMax(-QP::DRC_QP_INFTY);
+            u_bound_ds_.segment(si_index_.qddot_start, si_index_.qddot_size) = qddot_limit.second.cwiseMin(QP::DRC_QP_INFTY);
+
             // for torque limit
+            const auto torque_limit = robot_data_->getJointEffortLimit();
             l_bound_ds_.segment(si_index_.torque_start, si_index_.torque_size) = torque_limit.first;
             u_bound_ds_.segment(si_index_.torque_start, si_index_.torque_size) = torque_limit.second;
-
-            // for slack
-            l_bound_ds_.segment(si_index_.slack_q_min_start,si_index_.slack_q_min_size).setZero();
-            l_bound_ds_.segment(si_index_.slack_q_max_start,si_index_.slack_q_max_size).setZero();
-            l_bound_ds_.segment(si_index_.slack_qdot_min_start,si_index_.slack_qdot_min_size).setZero();
-            l_bound_ds_.segment(si_index_.slack_qdot_max_start,si_index_.slack_qdot_max_size).setZero();
-            l_bound_ds_.segment(si_index_.slack_sing_start,si_index_.slack_sing_size).setZero();
-            l_bound_ds_.segment(si_index_.slack_sel_col_start,si_index_.slack_sel_col_size).setZero();
         }
     
         void QPID::setIneqConstraint()    
@@ -205,98 +196,52 @@ namespace drc
             l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
             u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
     
-            const double alpha = 100.;
+            const double alpha = QP::HOCBF_ALPHA;
     
             // Manipulator Joint Angle Limit (CBF)
             const auto q_lim = robot_data_->getJointPositionLimit();
-            const VectorXd q_min_raw = q_lim.first;
-            const VectorXd q_max_raw = q_lim.second;
-            const VectorXd q_min =
-                (q_min_raw.array() < 0.0)
-                    .select(q_min_raw.array() * 0.9, q_min_raw.array() * 1.1)
-                    .matrix();
-            const VectorXd q_max =
-                (q_max_raw.array() > 0.0)
-                    .select(q_max_raw.array() * 0.9, q_max_raw.array() * 1.1)
-                    .matrix();
-            // const auto q_lim = robot_data_->getJointPositionLimit();
-            // const VectorXd q_min = q_lim.first;
-            // const VectorXd q_max = q_lim.second;
+            const VectorXd q_min = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
+            const VectorXd q_max = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
     
             const VectorXd q = robot_data_->getJointPosition();
             const VectorXd qdot = robot_data_->getJointVelocity();
                 
             A_ineq_ds_.block(si_index_.con_q_min_start, si_index_.qddot_start, si_index_.con_q_min_size, si_index_.qddot_size) = MatrixXd::Identity(si_index_.con_q_min_size,si_index_.qddot_size);
-            A_ineq_ds_.block(si_index_.con_q_min_start, si_index_.slack_q_min_start, si_index_.con_q_min_size, si_index_.slack_q_min_size) = MatrixXd::Identity(si_index_.con_q_min_size,si_index_.slack_q_min_size);
             l_ineq_ds_.segment(si_index_.con_q_min_start, si_index_.con_q_min_size) = -(alpha+alpha)*qdot - alpha*alpha*(q - q_min);
             
             A_ineq_ds_.block(si_index_.con_q_max_start, si_index_.qddot_start, si_index_.con_q_max_size, si_index_.qddot_size) = -MatrixXd::Identity(si_index_.con_q_max_size,si_index_.qddot_size);
-            A_ineq_ds_.block(si_index_.con_q_max_start, si_index_.slack_q_max_start, si_index_.con_q_max_size, si_index_.slack_q_max_size) = MatrixXd::Identity(si_index_.con_q_max_size,si_index_.slack_q_max_size);
             l_ineq_ds_.segment(si_index_.con_q_max_start, si_index_.con_q_max_size) = +(alpha+alpha)*qdot - alpha*alpha*(q_max - q);
     
             // Manipulator Joint Velocity Limit (CBF)
-            const auto qdot_lim = robot_data_->getJointVelocityLimit();
-            const VectorXd qdot_min_raw = qdot_lim.first;
-            const VectorXd qdot_max_raw = qdot_lim.second;
-            const VectorXd qdot_min =
-                (qdot_min_raw.array() < 0.0)
-                    .select(qdot_min_raw.array() * 0.9, qdot_min_raw.array() * 1.1)
-                    .matrix();
-            const VectorXd qdot_max =
-                (qdot_max_raw.array() > 0.0)
-                    .select(qdot_max_raw.array() * 0.9, qdot_max_raw.array() * 1.1)
-                    .matrix();
-
-            // const auto qdot_lim = robot_data_->getJointVelocityLimit();
-            // const VectorXd qdot_min = qdot_lim.first;
-            // const VectorXd qdot_max = qdot_lim.second;
+            const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit();
     
             A_ineq_ds_.block(si_index_.con_qdot_min_start, si_index_.qddot_start, si_index_.con_qdot_min_size, si_index_.qddot_size) = MatrixXd::Identity(si_index_.con_qdot_min_size, si_index_.qddot_size);
-            A_ineq_ds_.block(si_index_.con_qdot_min_start, si_index_.slack_qdot_min_start, si_index_.con_qdot_min_size, si_index_.slack_qdot_min_size) = MatrixXd::Identity(si_index_.con_qdot_min_size, si_index_.slack_qdot_min_size);
             l_ineq_ds_.segment(si_index_.con_qdot_min_start, si_index_.con_qdot_min_size) = - alpha*(qdot - qdot_min);
             
             A_ineq_ds_.block(si_index_.con_qdot_max_start, si_index_.qddot_start, si_index_.con_qdot_max_size, si_index_.qddot_size) = -MatrixXd::Identity(si_index_.con_qdot_max_size, si_index_.qddot_size);
-            A_ineq_ds_.block(si_index_.con_qdot_max_start, si_index_.slack_qdot_max_start, si_index_.con_qdot_max_size, si_index_.slack_qdot_max_size) = MatrixXd::Identity(si_index_.con_qdot_max_size, si_index_.slack_qdot_max_size);
             l_ineq_ds_.segment(si_index_.con_qdot_max_start, si_index_.con_qdot_max_size) = - alpha*(qdot_max - qdot);
     
-            // singularity avoidance (CBF)
-            // Manipulator::ManipulabilityResult mani_data = robot_data_->getManipulability(true, true, link_name_);
-    
-            // A_ineq_ds_.block(si_index_.con_sing_start, si_index_.qddot_start, si_index_.con_sing_size, si_index_.qddot_size) = mani_data.grad.transpose();
-            // A_ineq_ds_.block(si_index_.con_sing_start, si_index_.slack_sing_start, si_index_.con_sing_size, si_index_.slack_sing_size) = MatrixXd::Identity(si_index_.con_sing_size, si_index_.slack_sing_size);
-            // l_ineq_ds_(si_index_.con_sing_start) = -mani_data.grad_dot.dot(qdot) - (alpha + alpha)*mani_data.grad.dot(qdot) - alpha*alpha*(mani_data.manipulability -0.01);
-            
-            // self collision avoidance (CBF)
-            const Manipulator::MinDistResult min_dist_data = robot_data_->getMinDistance(true, true, false);
-            const bool valid_col_grad =
-                std::isfinite(min_dist_data.distance) &&
-                min_dist_data.grad.size() == joint_dof_ &&
-                min_dist_data.grad_dot.size() == joint_dof_ &&
-                min_dist_data.grad.allFinite() &&
-                min_dist_data.grad_dot.allFinite() &&
-                min_dist_data.grad.squaredNorm() > 1e-12;
-
-            if (valid_col_grad)
+            // singularity and self collision avoidance (CBF)
+            auto setCBF = [&](const int row, const double h, const VectorXd& grad, const VectorXd& grad_dot)
             {
-                // Skip the CBF row when the distance Jacobian becomes undefined.
-                if (!col_grad_initialized_) {
-                    col_grad_filtered_     = min_dist_data.grad;
-                    col_grad_dot_filtered_ = min_dist_data.grad_dot;
-                    col_grad_initialized_  = true;
-                } else {
-                    col_grad_filtered_     = (1.0 - col_grad_filter_alpha_) * col_grad_filtered_
-                                           + col_grad_filter_alpha_ * min_dist_data.grad;
-                    col_grad_dot_filtered_ = (1.0 - col_grad_filter_alpha_) * col_grad_dot_filtered_
-                                           + col_grad_filter_alpha_ * min_dist_data.grad_dot;
-                }
+                A_ineq_ds_.block(row, si_index_.qddot_start, 1, si_index_.qddot_size) = grad.transpose();
+                l_ineq_ds_(row) = -grad_dot.dot(qdot) - (alpha + alpha)*grad.dot(qdot) - alpha*alpha*h;
+            };
 
-                A_ineq_ds_.block(si_index_.con_sel_col_start, si_index_.qddot_start, si_index_.con_sel_col_size, si_index_.qddot_size) = col_grad_filtered_.transpose();
-                A_ineq_ds_.block(si_index_.con_sel_col_start, si_index_.slack_sel_col_start, si_index_.con_sel_col_size, si_index_.slack_sel_col_size) = MatrixXd::Identity(si_index_.con_sel_col_size, si_index_.slack_sel_col_size);
-                l_ineq_ds_(si_index_.con_sel_col_start) = -col_grad_dot_filtered_.dot(qdot) - (alpha + alpha)*col_grad_filtered_.dot(qdot) - alpha*alpha*(min_dist_data.distance - 0.01);
+            int row = si_index_.con_sing_start;
+            for(const auto& [link_name, xddot_desired] : link_xddot_desired_)
+            {
+                const auto mani_data = robot_data_->getManipulability(true, true, link_name);
+                if(!mani_data.grad.isZero()) setCBF(row, mani_data.manipulability - QP::MIN_MANIPULABILITY, mani_data.grad, mani_data.grad_dot);
+                ++row;
             }
-            else
+
+            for(size_t i=0; i<dist_data_.results.size(); ++i)
             {
-                col_grad_initialized_ = false;
+                const auto& dist_data = dist_data_.results[i];
+                // Skip the CBF row when the distance Jacobian becomes undefined.
+                if(!std::isfinite(dist_data.distance) || !dist_data.grad.allFinite() || !dist_data.grad_dot.allFinite() || dist_data.grad.squaredNorm() <= 1e-12) continue;
+                setCBF(si_index_.con_sel_col_start + i, dist_data.distance - QP::MIN_DISTANCE, dist_data.grad, dist_data.grad_dot);
             }
         }
     

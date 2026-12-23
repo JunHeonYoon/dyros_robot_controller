@@ -42,6 +42,13 @@ namespace drc
         static constexpr double JOINT_LIMIT_MARGIN              = 0.05;   // margin on each side of the joint limits, ratio of the joint range
         static constexpr double MANIPULATOR_SLACK_WEIGHT        = 100.0;  // weight of the slack variables, manipulator
 
+        // Parameters of the QPID and the HQPID, whose constraints have no slack variables.
+        static constexpr double HOCBF_ALPHA                     = 15.0;   // decay rate of the CBF constraints of the QPID and the HQPID
+        static constexpr double MIN_DISTANCE                    = 0.005;  // minimum distance between the links [m]
+        static constexpr double MIN_MANIPULABILITY              = 0.03;   // minimum manipulability
+        static constexpr double MIN_JOINT_LIMIT_DISTANCE        = 0.01;   // minimum distance to the joint position limits [rad]
+        static constexpr double INPUT_CHANGE_WEIGHT             = 10.0;   // weight of the change of the input from the last call
+
         /**
          * @brief Base class for QP solver.
          *
