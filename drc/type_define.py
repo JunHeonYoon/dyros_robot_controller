@@ -30,8 +30,8 @@ class DriveType(IntEnum):
 class QPSolverType(IntEnum):
     """Enum class defining the QP solver backend used by the QP-based controllers.
 
-    Both backends are optional at build time; use :func:`qp_solver_available` to
-    check whether one was compiled in. OSQP is the default.
+    The backends are optional at build time; use :func:`qp_solver_available` to
+    check whether one was compiled in. DAQP is the default.
     """
 
     OSQP    = int(drc_cpp.QPSolverType.OSQP)

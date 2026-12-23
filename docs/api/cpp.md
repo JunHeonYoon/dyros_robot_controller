@@ -45,6 +45,15 @@ robot_data->updateState(q, qdot);  // q, qdot: Eigen::VectorXd of size dof
 auto robot_ctrl = std::make_shared<drc::Manipulator::RobotController>(robot_data);
 ```
 
+#### QP solver
+
+```cpp
+robot_ctrl->setQPSolver(drc::QP::SolverType::DAQP);  // default; or OSQP, QPOASES
+drc::QP::SolverType solver = robot_ctrl->getQPSolver();
+```
+
+The solver is used by every QP-based controller. A solver that is not compiled into the library is replaced by an available one with a warning.
+
 ---
 
 ### Gain Setters {#gain-setters}

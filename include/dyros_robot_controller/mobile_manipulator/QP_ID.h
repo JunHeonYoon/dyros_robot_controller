@@ -46,7 +46,7 @@ namespace drc
                  *               QP::SolverType::QPOASES to solve with qpOASES.
                  */
                 QPID(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
-                     QP::SolverType solver = QP::SolverType::OSQP);
+                     QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Set task tracking weights only.

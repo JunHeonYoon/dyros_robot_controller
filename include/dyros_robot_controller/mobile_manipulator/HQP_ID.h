@@ -118,7 +118,7 @@ namespace drc
                              const double dt,
                              const int neqc,
                              const int nshared_ineq,
-                             QP::SolverType solver = QP::SolverType::OSQP);
+                             QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Set the desired task space acceleration for each link.
@@ -353,11 +353,11 @@ namespace drc
                  *               level. Defaults to QP::SolverType::OSQP.
                  */
                 HQPID(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
-                      QP::SolverType solver = QP::SolverType::OSQP);
+                      QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Select the QP backend used by every priority level.
-                 * @param solver (QP::SolverType) QP::SolverType::OSQP or QP::SolverType::QPOASES.
+                 * @param solver (QP::SolverType) QP::SolverType::DAQP, QP::SolverType::OSQP or QP::SolverType::QPOASES.
                  *
                  * Applies to the levels currently allocated and to any level rebuilt
                  * later when the task hierarchy changes.

@@ -54,13 +54,13 @@ namespace drc
                 /**
                  * @brief Constructor.
                  * @param solver (SolverType) Backend to solve with. Defaults to
-                 *               SolverType::OSQP; pass SolverType::QPOASES to use qpOASES.
+                 *               SolverType::DAQP; pass SolverType::OSQP or SolverType::QPOASES for the others.
                  *
                  * If the requested backend was not compiled into this build, another one
                  * is used instead and a warning is emitted — OSQP or qpOASES is guaranteed to
                  * exist, since CMake fails the configure step when neither is found.
                  */
-                explicit QPBase(SolverType solver = SolverType::OSQP)
+                explicit QPBase(SolverType solver = SolverType::DAQP)
                 {
                     setSolverType(solver);
                 }

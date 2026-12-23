@@ -66,13 +66,13 @@ namespace drc
 
                 /**
                  * @brief Select the QP backend used by QPIK, QPID, HQPIK and HQPID.
-                 * @param solver (QP::SolverType) QP::SolverType::OSQP (default) or
-                 *               QP::SolverType::QPOASES.
+                 * @param solver (QP::SolverType) QP::SolverType::DAQP (default),
+                 *               QP::SolverType::OSQP or QP::SolverType::QPOASES.
                  *
                  * Applies to the whole-body solvers and is forwarded to the arm-only
                  * controller exposed as `mani`, so both stay on the same backend. Only
                  * backends compiled into the library can be selected; requesting one that
-                 * is unavailable falls back to the other with a warning.
+                 * is unavailable falls back to another with a warning.
                  */
                 virtual void setQPSolver(QP::SolverType solver);
 
@@ -920,7 +920,7 @@ namespace drc
                 std::unique_ptr<MobileManipulator::HQPID> HQP_moma_ID_;
 
                 // QP backend shared by all four solvers above
-                QP::SolverType qp_solver_ = QP::SolverType::OSQP;
+                QP::SolverType qp_solver_ = QP::SolverType::DAQP;
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

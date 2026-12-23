@@ -68,11 +68,11 @@ class RobotController(drc_cpp.ManipulatorRobotController):
         """Select the QP backend used by QPIK, QPID, HQPIK and HQPID.
 
         Args:
-            solver : (QPSolverType) QPSolverType.OSQP (default) or QPSolverType.QPOASES.
+            solver : (QPSolverType) QPSolverType.DAQP (default), QPSolverType.OSQP or QPSolverType.QPOASES.
 
         Notes:
             Only backends compiled into the library can be selected; requesting an
-            unavailable one falls back to the other with a warning. Check with
+            unavailable one falls back to another with a warning. Check with
             :func:`drc.qp_solver_available`.
         """
         super().setQPSolver(drc_cpp.QPSolverType(int(solver)))

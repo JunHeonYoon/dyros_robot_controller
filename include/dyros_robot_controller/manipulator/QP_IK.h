@@ -42,11 +42,11 @@ namespace drc
                  * @param robot_data (std::shared_ptr<Manipulator::RobotData>) Shared pointer to the RobotData class.
                  * @param dt (double) Control loop time step in seconds.
                  * @param solver (QP::SolverType) QP backend to use.
-                 *               Defaults to QP::SolverType::OSQP; pass
-                 *               QP::SolverType::QPOASES to solve with qpOASES.
+                 *               Defaults to QP::SolverType::DAQP; pass
+                 *               QP::SolverType::OSQP or QP::SolverType::QPOASES for the others.
                  */
                 QPIK(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt,
-                     QP::SolverType solver = QP::SolverType::OSQP);
+                     QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
                  * @brief Set task tracking weights only.
