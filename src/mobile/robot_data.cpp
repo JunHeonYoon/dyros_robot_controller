@@ -238,7 +238,7 @@ namespace drc
             return J;
         }
 
-        MatrixXd RobotData::MecanumFKJacobian()
+        MatrixXd RobotData::MecanumIKJacobian()
         {
             MatrixXd J_inv(wheel_num_, 3);
             J_inv.setZero();
@@ -264,7 +264,12 @@ namespace drc
                 J_inv.row(i) = (1.0 / r) * A3 * A2 * A1;
             }
             
-            return DyrosMath::PinvCOD(J_inv);
+            return J_inv;
+        }
+
+        MatrixXd RobotData::MecanumFKJacobian()
+        {
+            return DyrosMath::PinvCOD(MecanumIKJacobian());
         }
 
         // Holmberg, Robert, and Oussama Khatib. "A POWERED-CASTER HOLONOMIC ROBOTIC VEHICLE FOR MOBILE MANIPULATION TASKS."    

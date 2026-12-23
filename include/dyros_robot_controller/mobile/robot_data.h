@@ -82,6 +82,11 @@ namespace drc
                  * @return (Eigen::MatrixXd) Base velocity Jacobian matrix.
                 */
                 virtual MatrixXd computeFKJacobian(const Eigen::Ref<const VectorXd>& wheel_pos);
+                /**
+                 * @brief Compute inverse kinematics Jacobian for mecanum wheels.
+                 * @return (Eigen::MatrixXd) Jacobian matrix [N_wheels x 3].
+                 */
+                MatrixXd MecanumIKJacobian();
 
                 /**
                  * @brief Update base pose using wheel state and dt.

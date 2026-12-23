@@ -175,31 +175,7 @@ namespace drc
 
         MatrixXd RobotController::MecanumIKJacobian()
         {
-            MatrixXd J_inv(wheel_num_, 3);
-            J_inv.setZero();
-
-            for(size_t i=0; i<wheel_num_; i++)
-            {
-                double r = param_.wheel_radius;
-                double gamma = param_.roller_angles[i];
-                double p_x = param_.base2wheel_positions[i](0);
-                double p_y = param_.base2wheel_positions[i](1);
-                double p_t = param_.base2wheel_angles[i];
-
-                MatrixXd A1, A2, A3;
-                A1.setZero(2,3);
-                A2.setZero(2,2);
-                A3.setZero(1,2);
-
-                A1 << 1, 0, -p_y,
-                        0, 1, p_x;
-                A2 <<  cos(p_t), sin(p_t),
-                        -sin(p_t), cos(p_t);
-                A3 << 1, tan(gamma);
-                J_inv.row(i) = (1.0 / r) * A3 * A2 * A1;
-            }
-
-            return J_inv;
+            return robot_data_->MecanumIKJacobian();
         }
 
         MatrixXd RobotController::CasterIKJacobian()
