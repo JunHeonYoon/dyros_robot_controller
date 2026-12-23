@@ -18,6 +18,7 @@
 #pragma once
 #include <vector>
 #include <string>
+#include <tuple>
 #include <mutex>
 #include <shared_mutex>
 #include <Eigen/Dense>
@@ -336,6 +337,14 @@ namespace drc
                  *                        if false (default), tau_min <= tau <= tau_max.
                  */
                 virtual void setEffortLimitWithoutGravity(const bool without_gravity) {effort_limit_without_gravity_ = without_gravity;}
+                /**
+                 * @brief Set the acceleration limits of joints by name. A joint that is not given keeps the limits read from the URDF.
+                 * @note Temporary: a URDF carries acceleration limits only from version 1.2, which the URDF tools of ROS 2 Humble
+                 *       do not read. To be removed once they do. Call it before the robot controller is created.
+                 * @param joint_limits (std::vector<std::tuple<std::string, double, double>>) Joint name with its lower and upper acceleration limits.
+                 *                     A name that is not a joint of the model is ignored with a warning.
+                 */
+                virtual void setJointAccelerationLimit(const std::vector<std::tuple<std::string, double, double>>& joint_limits);
                 /**
                  * @brief Get the mass matrix of the manipulator.
                  * @return (Eigen::MatrixXd) Mass matrix of the manipulator.

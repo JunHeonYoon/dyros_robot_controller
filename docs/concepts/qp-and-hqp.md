@@ -199,7 +199,7 @@ where \(\text{nle} = c(q,\dot{q}) + g(q)\).
 \tau_{\min} \leq \tau \leq \tau_{\max}
 \]
 
-Acceleration and torque limits are read from the URDF. For a robot that adds the gravity torque itself, `setEffortLimitWithoutGravity(true)` of the robot data applies the torque limits to the torque without gravity, \(\tau_{\min} + g(q) \leq \tau \leq \tau_{\max} + g(q)\).
+Acceleration and torque limits are read from the URDF; `setJointAccelerationLimit` of the robot data sets the acceleration limits of a URDF that does not carry them. For a robot that adds the gravity torque itself, `setEffortLimitWithoutGravity(true)` of the robot data applies the torque limits to the torque without gravity, \(\tau_{\min} + g(q) \leq \tau \leq \tau_{\max} + g(q)\).
 
 ### CBF Inequality Constraints
 

@@ -54,6 +54,13 @@ robot_data->setEffortLimitWithoutGravity(true);  // for a robot that adds the gr
 
 By default the joint effort limit is applied to the torque, \(\tau_{\min} \leq \tau \leq \tau_{\max}\). With `setEffortLimitWithoutGravity(true)` it is applied to the torque without gravity, \(\tau_{\min} \leq \tau - g(q) \leq \tau_{\max}\): `getJointEffortLimit` then returns the limits of the torque at the current state, and QPID and HQPID use them.
 
+```cpp
+robot_data->setJointAccelerationLimit({{"fr3_joint1", -10.0, 10.0},
+                                       {"fr3_joint2", -10.0, 10.0}});  // joint name, lower, upper [rad/s^2]
+```
+
+A URDF carries acceleration limits only from version 1.2, which the URDF tools of ROS 2 Humble do not read. Until they do, `setJointAccelerationLimit` sets the acceleration limits of the named joints; the other joints keep the limits read from the URDF, and a name that is not a joint of the model is ignored with a warning. Call it before the robot controller is created.
+
 #### Kinematics and dynamics
 
 The `get*` functions return the quantities of the state given to `updateState`; the `compute*` functions take the joint position (and velocity) as arguments and leave the stored state unchanged.

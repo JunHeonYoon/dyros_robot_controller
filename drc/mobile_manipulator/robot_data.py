@@ -15,7 +15,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Tuple
+from typing import List, Tuple
 import numpy as np
 from drc import KinematicParam, JointIndex, ActuatorIndex
 import dyros_robot_controller_cpp_wrapper as drc_cpp
@@ -819,6 +819,18 @@ class RobotData(drc_cpp.MobileManipulatorRobotData):
                               if False (default), tau_min <= tau <= tau_max.
         """
         super().setEffortLimitWithoutGravity(bool(without_gravity))
+
+    def set_joint_acceleration_limit(self, joint_limits: List[Tuple[str, float, float]]) -> None:
+        """
+        Set the acceleration limits of joints by name. A joint that is not given keeps the limits read from the URDF.
+        Temporary: a URDF carries acceleration limits only from version 1.2, which the URDF tools of ROS 2 Humble
+        do not read. Call it before the robot controller is created.
+
+        Parameters:
+            joint_limits : (List[Tuple[str, float, float]]) Joint name with its lower and upper acceleration limits.
+                           A name that is not a joint of the model is ignored with a warning.
+        """
+        super().setJointAccelerationLimit([(str(name), float(lower), float(upper)) for name, lower, upper in joint_limits])
 
     def get_joint_position_limit(self, margin_ratio: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
         """
