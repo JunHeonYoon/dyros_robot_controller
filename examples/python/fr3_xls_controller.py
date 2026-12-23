@@ -72,10 +72,10 @@ class FR3XLSController:
             ],
             base2wheel_angles=[0, 0, 0, 0],
             roller_angles=[-np.pi/4, np.pi/4, np.pi/4, -np.pi/4],
-            max_lin_speed=2,
-            max_ang_speed=3,
-            max_lin_acc=3,
-            max_ang_acc=6,
+            max_lin_speed=1,
+            max_ang_speed=2.5,
+            max_lin_acc=0.4,
+            max_ang_acc=1.5,
         )
         
         joint_idx = JointIndex(virtual_start=0, mani_start=3, mobi_start=10)
@@ -317,7 +317,7 @@ class FR3XLSController:
 
             # Map (q_target, qdot_target) -> manipulator torque command (joint PD + gravity compensation inside)
             self.tau_mani_desired = self.robot_controller.move_manipulator_joint_torque_step(
-                q_mani_target=self.q_mani_desired, qdot_mani_target=self.qdot_mani_desired
+                q_mani_target=self.q_mani_desired, qdot_mani_target=self.qdot_mani_desired, use_mass=False
             )
             
         # --- Mode: Gravity Compensation W QPID (task-space QPID with zero desired acceleration) ---

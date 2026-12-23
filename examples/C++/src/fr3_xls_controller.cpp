@@ -49,10 +49,10 @@ FR3XLSController::FR3XLSController(const double dt)
                                    M_PI/4,  // FR
                                    M_PI/4,  // RL
                                   -M_PI/4}; // RR
-    mobile_param.max_lin_speed = 2.0;
-    mobile_param.max_ang_speed = 3.0;
-    mobile_param.max_lin_acc = 3.0;
-    mobile_param.max_ang_acc = 6.0;
+    mobile_param.max_lin_speed = 1.0;
+    mobile_param.max_ang_speed = 2.5;
+    mobile_param.max_lin_acc = 0.4;
+    mobile_param.max_ang_acc = 1.5;
 
     drc::MobileManipulator::JointIndex joint_idx;
     joint_idx.virtual_start = 0;
