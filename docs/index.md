@@ -5,19 +5,19 @@ It provides a unified controller API backed by [Pinocchio](https://stack-of-task
 
 <div class="grid cards" markdown>
 
--   :material-robot-arm: **Manipulator control**
+-   :material-robot-industrial: **Manipulator control**
 
-    Joint-space PD, CLIK, OSF, QP-based inverse kinematics and inverse dynamics, and hierarchical QP — all with CBF safety constraints.
+    Joint-space PD, CLIK, OSF, QP-based inverse kinematics and inverse dynamics, and hierarchical QP. The QP-based controllers hold the joint limits and avoid self collision with CBF constraints.
 
     [→ Joint-space control](concepts/joint-space-control.md) · [→ Task-space control](concepts/task-space-control.md) · [→ QP / HQP](concepts/qp-and-hqp.md)
 
 -   :material-car: **Mobile robot control**
 
-    Kinematic support for differential-drive, mecanum-wheel, and caster-wheel mobile bases.
+    Forward and inverse kinematics of differential-drive, mecanum-wheel, and caster-wheel mobile bases, and a base velocity command with speed and acceleration limits.
 
 -   :material-robot: **Mobile manipulator control**
 
-    Whole-body QP / HQP interfaces that split optimized velocity or torque commands into a mobile-base vector and a manipulator vector.
+    Whole-body QP / HQP interfaces. The inverse kinematics returns the wheel velocities and the manipulator joint velocities, and the inverse dynamics the wheel accelerations and the manipulator torques.
 
 -   :material-code-braces: **Python and C++ examples**
 
@@ -42,6 +42,16 @@ It provides a unified controller API backed by [Pinocchio](https://stack-of-task
   <figcaption>FR3 on Summit XLS — mobile manipulator</figcaption>
 </figure>
 
+<figure style="flex:1; min-width:200px; text-align:center; margin:0;">
+  <img src="assets/images/fr3_pcv.gif" alt="FR3 on DYROS PCV" style="width:100%;">
+  <figcaption>FR3 on DYROS PCV — mobile manipulator</figcaption>
+</figure>
+
+<figure style="flex:1; min-width:200px; text-align:center; margin:0;">
+  <img src="assets/images/dual_fr3_husky.gif" alt="Dual FR3 on Husky" style="width:100%;">
+  <figcaption>Dual FR3 on Husky — mobile manipulator</figcaption>
+</figure>
+
 </div>
 
 ## Package Layout
@@ -53,7 +63,8 @@ It provides a unified controller API backed by [Pinocchio](https://stack-of-task
 | `drc/` | Python wrapper package |
 | `examples/C++` | C++ MuJoCo examples |
 | `examples/python` | Python MuJoCo examples |
-| `examples/robots` | Example robot URDF/SRDF models and assets |
+| `examples/robots` | Example robot models (URDF, SRDF, MuJoCo XML) and assets |
+| `install.sh` | Builds the dependencies and the library |
 
 ## Controller Classes
 

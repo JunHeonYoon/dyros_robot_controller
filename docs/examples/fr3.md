@@ -23,7 +23,12 @@ cd examples/C++/build
 | `1` | Home | Move to a predefined joint-space configuration |
 | `2` | QPIK | Move the end-effector with QP inverse kinematics |
 | `3` | Gravity Compensation | Apply gravity compensation torques |
-| `4` | Gravity Compensation W QPID | Use QPID in the gravity compensation workflow |
+| `4` | Gravity Compensation W QPID | Hold the pose with the QP inverse dynamics (zero desired task acceleration) |
+
+## Settings
+
+- The task link is `fr3_link8`.
+- The FR3 adds the gravity torque itself. The example calls `setEffortLimitWithoutGravity(true)`, so the effort limits apply to the torque without gravity, and it commands the torque without gravity, \(\tau - g(q)\).
 
 ## Files
 

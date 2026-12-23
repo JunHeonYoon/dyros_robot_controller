@@ -21,8 +21,24 @@ cd examples/C++/build
 | Key | Mode | Description |
 | --- | --- | --- |
 | `1` | Home | Move the manipulator to a predefined home configuration |
-| `2` | QPIK | Compute whole-body mobile manipulator velocity commands |
-| `3` | Gravity Compensation W QPID | Compute torque-level compensation through QPID |
+| `2` | QPIK | Move the end-effector with the whole-body QP inverse kinematics |
+| `3` | Gravity Compensation W QPID | Hold the pose with the whole-body QP inverse dynamics (zero desired task acceleration) |
+
+## Settings
+
+| `KinematicParam` | Value |
+| --- | --- |
+| `type` | `DriveType::Caster` |
+| `wheel_radius` | 0.055 m |
+| `wheel_offset` | 0.020 m |
+| `base2wheel_positions` | (±0.215, ±0.125) m, ordered front left, front right, rear left, rear right |
+| `max_lin_speed`, `max_ang_speed` | 1.0 m/s, 2.0 rad/s |
+| `max_lin_acc`, `max_ang_acc` | 3.0 m/s², 6.0 rad/s² |
+
+- The task link is `fr3_hand_tcp`.
+- `JointIndex`: `virtual_start = 0`, `mani_start = 3`, `mobi_start = 10`. `ActuatorIndex`: `mani_start = 0`, `mobi_start = 7`.
+- The damping weights of the QP gains have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
+- The FR3 adds the gravity torque itself. The example calls `setEffortLimitWithoutGravity(true)` and commands the manipulator torque without gravity.
 
 ## Files
 
