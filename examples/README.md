@@ -27,20 +27,21 @@ make -j10
 ```
 
 ## Run the Examples
-The example codes include two representative robot types:
-- 7-DoF torque control Manipulator: [Franka FR3](https://franka.de/franka-research-3)
-- Mecanum Wheel based Mobile Robot: [Summit XL Steel](https://robotnik.eu/products/mobile-robots/rb-kairos-2/)
+The example codes include three representative robot types:
+- 7-DoF torque control Manipulator: [Franka FR3](https://franka.de/franka-research-3) (`fr3`)
+- Mecanum Wheel based Mobile Robot: [Summit XL Steel](https://robotnik.eu/products/mobile-robots/rb-kairos-2/) (`xls`)
+- Mobile Manipulators: Franka FR3 on the Summit XL Steel (`fr3_xls`), Franka FR3 on the DYROS PCV, a powered caster vehicle (`fr3_pcv`), and two Franka FR3 on the ClearPath Husky (`dual_fr3_husky`)
 
 Run Python Example:
 ```bash
 cd python
-python3 dyros_robot_controller_example.py --robot_name fr3 # or xls
+python3 dyros_robot_controller_example.py --robot_name fr3 # or xls, fr3_xls, fr3_pcv, dual_fr3_husky
 ```
 
 Run C++ Example:
 ```bash
 cd C++/build
-./dyros_robot_controller_example fr3 # or xls
+./dyros_robot_controller_example fr3 # or xls, fr3_xls, fr3_pcv, dual_fr3_husky
 ```
 ## Brief Code Explanation
 
@@ -68,7 +69,7 @@ Executed after each model update step.
 
 ## FR3 Controller Example
 
-In the **FR3** simulation example, three predefined motions are available.  
+In the **FR3** simulation example, five predefined motions are available.  
 Each motion can be activated by pressing the corresponding key number in the terminal window.
 
 | Key | Motion | Description |
@@ -76,6 +77,7 @@ Each motion can be activated by pressing the corresponding key number in the ter
 | `1` | **Home** | Moves the manipulator to a predefined joint-space home configuration. |
 | `2` | **QP-IK** | Uses a QP-based inverse kinematics solver to move the end-effector to a target pose in task space. |
 | `3` | **Gravity Compensation** | Applies joint torques to compensate for gravity, keeping the arm passive but balanced. |
+| `4` | **Gravity Compensation W QPID** | Uses the QP-based inverse dynamics solver in the gravity compensation workflow. |
 
 ---
 
@@ -95,6 +97,18 @@ Each mode can be selected from the terminal using the assigned key number.
 | ↑ / ↓ | Forward / Backward | +vx / -vx |
 | ← / → | Left / Right strafe | +vy / -vy |
 | `b` / `v` | Rotate CCW / CW | +ω / -ω |
+
+---
+
+## Mobile Manipulator Controller Examples
+
+The **FR3 XLS** (`fr3_xls`), **FR3 PCV** (`fr3_pcv`) and **Dual FR3 Husky** (`dual_fr3_husky`) examples share four predefined motions.
+
+| Key | Motion | Description |
+|-----|---------|-------------|
+| `1` | **Home** | Moves the manipulator to a predefined joint-space home configuration. |
+| `2` | **QP-IK** | Uses a whole-body QP-based inverse kinematics solver to move the end-effector to a target pose in task space. |
+| `3` | **Gravity Compensation W QPID** | Uses the whole-body QP-based inverse dynamics solver in the gravity compensation workflow. |
 
 ---
 
