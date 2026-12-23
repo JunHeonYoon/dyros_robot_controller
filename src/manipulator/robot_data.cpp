@@ -297,7 +297,7 @@ namespace drc
         Affine3d RobotData::computePose(const Eigen::Ref<const VectorXd>& q, const std::string& link_name)
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return Affine3d::Identity();
@@ -313,7 +313,7 @@ namespace drc
         MatrixXd RobotData::computeJacobian(const Eigen::Ref<const VectorXd>& q, const std::string& link_name)
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return MatrixXd::Zero(6,dof_);
@@ -330,7 +330,7 @@ namespace drc
         MatrixXd RobotData::computeJacobianTimeVariation(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const std::string& link_name)
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return MatrixXd::Zero(6,dof_);
@@ -717,14 +717,14 @@ namespace drc
         int RobotData::getJointQIndex(const std::string& name)
         {
             pinocchio::JointIndex joint_id = pin().model.getJointId(name);
-            if (joint_id == 0) return -1;
+            if (joint_id == 0 || !pin().model.existJointName(name)) return -1;
             return static_cast<int>(pin().model.joints[joint_id].idx_q());
         }
 
         int RobotData::getJointVIndex(const std::string& name)
         {
             pinocchio::JointIndex joint_id = pin().model.getJointId(name);
-            if (joint_id == 0) return -1;
+            if (joint_id == 0 || !pin().model.existJointName(name)) return -1;
             return static_cast<int>(pin().model.joints[joint_id].idx_v());
         }
 
@@ -732,7 +732,7 @@ namespace drc
         Affine3d RobotData::getPose(const std::string& link_name) const
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return Affine3d::Identity();
@@ -746,7 +746,7 @@ namespace drc
         MatrixXd RobotData::getJacobian(const std::string& link_name)
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return MatrixXd::Zero(6,dof_);
@@ -758,7 +758,7 @@ namespace drc
         MatrixXd RobotData::getJacobianTimeVariation(const std::string& link_name)
         {
             pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-            if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
+            if (!pin().model.existFrame(link_name))
             {
                 std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
                 return MatrixXd::Zero(6,dof_);
