@@ -37,6 +37,21 @@ Call once per control cycle before any controller method:
 robot_data->updateState(q, qdot);  // q, qdot: Eigen::VectorXd of size dof
 ```
 
+#### Joint limits
+
+```cpp
+auto [q_min, q_max]       = robot_data->getJointPositionLimit();      // limits of the URDF
+auto [qdot_min, qdot_max] = robot_data->getJointVelocityLimit(0.05);  // moved inward by 5 % of the range on each side
+```
+
+`getJointPositionLimit`, `getJointVelocityLimit`, `getJointAccelerationLimit` and `getJointEffortLimit` take an optional `margin_ratio` in \([0, 0.5)\), the margin on each side of the limits as a ratio of the range. The default is 0.
+
+```cpp
+robot_data->setEffortLimitWithoutGravity(true);  // for a robot that adds the gravity torque itself
+```
+
+By default the joint effort limit is applied to the torque, \(\tau_{\min} \leq \tau \leq \tau_{\max}\). With `setEffortLimitWithoutGravity(true)` it is applied to the torque without gravity, \(\tau_{\min} \leq \tau - g(q) \leq \tau_{\max}\): `getJointEffortLimit` then returns the limits of the torque at the current state, and QPID and HQPID use them.
+
 ---
 
 ### `RobotController` construction
