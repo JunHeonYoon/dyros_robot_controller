@@ -116,7 +116,7 @@ class _ManiDataProxy:
         return np.array(self._cpp.getVelocity(link_name))
 
     def get_min_distance(self, with_grad: bool = False, with_graddot: bool = False):
-        return self._cpp.getMinDistance(with_grad, with_graddot)
+        return self._cpp.getMinDistance(with_grad, with_graddot, False)
 
     def get_manipulability(self, with_grad: bool = False, with_graddot: bool = False,
                             link_name: str = ""):
@@ -172,7 +172,7 @@ class _ManiDataProxy:
         return self._cpp.computeMinDistance(
             np.asarray(q_mani, dtype=float).reshape(-1),
             np.asarray(qdot_mani, dtype=float).reshape(-1),
-            with_grad, with_graddot)
+            with_grad, with_graddot, False)
 
     def compute_manipulability(self, q_mani, qdot_mani,
                                 with_grad: bool, with_graddot: bool,
