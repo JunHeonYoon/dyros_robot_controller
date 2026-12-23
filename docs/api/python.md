@@ -50,6 +50,14 @@ dof = robot_data.get_dof()
 robot_data.update_state(q, qdot)   # numpy arrays of shape (dof,)
 ```
 
+### Joint effort limit
+
+```python
+robot_data.set_effort_limit_without_gravity(True)   # for a robot that adds the gravity torque itself
+```
+
+By default the joint effort limit is applied to the torque. With `set_effort_limit_without_gravity(True)` it is applied to the torque without gravity, see [C++ Joint limits](cpp.md#joint-limits).
+
 ### Gain setters
 
 All C++ gain setters have Python equivalents with the same semantics.  

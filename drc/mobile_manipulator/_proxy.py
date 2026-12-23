@@ -67,17 +67,20 @@ class _ManiDataProxy:
     def has_link_frame(self, name: str) -> bool:
         return self._cpp.hasLinkFrame(name)
 
-    def get_joint_position_limit(self):
-        lo, hi = self._cpp.getJointPositionLimit()
+    def get_joint_position_limit(self, margin_ratio=0.0):
+        lo, hi = self._cpp.getJointPositionLimit(margin_ratio)
         return np.array(lo), np.array(hi)
 
-    def get_joint_velocity_limit(self):
-        lo, hi = self._cpp.getJointVelocityLimit()
+    def get_joint_velocity_limit(self, margin_ratio=0.0):
+        lo, hi = self._cpp.getJointVelocityLimit(margin_ratio)
         return np.array(lo), np.array(hi)
 
-    def get_joint_effort_limit(self):
-        lo, hi = self._cpp.getJointEffortLimit()
+    def get_joint_effort_limit(self, margin_ratio=0.0):
+        lo, hi = self._cpp.getJointEffortLimit(margin_ratio)
         return np.array(lo), np.array(hi)
+
+    def set_effort_limit_without_gravity(self, without_gravity: bool):
+        self._cpp.setEffortLimitWithoutGravity(bool(without_gravity))
 
     # ── Cached state (updated by moma_data.update_state) ─────────────────────
     def get_joint_position(self) -> np.ndarray:

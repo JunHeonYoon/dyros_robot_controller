@@ -38,6 +38,7 @@ namespace drc
 
         // Parameters of the QPIK and the HQPIK, whose constraints have slack variables.
         static constexpr double CBF_ALPHA                       = 100.0;  // decay rate of the CBF constraints
+        static constexpr double JOINT_LIMIT_MARGIN              = 0.05;   // margin on each side of the joint limits, ratio of the joint range
         static constexpr double MANIPULATOR_SLACK_WEIGHT        = 100.0;  // weight of the slack variables, manipulator
 
         /**

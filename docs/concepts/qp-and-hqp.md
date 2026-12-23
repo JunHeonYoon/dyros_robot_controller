@@ -54,7 +54,7 @@ q = \begin{bmatrix}
 \dot{q}_{\min} \leq \dot{q} \leq \dot{q}_{\max}, \qquad s \geq 0
 \]
 
-Velocity limits are read from the URDF via Pinocchio.
+Velocity limits are read from the URDF via Pinocchio and moved inward by 5 % of their range on each side.
 
 ### CBF Inequality Constraints
 
@@ -62,7 +62,7 @@ Safety constraints are enforced using **Control Barrier Functions (CBF)**.
 
 #### 1. Joint angle limits (1st-order CBF)
 
-Define \(h_{\min}(q) = q - q_{\min} \geq 0\) and \(h_{\max}(q) = q_{\max} - q \geq 0\).
+Define \(h_{\min}(q) = q - q_{\min} \geq 0\) and \(h_{\max}(q) = q_{\max} - q \geq 0\), where \(q_{\min}\) and \(q_{\max}\) are the limits of the URDF moved inward by 5 % of the joint range on each side.
 The 1st-order CBF conditions with soft-slack \(s \geq 0\) yield:
 
 \[
