@@ -644,36 +644,45 @@ namespace drc
         ManipulabilityResult RobotData::computeManipulability(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
             const MatrixXd Jdot = with_graddot ? computeJacobianTimeVariation(q, qdot, link_name) : MatrixXd();
-            return manipulability(q, computeJacobian(q, link_name), Jdot, with_grad, with_graddot, link_name, 0);
+            return manipulability(computeJacobian(q, link_name), Jdot, with_grad, with_graddot, 0);
         }
 
-        ManipulabilityResult RobotData::manipulability(const Eigen::Ref<const VectorXd>& q, const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const std::string& link_name, const int joint_start)
+        ManipulabilityResult RobotData::manipulability(const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const int joint_start)
         {
-            const int dof = J.cols();
+            const size_t dof = J.cols();
             ManipulabilityResult result;
             result.setZero(dof);
+
+            // a link moved by fewer than six joints has zero manipulability at every configuration
+            if((J.array() != 0.0).colwise().any().count() < 6) return result;
         
             MatrixXd JJt = J*J.transpose();
-            result.manipulability = sqrt((JJt).determinant());
+            result.manipulability = sqrt(std::max((JJt).determinant(), 0.0));
         
             if(with_grad || with_graddot)
             {
-                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-                if (link_index == static_cast<pinocchio::FrameIndex>(-1)) return result;
-                
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
                 dJ_dq.resize(dof);
-                pinocchio::Data data = pinocchio::Data(pin().model);
+
+                // dJ/dq_i from the columns J_j = [v_j; w_j]: [w_i x v_j; w_i x w_j] if the joint of q_i is not after the joint of q_j,
+                // [w_j x v_i; 0] otherwise
+                std::vector<int> joint_id(pin().model.nv);
+                for(size_t k=1; k<pin().model.joints.size(); ++k)
+                {
+                    for(int v=0; v<pin().model.joints[k].nv(); ++v) joint_id[pin().model.joints[k].idx_v() + v] = k;
+                }
                 
                 for(size_t i=0; i<dof; ++i)
                 {
-                    VectorXd qdot_i = VectorXd::Zero(dof_);
-                    qdot_i[joint_start + i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot_i);
-                    dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
-                    dJ_dq[i] = dJ_dq[i].middleCols(joint_start, dof).eval();
+                    const Vector3d v_i = J.col(i).head(3), w_i = J.col(i).tail(3);
+                    dJ_dq[i].setZero(6,dof);
+                    for(size_t j=0; j<dof; ++j)
+                    {
+                        const Vector3d v_j = J.col(j).head(3), w_j = J.col(j).tail(3);
+                        if(joint_id[joint_start + i] <= joint_id[joint_start + j]) dJ_dq[i].col(j) << w_i.cross(v_j), w_i.cross(w_j);
+                        else dJ_dq[i].col(j).head(3) = w_j.cross(v_i);
+                    }
         
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
                 }
@@ -682,14 +691,24 @@ namespace drc
                 {
                     double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
         
-                    MatrixXd JJt_dot = 2 * Jdot* J.transpose();
+                    MatrixXd JJt_dot = Jdot * J.transpose() + J * Jdot.transpose();
                     MatrixXd JJt_inv_dot = -(JJt_inv * JJt_dot * JJt_inv);
         
                     for(size_t i=0; i<dof; ++i)
                     {
+                        // time derivative of dJ/dq_i: the same cross products with the columns Jdot_j = [v_dot_j; w_dot_j]
+                        const Vector3d v_i = J.col(i).head(3), w_i = J.col(i).tail(3), v_dot_i = Jdot.col(i).head(3), w_dot_i = Jdot.col(i).tail(3);
+                        MatrixXd dJ_dq_dot = MatrixXd::Zero(6,dof);
+                        for(size_t j=0; j<dof; ++j)
+                        {
+                            const Vector3d v_j = J.col(j).head(3), w_j = J.col(j).tail(3), v_dot_j = Jdot.col(j).head(3), w_dot_j = Jdot.col(j).tail(3);
+                            if(joint_id[joint_start + i] <= joint_id[joint_start + j]) dJ_dq_dot.col(j) << w_dot_i.cross(v_j) + w_i.cross(v_dot_j), w_dot_i.cross(w_j) + w_i.cross(w_dot_j);
+                            else dJ_dq_dot.col(j).head(3) = w_dot_j.cross(v_i) + w_j.cross(v_dot_i);
+                        }
+
                         result.grad_dot[i] = mani_dot * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                        result.grad_dot[i] += result.manipulability * (dJ_dq[i] * Jdot.transpose() * JJt_inv + 
-                                            dJ_dq[i] * J.transpose() * JJt_inv_dot).trace(); // negelect dJ_dq_dot term
+                        result.grad_dot[i] += result.manipulability * (dJ_dq_dot * J.transpose() * JJt_inv + dJ_dq[i] * Jdot.transpose() * JJt_inv +
+                                            dJ_dq[i] * J.transpose() * JJt_inv_dot).trace();
                     }
                 }
             }
@@ -794,7 +813,7 @@ namespace drc
         ManipulabilityResult RobotData::getManipulability(const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
             const MatrixXd Jdot = with_graddot ? getJacobianTimeVariation(link_name) : MatrixXd();
-            return manipulability(q_, getJacobian(link_name), Jdot, with_grad, with_graddot, link_name, 0);
+            return manipulability(getJacobian(link_name), Jdot, with_grad, with_graddot, 0);
         }
     } // namespace Manipulator
 } // namespace drc

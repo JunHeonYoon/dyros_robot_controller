@@ -361,7 +361,7 @@ namespace drc
             // singularity does not depends on base frame, so J can be computed on world frame
             const MatrixXd J = computeJacobian(q, link_name).middleCols(joint_idx_.mani_start, mani_dof_);
             const MatrixXd Jdot = with_graddot ? MatrixXd(computeJacobianTimeVariation(q, qdot, link_name).middleCols(joint_idx_.mani_start, mani_dof_)) : MatrixXd();
-            return manipulability(q, J, Jdot, with_grad, with_graddot, link_name, joint_idx_.mani_start);
+            return manipulability(J, Jdot, with_grad, with_graddot, joint_idx_.mani_start);
         }
 
         MatrixXd RobotData::computeMobileFKJacobian(const Eigen::Ref<const VectorXd>& q_mobile)
@@ -455,7 +455,7 @@ namespace drc
             // singularity does not depends on base frame, so J can be computed on world frame
             const MatrixXd J = getJacobian(link_name).middleCols(joint_idx_.mani_start, mani_dof_);
             const MatrixXd Jdot = with_graddot ? MatrixXd(getJacobianTimeVariation(link_name).middleCols(joint_idx_.mani_start, mani_dof_)) : MatrixXd();
-            return manipulability(q_, J, Jdot, with_grad, with_graddot, link_name, joint_idx_.mani_start);
+            return manipulability(J, Jdot, with_grad, with_graddot, joint_idx_.mani_start);
         }
     } // namespace MobileManipulator
 } // namespace drc
