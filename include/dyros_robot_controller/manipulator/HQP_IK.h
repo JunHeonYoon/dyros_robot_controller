@@ -39,13 +39,13 @@ namespace drc
          * using the embedded row-range fields — matching the pattern of HQPID's SharedIneqDataID.
          * Inactive rows have l = -QP::DRC_QP_INFTY, u = +QP::DRC_QP_INFTY, A.row = 0.
          *
-         * Row layout (nshared = 2*n + 2):
+         * Row layout (nshared = 2*n + c + 1, c: number of vertex pairs of the collision pairs):
          *
          *   ```
          *   [0,   n)  : q_min CBF  — qdot + s >= -alpha*(q - q_min)
          *   [n,  2n)  : q_max CBF  — -qdot + s >= -alpha*(q_max - q)
-         *   [2n]      : self-collision CBF
-         *   [2n+1]    : singularity CBF  (reserved – trivial until enabled)
+         *   [2n, 2n+c): self-collision CBF
+         *   [2n+c]    : singularity CBF  (reserved – trivial until enabled)
          *   ```
          */
         struct SharedIneqData
@@ -410,11 +410,7 @@ namespace drc
                 VectorXd w_acc_damping_;  // weight for joint acceleration damping; || (qdot - qdot_now) / dt ||
                 VectorXd qdot_prev_;
 
-                // self-collision CBF gradient exponential filter
-                // smooths discontinuous jumps when the closest collision pair changes
-                VectorXd col_grad_filtered_;
-                bool     col_grad_initialized_  = false;
-                double   col_grad_filter_alpha_ = 0.2;  // filter coefficient (0~1): larger = faster tracking, less smoothing
+                AllPairDistResult dist_data_; // self collision distances of every pair of vertices
 
                 /**
                  * @brief Compute SharedIneqData once per cycle.
