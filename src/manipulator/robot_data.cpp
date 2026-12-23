@@ -351,27 +351,29 @@ namespace drc
             return J * qdot;
         }
         
-        MinDistResult RobotData::computeMinDistance(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool verbose)
+        // Shared by computeMinDistance and getMinDistance: the placements and Jacobians are taken from data and geom_data.
+        static MinDistResult minDistance(const pinocchio::Model& model, const pinocchio::GeometryModel& geom_model,
+                                         const pinocchio::Data& data, pinocchio::GeometryData& geom_data,
+                                         const Eigen::Ref<const VectorXd>& qdot, const bool with_grad, const bool with_graddot, const bool verbose)
         {
             MinDistResult result;
-            result.setZero(q.size());
+            result.setZero(qdot.size());
         
-            pinocchio::Data data = pinocchio::Data(pin().model);
-            pinocchio::GeometryData geom_data = pinocchio::GeometryData(pin().geom_model);
-
-            pinocchio::updateGeometryPlacements(pin().model, data, pin().geom_model, geom_data, q);
-
+            // Broadphase filter: skip FCL distance query for pairs whose bounding spheres
+            // are more than broadphase_margin apart — set approximate distance instead.
             constexpr double broadphase_margin = 0.3;  // [m]
 
             double minDistance = std::numeric_limits<double>::max();
             int    minPairIdx  = -1;
 
-            for (std::size_t idx = 0; idx < pin().geom_model.collisionPairs.size(); ++idx)
+            for (std::size_t idx = 0; idx < geom_model.collisionPairs.size(); ++idx)
             {
-                const auto &pair = pin().geom_model.collisionPairs[idx];
-                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
-                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
+                const auto &pair = geom_model.collisionPairs[idx];
+                const auto &gA   = geom_model.geometryObjects[pair.first];
+                const auto &gB   = geom_model.geometryObjects[pair.second];
 
+                // Bounding-sphere broadphase check (world-frame centre = oMg * aabb_center)
+                // aabb_radius defaults to -1 when not computed — guard against that.
                 const double rA = static_cast<double>(gA.geometry->aabb_radius);
                 const double rB = static_cast<double>(gB.geometry->aabb_radius);
                 const bool aabb_valid = (rA > 0.0) && (rB > 0.0);
@@ -379,26 +381,26 @@ namespace drc
                 double pairDist;
                 if (aabb_valid)
                 {
-                    const Vector3d posA = geom_data.oMg[pair.first].act(
-                        gA.geometry->aabb_center.cast<double>());
-                    const Vector3d posB = geom_data.oMg[pair.second].act(
-                        gB.geometry->aabb_center.cast<double>());
+                    const Vector3d posA = geom_data.oMg[pair.first].act(gA.geometry->aabb_center.cast<double>());
+                    const Vector3d posB = geom_data.oMg[pair.second].act(gB.geometry->aabb_center.cast<double>());
                     const double approx_dist = (posA - posB).norm() - rA - rB;
 
                     if (approx_dist > broadphase_margin)
                     {
+                        // Far pair: skip full FCL query, use conservative estimate
                         geom_data.distanceResults[idx].min_distance = approx_dist;
                         pairDist = approx_dist;
                     }
                     else
                     {
-                        pinocchio::computeDistance(pin().geom_model, geom_data, idx);
+                        pinocchio::computeDistance(geom_model, geom_data, idx);
                         pairDist = geom_data.distanceResults[idx].min_distance;
                     }
                 }
                 else
                 {
-                    pinocchio::computeDistance(pin().geom_model, geom_data, idx);
+                    // aabb not initialised — always run full FCL query
+                    pinocchio::computeDistance(geom_model, geom_data, idx);
                     pairDist = geom_data.distanceResults[idx].min_distance;
                 }
 
@@ -412,24 +414,28 @@ namespace drc
         
             if (minPairIdx >= 0 && verbose)
             {
-                const auto &pair   = pin().geom_model.collisionPairs[minPairIdx];
+                const auto &pair   = geom_model.collisionPairs[minPairIdx];
                 const std::string &link1 =
-                    pin().geom_model.geometryObjects[pair.first].name;
+                    geom_model.geometryObjects[pair.first].name;
                 const std::string &link2 =
-                    pin().geom_model.geometryObjects[pair.second].name;
+                    geom_model.geometryObjects[pair.second].name;
         
                 std::cout << "[RobotDataBase] Closest links: " << link1
                         << "  <->  " << link2
                         << "   |  distance = " << minDistance << " [m]\n";
             }
+
+            if(minPairIdx < 0)
+            {
+                return result;
+            }
         
             if(with_grad || with_graddot)
             {
-                pinocchio::computeJointJacobians(pin().model, data, q);
-                const auto &pair  = pin().geom_model.collisionPairs[minPairIdx];
-                const int geomA = pair.first,  geomB = pair.second;
-                const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
-                const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
+                const auto &pair  = geom_model.collisionPairs[minPairIdx];
+                const int   geomA = pair.first,  geomB = pair.second;
+                const int   jointA = geom_model.geometryObjects[geomA].parentJoint;
+                const int   jointB = geom_model.geometryObjects[geomB].parentJoint;
         
                 // Witness points & normal (world frame)
                 const auto &res = geom_data.distanceResults[minPairIdx];
@@ -444,10 +450,10 @@ namespace drc
                 const Vector3d n  = pB_minus_pA / witness_dist;
         
                 // Joint-space 6 × total_dof Jacobians for the two parent joints
-                MatrixXd J_jointA = MatrixXd::Zero(6, q.size());
-                MatrixXd J_jointB = MatrixXd::Zero(6, q.size());
-                pinocchio::getJointJacobian(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                pinocchio::getJointJacobian(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+                MatrixXd J_jointA = MatrixXd::Zero(6, qdot.size());
+                MatrixXd J_jointB = MatrixXd::Zero(6, qdot.size());
+                pinocchio::getJointJacobian(model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                pinocchio::getJointJacobian(model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
         
                 // r = point - joint-origin (world)
                 const Vector3d rA = pA - data.oMi[jointA].translation();
@@ -468,12 +474,10 @@ namespace drc
         
                 if(with_graddot)
                 {
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
-        
-                    MatrixXd J_jointA_dot = MatrixXd::Zero(6, q.size());
-                    MatrixXd J_jointB_dot = MatrixXd::Zero(6, q.size());
-                    pinocchio::getJointJacobianTimeVariation(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                    pinocchio::getJointJacobianTimeVariation(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+                    MatrixXd J_jointA_dot = MatrixXd::Zero(6, qdot.size());
+                    MatrixXd J_jointB_dot = MatrixXd::Zero(6, qdot.size());
+                    pinocchio::getJointJacobianTimeVariation(model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                    pinocchio::getJointJacobianTimeVariation(model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
         
                     const Vector3d pA_dot = JA * qdot;
                     const Vector3d pB_dot = JB * qdot;
@@ -488,41 +492,76 @@ namespace drc
                 }
             }
         
-            return result;  
+            return result;
         }
-        
-        AllPairDistResult RobotData::computeAllPairDistances(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool is_per_link)
-        {
-            AllPairDistResult result;
-            const std::size_t nPairs = pin().geom_model.collisionPairs.size();
-            result.results.resize(nPairs);
 
+        MinDistResult RobotData::computeMinDistance(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool verbose)
+        {
             pinocchio::Data data = pinocchio::Data(pin().model);
             pinocchio::GeometryData geom_data = pinocchio::GeometryData(pin().geom_model);
             pinocchio::updateGeometryPlacements(pin().model, data, pin().geom_model, geom_data, q);
             if (with_grad || with_graddot) pinocchio::computeJointJacobians(pin().model, data, q);
             if (with_graddot) pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
+            return minDistance(pin().model, pin().geom_model, data, geom_data, qdot, with_grad, with_graddot, verbose);
+        }
+
+        // Shared by computeAllPairDistances and getAllPairDistances.
+        static AllPairDistResult allPairDistances(const pinocchio::Model& model, const pinocchio::GeometryModel& geom_model,
+                                                  const pinocchio::Data& data, pinocchio::GeometryData& geom_data,
+                                                  const Eigen::Ref<const VectorXd>& qdot, const bool with_grad, const bool with_graddot, const bool is_per_link)
+        {
+            AllPairDistResult result;
+            const std::size_t nPairs = geom_model.collisionPairs.size();
+
 
             auto skew = [](const Vector3d &v)->Matrix3d{
                         return (Matrix3d() <<     0, -v.z(),  v.y(),
                                               v.z(),      0, -v.x(),
                                              -v.y(),  v.x(),     0).finished(); };
 
+            // primitive pairs in the result: the closest one of each link pair, or all of them
+            std::vector<int> pair_indices;
+            const int nJoints = model.njoints;
+            MatrixXi closest = MatrixXi::Constant(nJoints, nJoints, -1);
             for (std::size_t idx = 0; idx < nPairs; ++idx)
             {
-                PairDistResult& pr = result.results[idx];
-                pr.setZero(static_cast<int>(q.size()));
+                // the result must not depend on the last call, whose GJK result is kept as the initial guess
+                geom_data.distanceRequests[idx].cached_gjk_guess = Vector3d(1, 0, 0);
+                geom_data.distanceRequests[idx].cached_support_func_guess.setZero();
+                pinocchio::computeDistance(geom_model, geom_data, idx);
+                const auto &pair = geom_model.collisionPairs[idx];
+                const int jointA = geom_model.geometryObjects[pair.first].parentJoint;
+                const int jointB = geom_model.geometryObjects[pair.second].parentJoint;
+                int& closest_idx = closest(std::min(jointA, jointB), std::max(jointA, jointB));
+                if (closest_idx < 0 || geom_data.distanceResults[idx].min_distance < geom_data.distanceResults[closest_idx].min_distance) closest_idx = idx;
+            }
+            if (is_per_link)
+            {
+                for (int first = 0; first < nJoints; ++first)
+                    for (int second = first; second < nJoints; ++second)
+                        if (closest(first, second) >= 0) pair_indices.push_back(closest(first, second));
+            }
+            else
+            {
+                for (std::size_t idx = 0; idx < nPairs; ++idx) pair_indices.push_back(idx);
+            }
+
+            result.results.resize(pair_indices.size());
+            for (std::size_t i = 0; i < pair_indices.size(); ++i)
+            {
+                const int idx = pair_indices[i];
+                PairDistResult& pr = result.results[i];
+                pr.setZero(static_cast<int>(qdot.size()));
                 pr.pair_index = static_cast<int>(idx);
 
-                const auto &pair = pin().geom_model.collisionPairs[idx];
-                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
-                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
+                const auto &pair = geom_model.collisionPairs[idx];
+                const auto &gA   = geom_model.geometryObjects[pair.first];
+                const auto &gB   = geom_model.geometryObjects[pair.second];
                 pr.link1 = gA.name;
                 pr.link2 = gB.name;
                 pr.link1_id = static_cast<int>(gA.parentJoint);
                 pr.link2_id = static_cast<int>(gB.parentJoint);
 
-                pinocchio::computeDistance(pin().geom_model, geom_data, idx);
                 const double pairDist = geom_data.distanceResults[idx].min_distance;
                 pr.distance = pairDist;
 
@@ -530,8 +569,8 @@ namespace drc
                 if (with_grad || with_graddot)
                 {
                     const int geomA = pair.first,  geomB = pair.second;
-                    const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
-                    const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
+                    const int jointA = geom_model.geometryObjects[geomA].parentJoint;
+                    const int jointB = geom_model.geometryObjects[geomB].parentJoint;
 
                     const auto &res = geom_data.distanceResults[idx];
                     const Vector3d pA = res.nearest_points[0];
@@ -541,10 +580,10 @@ namespace drc
                     if (!std::isfinite(witness_dist) || witness_dist <= 1e-12) continue; // leave zero gradient
                     const Vector3d n = pB_minus_pA / witness_dist;
 
-                    MatrixXd J_jointA = MatrixXd::Zero(6, q.size());
-                    MatrixXd J_jointB = MatrixXd::Zero(6, q.size());
-                    pinocchio::getJointJacobian(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                    pinocchio::getJointJacobian(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
+                    MatrixXd J_jointA = MatrixXd::Zero(6, qdot.size());
+                    MatrixXd J_jointB = MatrixXd::Zero(6, qdot.size());
+                    pinocchio::getJointJacobian(model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
+                    pinocchio::getJointJacobian(model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
 
                     const Vector3d rAo = pA - data.oMi[jointA].translation();
                     const Vector3d rBo = pB - data.oMi[jointB].translation();
@@ -557,10 +596,10 @@ namespace drc
 
                     if (with_graddot)
                     {
-                        MatrixXd J_jointA_dot = MatrixXd::Zero(6, q.size());
-                        MatrixXd J_jointB_dot = MatrixXd::Zero(6, q.size());
-                        pinocchio::getJointJacobianTimeVariation(pin().model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                        pinocchio::getJointJacobianTimeVariation(pin().model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
+                        MatrixXd J_jointA_dot = MatrixXd::Zero(6, qdot.size());
+                        MatrixXd J_jointB_dot = MatrixXd::Zero(6, qdot.size());
+                        pinocchio::getJointJacobianTimeVariation(model, data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
+                        pinocchio::getJointJacobianTimeVariation(model, data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
 
                         const Vector3d pA_dot = JA * qdot;
                         const Vector3d pB_dot = JB * qdot;
@@ -573,28 +612,6 @@ namespace drc
                         pr.grad_dot = (n.transpose() * (JB_dot - JA_dot)).transpose();
                     }
                 }
-            }
-
-            if (is_per_link)
-            {
-                std::map<std::pair<int, int>, PairDistResult> closest_by_link;
-                for (const PairDistResult& primitive : result.results)
-                {
-                    int first = primitive.link1_id;
-                    int second = primitive.link2_id;
-                    if (first > second) std::swap(first, second);
-                    const auto key = std::make_pair(first, second);
-                    const auto found = closest_by_link.find(key);
-                    if (found == closest_by_link.end() || primitive.distance < found->second.distance)
-                    {
-                        closest_by_link[key] = primitive;
-                    }
-                }
-
-                result.results.clear();
-                result.results.reserve(closest_by_link.size());
-                for (const auto& item : closest_by_link)
-                    result.results.push_back(item.second);
             }
 
             // min_index/min_distance must be computed against the final results
@@ -615,51 +632,61 @@ namespace drc
             return result;
         }
 
+        AllPairDistResult RobotData::computeAllPairDistances(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const bool is_per_link)
+        {
+            pinocchio::Data data = pinocchio::Data(pin().model);
+            pinocchio::GeometryData& geom_data = pin().geom_data; // its allocation takes longer than the distances
+            pinocchio::updateGeometryPlacements(pin().model, data, pin().geom_model, geom_data, q);
+            if (with_grad || with_graddot) pinocchio::computeJointJacobians(pin().model, data, q);
+            if (with_graddot) pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
+            return allPairDistances(pin().model, pin().geom_model, data, geom_data, qdot, with_grad, with_graddot, is_per_link);
+        }
+
         ManipulabilityResult RobotData::computeManipulability(const Eigen::Ref<const VectorXd>& q, const Eigen::Ref<const VectorXd>& qdot, const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
+            const MatrixXd Jdot = with_graddot ? computeJacobianTimeVariation(q, qdot, link_name) : MatrixXd();
+            return manipulability(q, computeJacobian(q, link_name), Jdot, with_grad, with_graddot, link_name, 0);
+        }
+
+        ManipulabilityResult RobotData::manipulability(const Eigen::Ref<const VectorXd>& q, const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const std::string& link_name, const int joint_start)
+        {
+            const int dof = J.cols();
             ManipulabilityResult result;
-            result.setZero(q.size());
+            result.setZero(dof);
         
-            MatrixXd J = computeJacobian(q, link_name);
-            result.manipulability = sqrt((J*J.transpose()).determinant());
+            MatrixXd JJt = J*J.transpose();
+            result.manipulability = sqrt((JJt).determinant());
         
             if(with_grad || with_graddot)
             {
                 pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-                if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
-                {
-                    std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
-                    return result;
-                }
+                if (link_index == static_cast<pinocchio::FrameIndex>(-1)) return result;
                 
-                MatrixXd JJt = J*J.transpose();
                 MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
                 std::vector<MatrixXd> dJ_dq;
-                dJ_dq.resize(dof_);
+                dJ_dq.resize(dof);
                 pinocchio::Data data = pinocchio::Data(pin().model);
                 
-                for(size_t i=0; i<dof_; ++i)
+                for(size_t i=0; i<dof; ++i)
                 {
                     VectorXd qdot_i = VectorXd::Zero(dof_);
-                    qdot_i[i] = 1.0;
+                    qdot_i[joint_start + i] = 1.0;
                     pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot_i);
                     dJ_dq[i].setZero(6,dof_);
                     pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
+                    dJ_dq[i] = dJ_dq[i].middleCols(joint_start, dof).eval();
         
                     result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
                 }
         
                 if(with_graddot)
                 {
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q, qdot);
-                    MatrixXd Jdot;
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, Jdot);
                     double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
         
                     MatrixXd JJt_dot = 2 * Jdot* J.transpose();
                     MatrixXd JJt_inv_dot = -(JJt_inv * JJt_dot * JJt_inv);
         
-                    for(size_t i=0; i<dof_; ++i)
+                    for(size_t i=0; i<dof; ++i)
                     {
                         result.grad_dot[i] = mani_dot * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
                         result.grad_dot[i] += result.manipulability * (dJ_dq[i] * Jdot.transpose() * JJt_inv + 
@@ -755,321 +782,20 @@ namespace drc
 
         MinDistResult RobotData::getMinDistance(const bool& with_grad, const bool& with_graddot, const bool verbose)
         {
-            MinDistResult result;
-            result.setZero(q_.size());
-        
             pinocchio::updateGeometryPlacements(pin().model, pin().data, pin().geom_model, pin().geom_data, q_);
-
-            // Broadphase filter: skip FCL distance query for pairs whose bounding spheres
-            // are more than broadphase_margin apart — set approximate distance instead.
-            constexpr double broadphase_margin = 0.3;  // [m]
-
-            double minDistance = std::numeric_limits<double>::max();
-            int    minPairIdx  = -1;
-
-            for (std::size_t idx = 0; idx < pin().geom_model.collisionPairs.size(); ++idx)
-            {
-                const auto &pair = pin().geom_model.collisionPairs[idx];
-                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
-                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
-
-                // Bounding-sphere broadphase check (world-frame centre = oMg * aabb_center)
-                // aabb_radius defaults to -1 when not computed — guard against that.
-                const double rA = static_cast<double>(gA.geometry->aabb_radius);
-                const double rB = static_cast<double>(gB.geometry->aabb_radius);
-                const bool aabb_valid = (rA > 0.0) && (rB > 0.0);
-
-                double pairDist;
-                if (aabb_valid)
-                {
-                    const Vector3d posA = pin().geom_data.oMg[pair.first].act(gA.geometry->aabb_center.cast<double>());
-                    const Vector3d posB = pin().geom_data.oMg[pair.second].act(gB.geometry->aabb_center.cast<double>());
-                    const double approx_dist = (posA - posB).norm() - rA - rB;
-
-                    if (approx_dist > broadphase_margin)
-                    {
-                        // Far pair: skip full FCL query, use conservative estimate
-                        pin().geom_data.distanceResults[idx].min_distance = approx_dist;
-                        pairDist = approx_dist;
-                    }
-                    else
-                    {
-                        pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
-                        pairDist = pin().geom_data.distanceResults[idx].min_distance;
-                    }
-                }
-                else
-                {
-                    // aabb not initialised — always run full FCL query
-                    pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
-                    pairDist = pin().geom_data.distanceResults[idx].min_distance;
-                }
-
-                if (pairDist < minDistance)
-                {
-                    minDistance = pairDist;
-                    minPairIdx  = static_cast<int>(idx);
-                }
-            }
-            result.distance = minDistance;
-        
-            if (minPairIdx >= 0 && verbose)
-            {
-                const auto &pair   = pin().geom_model.collisionPairs[minPairIdx];
-                const std::string &link1 =
-                    pin().geom_model.geometryObjects[pair.first].name;
-                const std::string &link2 =
-                    pin().geom_model.geometryObjects[pair.second].name;
-        
-                std::cout << "[RobotDataBase] Closest links: " << link1
-                        << "  <->  " << link2
-                        << "   |  distance = " << minDistance << " [m]\n";
-            }
-
-            if(minPairIdx < 0)
-            {
-                return result;
-            }
-        
-            if(with_grad || with_graddot)
-            {
-                const auto &pair  = pin().geom_model.collisionPairs[minPairIdx];
-                const int   geomA = pair.first,  geomB = pair.second;
-                const int   jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
-                const int   jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
-        
-                // Witness points & normal (world frame)
-                const auto &res = pin().geom_data.distanceResults[minPairIdx];
-                const Vector3d pA = res.nearest_points[0];
-                const Vector3d pB = res.nearest_points[1];
-                const Vector3d pB_minus_pA = pB - pA;
-                const double witness_dist = pB_minus_pA.norm();
-                if (!std::isfinite(witness_dist) || witness_dist <= 1e-12)
-                {
-                    return result;
-                }
-                const Vector3d n  = pB_minus_pA / witness_dist;
-        
-                // Joint-space 6 × total_dof Jacobians for the two parent joints
-                MatrixXd J_jointA = MatrixXd::Zero(6, q_.size());
-                MatrixXd J_jointB = MatrixXd::Zero(6, q_.size());
-                pinocchio::getJointJacobian(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                pinocchio::getJointJacobian(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
-        
-                // r = point - joint-origin (world)
-                const Vector3d rA = pA - pin().data.oMi[jointA].translation();
-                const Vector3d rB = pB - pin().data.oMi[jointB].translation();
-        
-                // Linear part of point Jacobian: Jp = Jv + ω×r
-                auto skew = [](const Vector3d &v)->Matrix3d{
-                            return (Matrix3d() <<   0, -v.z(),  v.y(),
-                                                v.z(),      0, -v.x(),
-                                            -v.y(),  v.x(),     0).finished(); };
-        
-                const MatrixXd JA = J_jointA.topRows<3>() - skew(rA) * J_jointA.bottomRows<3>();
-                const MatrixXd JB = J_jointB.topRows<3>() - skew(rB) * J_jointB.bottomRows<3>();
-        
-                // d/dq (‖pB - pA‖) = nᵀ (J_B - J_A)
-                result.grad =( n.transpose() * (JB - JA)).transpose();   // total_dof × 1
-                if(minDistance < 0) result.grad *= -1.;
-        
-                if(with_graddot)
-                {
-                    MatrixXd J_jointA_dot = MatrixXd::Zero(6, q_.size());
-                    MatrixXd J_jointB_dot = MatrixXd::Zero(6, q_.size());
-                    pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                    pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
-        
-                    const Vector3d pA_dot = JA * qdot_;
-                    const Vector3d pB_dot = JB * qdot_;
-        
-                    const Vector3d rA_dot = pA_dot - J_jointA.topRows<3>() * qdot_;
-                    const Vector3d rB_dot = pB_dot - J_jointB.topRows<3>() * qdot_;
-        
-                    const MatrixXd JA_dot = J_jointA_dot.topRows<3>() - (skew(rA_dot) * J_jointA.bottomRows<3>() + skew(rA) * J_jointA_dot.bottomRows<3>());
-                    const MatrixXd JB_dot = J_jointB_dot.topRows<3>() - (skew(rB_dot) * J_jointB.bottomRows<3>() + skew(rB) * J_jointB_dot.bottomRows<3>());
-        
-                    result.grad_dot = (n.transpose() * (JB_dot - JA_dot)).transpose(); // neglect n_dot term
-                }
-            }
-        
-            return result;     
+            return minDistance(pin().model, pin().geom_model, pin().data, pin().geom_data, qdot_, with_grad, with_graddot, verbose);
         }
     
         AllPairDistResult RobotData::getAllPairDistances(const bool& with_grad, const bool& with_graddot, const bool is_per_link)
         {
-            AllPairDistResult result;
-            const std::size_t nPairs = pin().geom_model.collisionPairs.size();
-            result.results.resize(nPairs);
-
             pinocchio::updateGeometryPlacements(pin().model, pin().data, pin().geom_model, pin().geom_data, q_);
-
-            auto skew = [](const Vector3d &v)->Matrix3d{
-                        return (Matrix3d() <<     0, -v.z(),  v.y(),
-                                              v.z(),      0, -v.x(),
-                                             -v.y(),  v.x(),     0).finished(); };
-
-            for (std::size_t idx = 0; idx < nPairs; ++idx)
-            {
-                PairDistResult& pr = result.results[idx];
-                pr.setZero(static_cast<int>(q_.size()));
-                pr.pair_index = static_cast<int>(idx);
-
-                const auto &pair = pin().geom_model.collisionPairs[idx];
-                const auto &gA   = pin().geom_model.geometryObjects[pair.first];
-                const auto &gB   = pin().geom_model.geometryObjects[pair.second];
-                pr.link1 = gA.name;
-                pr.link2 = gB.name;
-                pr.link1_id = static_cast<int>(gA.parentJoint);
-                pr.link2_id = static_cast<int>(gB.parentJoint);
-
-                pinocchio::computeDistance(pin().geom_model, pin().geom_data, idx);
-                const double pairDist = pin().geom_data.distanceResults[idx].min_distance;
-                pr.distance = pairDist;
-
-                // Gradient for every pair when requested.
-                if (with_grad || with_graddot)
-                {
-                    const int geomA = pair.first,  geomB = pair.second;
-                    const int jointA = pin().geom_model.geometryObjects[geomA].parentJoint;
-                    const int jointB = pin().geom_model.geometryObjects[geomB].parentJoint;
-
-                    const auto &res = pin().geom_data.distanceResults[idx];
-                    const Vector3d pA = res.nearest_points[0];
-                    const Vector3d pB = res.nearest_points[1];
-                    const Vector3d pB_minus_pA = pB - pA;
-                    const double witness_dist = pB_minus_pA.norm();
-                    if (!std::isfinite(witness_dist) || witness_dist <= 1e-12) continue; // leave zero gradient
-                    const Vector3d n = pB_minus_pA / witness_dist;
-
-                    MatrixXd J_jointA = MatrixXd::Zero(6, q_.size());
-                    MatrixXd J_jointB = MatrixXd::Zero(6, q_.size());
-                    pinocchio::getJointJacobian(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA);
-                    pinocchio::getJointJacobian(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB);
-
-                    const Vector3d rAo = pA - pin().data.oMi[jointA].translation();
-                    const Vector3d rBo = pB - pin().data.oMi[jointB].translation();
-
-                    const MatrixXd JA = J_jointA.topRows<3>() - skew(rAo) * J_jointA.bottomRows<3>();
-                    const MatrixXd JB = J_jointB.topRows<3>() - skew(rBo) * J_jointB.bottomRows<3>();
-
-                    pr.grad = (n.transpose() * (JB - JA)).transpose();
-                    if (pairDist < 0) pr.grad *= -1.0;
-
-                    if (with_graddot)
-                    {
-                        MatrixXd J_jointA_dot = MatrixXd::Zero(6, q_.size());
-                        MatrixXd J_jointB_dot = MatrixXd::Zero(6, q_.size());
-                        pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointA, pinocchio::LOCAL_WORLD_ALIGNED, J_jointA_dot);
-                        pinocchio::getJointJacobianTimeVariation(pin().model, pin().data, jointB, pinocchio::LOCAL_WORLD_ALIGNED, J_jointB_dot);
-
-                        const Vector3d pA_dot = JA * qdot_;
-                        const Vector3d pB_dot = JB * qdot_;
-                        const Vector3d rA_dot = pA_dot - J_jointA.topRows<3>() * qdot_;
-                        const Vector3d rB_dot = pB_dot - J_jointB.topRows<3>() * qdot_;
-
-                        const MatrixXd JA_dot = J_jointA_dot.topRows<3>() - (skew(rA_dot) * J_jointA.bottomRows<3>() + skew(rAo) * J_jointA_dot.bottomRows<3>());
-                        const MatrixXd JB_dot = J_jointB_dot.topRows<3>() - (skew(rB_dot) * J_jointB.bottomRows<3>() + skew(rBo) * J_jointB_dot.bottomRows<3>());
-
-                        pr.grad_dot = (n.transpose() * (JB_dot - JA_dot)).transpose();
-                    }
-                }
-            }
-
-            if (is_per_link)
-            {
-                std::map<std::pair<int, int>, PairDistResult> closest_by_link;
-                for (const PairDistResult& primitive : result.results)
-                {
-                    int first = primitive.link1_id;
-                    int second = primitive.link2_id;
-                    if (first > second) std::swap(first, second);
-                    const auto key = std::make_pair(first, second);
-                    const auto found = closest_by_link.find(key);
-                    if (found == closest_by_link.end() || primitive.distance < found->second.distance)
-                    {
-                        closest_by_link[key] = primitive;
-                    }
-                }
-
-                result.results.clear();
-                result.results.reserve(closest_by_link.size());
-                for (const auto& item : closest_by_link)
-                    result.results.push_back(item.second);
-            }
-
-            // min_index/min_distance must be computed against the final results
-            // array: is_per_link may have reduced and reordered it above, so an
-            // index recorded during the primitive-pair loop would no longer
-            // line up with result.results.
-            result.min_index = -1;
-            result.min_distance = std::numeric_limits<double>::max();
-            for (std::size_t i = 0; i < result.results.size(); ++i)
-            {
-                if (result.results[i].distance < result.min_distance)
-                {
-                    result.min_distance = result.results[i].distance;
-                    result.min_index = static_cast<int>(i);
-                }
-            }
-
-            return result;
+            return allPairDistances(pin().model, pin().geom_model, pin().data, pin().geom_data, qdot_, with_grad, with_graddot, is_per_link);
         }
 
         ManipulabilityResult RobotData::getManipulability(const bool& with_grad, const bool& with_graddot, const std::string& link_name)
         {
-            ManipulabilityResult result;
-            result.setZero(dof_);
-        
-            MatrixXd J = getJacobian(link_name);
-            MatrixXd JJt = J*J.transpose();
-            result.manipulability = sqrt((JJt).determinant());
-        
-        
-            if(with_grad || with_graddot)
-            {
-                pinocchio::FrameIndex link_index = pin().model.getFrameId(link_name);
-                if (link_index == static_cast<pinocchio::FrameIndex>(-1))  
-                {
-                    std::cerr << "\033[1;31m" << "Error: Link name " << link_name << " not found in URDF." << "\033[0m" << std::endl;
-                    return result;
-                }
-        
-                
-                MatrixXd JJt_inv = DyrosMath::PinvCOD(JJt);
-                std::vector<MatrixXd> dJ_dq;
-                dJ_dq.resize(dof_);
-                pinocchio::Data data = pinocchio::Data(pin().model);
-                
-                for(size_t i=0; i<dof_; ++i)
-                {
-                    VectorXd qdot_i = VectorXd::Zero(dof_);
-                    qdot_i[i] = 1.0;
-                    pinocchio::computeJointJacobiansTimeVariation(pin().model, data, q_, qdot_i);
-                    dJ_dq[i].setZero(6,dof_);
-                    pinocchio::getFrameJacobianTimeVariation(pin().model, data, link_index, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, dJ_dq[i]);
-                    
-                    result.grad(i) = result.manipulability * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                }
-        
-        
-                if(with_graddot)
-                {
-                    MatrixXd Jdot = getJacobianTimeVariation(link_name);
-                    double mani_dot = result.manipulability * (Jdot * J.transpose() * JJt_inv).trace();
-        
-                    MatrixXd JJt_dot = 2 * Jdot* J.transpose();
-                    MatrixXd JJt_inv_dot = -(JJt_inv * JJt_dot * JJt_inv);
-        
-                    for(size_t i=0; i<dof_; ++i)
-                    {
-                        result.grad_dot[i] = mani_dot * (dJ_dq[i] * J.transpose() * JJt_inv).trace();
-                        result.grad_dot[i] += result.manipulability * (dJ_dq[i] * Jdot.transpose() * JJt_inv + 
-                                            dJ_dq[i] * J.transpose() * JJt_inv_dot).trace(); // negelect dJ_dq_dot term
-                    }
-                }
-            }
-            return result;
+            const MatrixXd Jdot = with_graddot ? getJacobianTimeVariation(link_name) : MatrixXd();
+            return manipulability(q_, getJacobian(link_name), Jdot, with_grad, with_graddot, link_name, 0);
         }
     } // namespace Manipulator
 } // namespace drc
