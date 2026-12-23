@@ -34,7 +34,7 @@ Documentation of the **Dyros Robot Controller** is available [here](https://junh
   - QP-based controllers that handle constraints (joint limits, velocity, collision avoidance, etc.)  
 
 - **Mobile Manipulators**
-  - Whole-body torque-based controller  
+  - Whole-body velocity-based and torque-based controllers (QP and hierarchical QP)  
 
 - **Simulation and Real-World Integration**
   - Validated in simulation with:  
@@ -54,6 +54,7 @@ at the top of that script:
 | ---------- | ------- | ------- |
 | [Pinocchio](https://github.com/stack-of-tasks/pinocchio) | `v4.1.0` | kinematics and dynamics computation |
 | [coal](https://github.com/coal-library/coal) | `v3.0.4` | collision/distance backend required by Pinocchio's geometry API |
+| [urdfdom](https://github.com/ros/urdfdom), [urdfdom_headers](https://github.com/ros/urdfdom_headers) | `6.0.0`, `3.0.0` | URDF parser; these versions read the `<capsule>` collision geometry |
 | [OSQP](https://osqp.org/) | `v1.0.0` | Quadratic Programming solver |
 | [OSQP-Eigen](https://github.com/robotology/osqp-eigen) | `v0.11.2` | Eigen interface to OSQP |
 | [qpOASES](https://github.com/coin-or/qpOASES) | `9e40af7d` | active-set Quadratic Programming solver |
@@ -63,7 +64,7 @@ at the top of that script:
 Taken from the system:
 
 - [Eigen3](https://eigen.tuxfamily.org/), Boost (incl. Boost.Python), NumPy  
-- urdfdom, Assimp  
+- TinyXML2, console_bridge, Assimp  
 
 ---
 ## Installation
@@ -78,9 +79,9 @@ source ~/.bashrc
 ```
 
 `install.sh` builds every pinned third-party dependency into its own private
-prefix under `externals/install/<pkg>`, so nothing on the machine is touched and
-no already-installed copy (e.g. the robotpkg tree under `/opt/openrobots`) is
-shadowed or overwritten. It then builds this project into `build/`, installs it
+prefix under `externals/install/<pkg>`, so no already-installed copy (e.g. the robotpkg tree under `/opt/openrobots`) is
+shadowed or overwritten. With `--install-system-deps` it installs the missing
+system packages with `sudo apt-get install`. It then builds this project into `build/`, installs it
 into `install/`, and appends the required exports to `~/.bashrc` — skipping any
 line that is already there.
 
@@ -108,16 +109,16 @@ Add to `~/.bashrc`:
 ```bash
 export dyros_robot_controller_DIR="<custom-folder>"
 export LD_LIBRARY_PATH="$dyros_robot_controller_DIR/lib:$LD_LIBRARY_PATH"
-export PYTHONPATH="$dyros_robot_controller_DIR/lib/python3.12/site-packages:$PYTHONPATH"
+export PYTHONPATH="$dyros_robot_controller_DIR/lib/python<X.Y>/site-packages:$PYTHONPATH"
 export CMAKE_PREFIX_PATH="$dyros_robot_controller_DIR:$CMAKE_PREFIX_PATH"
 ```
 
-That is the whole environment — nothing from `externals/` belongs on any of
+`<X.Y>` is the version of the Python interpreter, for example `3.10`. That is the whole environment — nothing from `externals/` belongs on any of
 these paths.
 
 ### Isolation from other builds of the dependencies
 
-Pinocchio, coal, OSQP, osqp-eigen, qpOASES, DAQP and eigenpy are **private** to this
+Pinocchio, coal, urdfdom, OSQP, osqp-eigen, qpOASES, DAQP and eigenpy are **private** to this
 library: each is built into `externals/install/<pkg>` as a static archive, linked
 into `libdyros_robot_controller.so` (eigenpy into the Python module), and hidden
 by a linker version script. None of them appears in the installed headers, in
@@ -144,7 +145,7 @@ types are all over the API, and **Threads**.
 
 ## Examples
 
-In the [examples](https://github.com/JunHeonYoon/dyros_robot_controller/tree/main/examples) directory, we provide some basic examples of using dyros robot controller in Python and C++.
+In the [examples](examples) directory, we provide some basic examples of using dyros robot controller in Python and C++.
 It enables fast prototyping of novel controllers and facilitates seamless integration between simulation and real-world robotics platforms.  
 
 ---
