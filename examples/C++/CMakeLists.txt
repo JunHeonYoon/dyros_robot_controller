@@ -49,6 +49,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   src/xls_controller.cpp
   src/fr3_xls_controller.cpp
   src/fr3_pcv_controller.cpp
+  src/dual_fr3_husky_controller.cpp
 )
 
 # Link the dyros controller (PRIMARY dependency)

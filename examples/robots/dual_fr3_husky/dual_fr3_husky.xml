@@ -1,0 +1,405 @@
+<mujoco model="dual_fr3_husky">
+  <compiler angle="radian" autolimits="true" meshdir="assets" />
+  <option integrator="implicitfast" timestep="0.001" />
+  <visual>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.8 0.8 0.8" specular="0.1 0.1 0.1" />
+    <rgba haze="0.15 0.25 0.35 1" />
+    <global azimuth="150" elevation="-20" />
+  </visual>
+  <default>
+    <default class="fr3">
+      <joint armature="0.1" damping="1" />
+      <position inheritrange="1" />
+      <default class="visual">
+        <geom conaffinity="0" contype="0" group="2" type="mesh" />
+      </default>
+      <default class="finger">
+        <joint axis="0 1 0" range="0 0.04" type="slide" />
+      </default>
+      <default class="collision">
+        <geom density="0" group="3" mass="0" type="mesh" />
+      </default>
+      <site group="4" rgba="0.5 0.5 0.5 0.3" size="0.001" />
+    </default>
+    <default class="husky">
+      <material shininess="0.25" specular="0.5" />
+      <joint armature="0.1" damping="1" />
+      <position inheritrange="1" />
+      <site group="4" rgba="0.5 0.5 0.5 0.3" size="0.001" />
+    </default>
+  </default>
+  <asset>
+    <material class="fr3" name="black" rgba=".2 .2 .2 1" />
+    <material class="fr3" name="white" rgba="1 1 1 1" />
+    <material class="fr3" name="off_white" rgba="0.901961 0.921569 0.929412 1" />
+    <material class="fr3" name="red" rgba="1 0.072272 0.039546 1" />
+    <material class="fr3" name="gray" rgba="0.863156 0.863156 0.863157 1" />
+    <material class="fr3" name="button_green" rgba="0.102241 0.571125 0.102242 1" />
+    <material class="fr3" name="button_red" rgba="0.520996 0.008023 0.013702 1" />
+    <material class="fr3" name="button_blue" rgba="0.024157 0.445201 0.737911 1" />
+    <mesh file="fr3/link0_0.obj" name="link0_0" />
+    <mesh file="fr3/link0_1.obj" name="link0_1" />
+    <mesh file="fr3/link0_2.obj" name="link0_2" />
+    <mesh file="fr3/link0_3.obj" name="link0_3" />
+    <mesh file="fr3/link0_4.obj" name="link0_4" />
+    <mesh file="fr3/link0_5.obj" name="link0_5" />
+    <mesh file="fr3/link0_6.obj" name="link0_6" />
+    <mesh file="fr3/link1.obj" name="link1_0" />
+    <mesh file="fr3/link2.obj" name="link2_0" />
+    <mesh file="fr3/link3_0.obj" name="link3_0" />
+    <mesh file="fr3/link3_1.obj" name="link3_1" />
+    <mesh file="fr3/link4_0.obj" name="link4_0" />
+    <mesh file="fr3/link4_1.obj" name="link4_1" />
+    <mesh file="fr3/link5_0.obj" name="link5_0" />
+    <mesh file="fr3/link5_1.obj" name="link5_1" />
+    <mesh file="fr3/link5_2.obj" name="link5_2" />
+    <mesh file="fr3/link6_0.obj" name="link6_0" />
+    <mesh file="fr3/link6_1.obj" name="link6_1" />
+    <mesh file="fr3/link6_2.obj" name="link6_2" />
+    <mesh file="fr3/link6_3.obj" name="link6_3" />
+    <mesh file="fr3/link6_4.obj" name="link6_4" />
+    <mesh file="fr3/link6_5.obj" name="link6_5" />
+    <mesh file="fr3/link6_6.obj" name="link6_6" />
+    <mesh file="fr3/link6_7.obj" name="link6_7" />
+    <mesh file="fr3/link7_0.obj" name="link7_0" />
+    <mesh file="fr3/link7_1.obj" name="link7_1" />
+    <mesh file="fr3/link7_2.obj" name="link7_2" />
+    <mesh file="fr3/link7_3.obj" name="link7_3" />
+    <mesh file="fr3/link0.stl" name="link0_coll" />
+    <mesh file="fr3/link1.stl" name="link1_coll" />
+    <mesh file="fr3/link2.stl" name="link2_coll" />
+    <mesh file="fr3/link3.stl" name="link3_coll" />
+    <mesh file="fr3/link4.stl" name="link4_coll" />
+    <mesh file="fr3/link5.stl" name="link5_coll" />
+    <mesh file="fr3/link6.stl" name="link6_coll" />
+    <mesh file="fr3/link7.stl" name="link7_coll" />
+    <mesh file="fr3/hand_0.obj" name="hand_0" />
+    <mesh file="fr3/hand_1.obj" name="hand_1" />
+    <mesh file="fr3/hand_2.obj" name="hand_2" />
+    <mesh file="fr3/hand_3.obj" name="hand_3" />
+    <mesh file="fr3/hand_4.obj" name="hand_4" />
+    <mesh file="fr3/finger_0.obj" name="finger_0" />
+    <mesh file="fr3/finger_1.obj" name="finger_1" />
+    <mesh file="fr3/hand.stl" name="hand_coll" />
+    <material class="husky" name="husky_orange" rgba="0.996 0.941 0.412 1.0" />
+    <material class="husky" name="husky_black" rgba="0.231 0.231 0.231 1.0" />
+    <mesh file="husky/base_link.stl" name="base_link" />
+    <mesh file="husky/wheel.stl" name="wheel" />
+    <mesh file="husky/bumper.obj" name="bumper" />
+    <mesh file="husky/top_chassis.stl" name="top_chassis" />
+    <mesh file="husky/top_plate.stl" name="top_plate" />
+    <mesh file="husky/large_top_plate.obj" name="large_top_plate" />
+    <mesh file="husky/user_rail.stl" name="user_rail" />
+    <mesh file="husky/ROAS_structure_single.stl" name="ROAS_structure_single" />
+    <mesh file="husky/ROAS_structure.stl" name="ROAS_structure" />
+  </asset>
+  <worldbody>
+    <body name="root" pos="0 0 0">
+      <joint armature="0" damping="0" frictionloss="0" name="world_joint" stiffness="0" type="free" />
+      <body name="base_link" pos="0 0 0.13228">
+        <inertial fullinertia="0.6022 1.7386 2.0296 -0.02364 -0.1197 -0.001544" mass="46.034" pos="-0.00065 -0.085 0.062" />
+        <geom class="visual" mesh="base_link" pos="0 0 0" rgba="0.8 0.8 0.0 1.0" type="mesh" />
+        <geom class="collision" pos="0.0 0 0.061875" size="0.4937 0.28545 0.061875" type="box" />
+        <geom class="collision" pos="0 0 0.17562499999999998" size="0.39496000000000003 0.28545 0.051875" type="box" />
+        <site name="imu" pos="0 0 0" size="0.01" />
+        <body name="base_footprint" pos="0 0 -0.13228">
+          <inertial diaginertia="1e-6 1e-6 1e-6" mass="0.001" pos="0 0 0" />
+        </body>
+        <body name="top_structure_link" pos="0 0 0.248">
+          <inertial fullinertia="6.35 7.648 3.775 0.001 1.711 -0.004" mass="36.436" pos="-0.108 0 0.252" />
+          <geom class="visual" mesh="ROAS_structure" pos="0 0 0" rgba="0.231 0.231 0.231 1.0" type="mesh" />
+          <geom class="collision" pos="0 0 0.006" size="0.45 0.325 0.006" type="box" />
+          <geom class="collision" pos="-0.28 0 0.65" size="0.16 0.28 0.65" type="box" />
+        </body>
+        <body childclass="fr3" name="left_tmp_base">
+          <body euler="0 0 0.523598776" gravcomp="1" name="left_fr3_link0" pos="0.345 0.215 0.26">
+            <geom class="visual" material="black" mesh="link0_0" name="left_fr3_link0_0_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_1" name="left_fr3_link0_1_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_2" name="left_fr3_link0_2_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_3" name="left_fr3_link0_3_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_4" name="left_fr3_link0_4_visual" type="mesh" />
+            <geom class="visual" material="red" mesh="link0_5" name="left_fr3_link0_5_visual" type="mesh" />
+            <geom class="visual" material="black" mesh="link0_6" name="left_fr3_link0_6_visual" type="mesh" />
+            <geom class="collision" mesh="link0_coll" name="left_fr3_link0_collision" type="mesh" />
+            <site euler="3.14159 0 0" name="left_fr3_link0_accelerometer_top" pos="0 0 0.05" />
+            <site euler="0 0 0" name="left_fr3_link0_accelerometer_bottom" pos="0 0 0.06" />
+            <body euler="0 0 0" gravcomp="1" name="left_fr3_link1" pos="0 0 0.333">
+              <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint1" range="-2.9007 2.9007" type="hinge" />
+              <geom class="visual" material="white" mesh="link1_0" name="left_fr3_link1_0_visual" type="mesh" />
+              <geom class="collision" mesh="link1_coll" name="left_fr3_link1_collision" type="mesh" />
+              <inertial diaginertia="0.0239286 0.0227246 0.00610634" mass="2.92747" pos="4.128e-07 -0.0181251 -0.0386036" quat="0.998098 -0.0605364 0.00380499 0.0110109" />
+              <site euler="1.5708 0 0" name="left_fr3_link1_accelerometer_top" pos="0 -0.1 0.0" />
+              <site euler="-1.5708 0 0" name="left_fr3_link1_accelerometer_bottom" pos="0 -0.09 0.0" />
+              <body euler="-1.570796326794897 0 0" gravcomp="1" name="left_fr3_link2" pos="0 0 0">
+                <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint2" range="-1.8361 1.8361" type="hinge" />
+                <geom class="visual" material="white" mesh="link2_0" name="left_fr3_link2_0_visual" type="mesh" />
+                <geom class="collision" mesh="link2_coll" name="left_fr3_link2_collision" type="mesh" />
+                <inertial diaginertia="0.0629567 0.0411924 0.0246371" mass="2.93554" pos="0.00318289 -0.0743222 0.00881461" quat="0.502599 0.584437 -0.465998 0.434366" />
+                <site euler="-1.5708 0 0" name="left_fr3_link2_accelerometer_top" pos="0 -0.13 0" />
+                <site euler="1.5708 0 0" name="left_fr3_link2_accelerometer_bottom" pos="0 -0.14 0" />
+                <body euler="1.570796326794897 0 0" gravcomp="1" name="left_fr3_link3" pos="0 -0.316 0">
+                  <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint3" range="-2.9007 2.9007" type="hinge" />
+                  <geom class="visual" material="white" mesh="link3_0" name="left_fr3_link3_0_visual" type="mesh" />
+                  <geom class="visual" material="black" mesh="link3_1" name="left_fr3_link3_1_visual" type="mesh" />
+                  <geom class="collision" mesh="link3_coll" name="left_fr3_link3_collision" type="mesh" />
+                  <inertial diaginertia="0.0267409 0.0189869 0.0171587" mass="2.2449" pos="0.0407016 -0.00482006 -0.0289731" quat="0.921025 -0.244161 0.155272 0.260745" />
+                  <site euler="-1.5708 0 0" name="left_fr3_link3_accelerometer_top" pos="0.0825 0.05 0" />
+                  <site euler="1.5708 0 0" name="left_fr3_link3_accelerometer_bottom" pos="0.0825 0.04 0" />
+                  <body euler="1.570796326794897 0 0" gravcomp="1" name="left_fr3_link4" pos="0.0825 0 0">
+                    <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint4" range="-3.077 -0.1169" type="hinge" />
+                    <geom class="visual" material="white" mesh="link4_0" name="left_fr3_link4_0_visual" type="mesh" />
+                    <geom class="visual" material="black" mesh="link4_1" name="left_fr3_link4_1_visual" type="mesh" />
+                    <geom class="collision" mesh="link4_coll" name="left_fr3_link4_collision" type="mesh" />
+                    <inertial diaginertia="0.05139 0.0372717 0.0160047" mass="2.6156" pos="-0.0459101 0.0630493 -0.00851879" quat="0.438018 0.803311 0.00937812 0.403414" />
+                    <site euler="1.5708 0 0" name="left_fr3_link4_accelerometer_top" pos="-0.0825 0.05 0" />
+                    <site euler="-1.5708 0 0" name="left_fr3_link4_accelerometer_bottom" pos="-0.0825 0.06 0" />
+                    <body euler="-1.570796326794897 0 0" gravcomp="1" name="left_fr3_link5" pos="-0.0825 0.384 0">
+                      <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint5" range="-2.8763 2.8763" type="hinge" />
+                      <geom class="visual" material="white" mesh="link5_0" name="left_fr3_link5_0_visual" type="mesh" />
+                      <geom class="visual" material="white" mesh="link5_1" name="left_fr3_link5_1_visual" type="mesh" />
+                      <geom class="visual" material="black" mesh="link5_2" name="left_fr3_link5_2_visual" type="mesh" />
+                      <geom class="collision" mesh="link5_coll" name="left_fr3_link5_collision" type="mesh" />
+                      <inertial diaginertia="0.0579335 0.0449144 0.0130634" mass="2.32712" pos="-0.00160396 0.0292536 -0.0972966" quat="0.919031 0.125604 0.0751531 -0.366003" />
+                      <site euler="-1.5708 0 0" name="left_fr3_link5_accelerometer_top" pos="0 0.11 0" />
+                      <site euler="1.5708 0 0" name="left_fr3_link5_accelerometer_bottom" pos="0 0.1 0" />
+                      <body euler="1.570796326794897 0 0" gravcomp="1" name="left_fr3_link6" pos="0 0 0">
+                        <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint6" range="0.4398 4.6216" type="hinge" />
+                        <geom class="visual" material="button_green" mesh="link6_0" name="left_fr3_link6_0_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_1" name="left_fr3_link6_1_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_2" name="left_fr3_link6_2_visual" type="mesh" />
+                        <geom class="visual" material="gray" mesh="link6_3" name="left_fr3_link6_3_visual" type="mesh" />
+                        <geom class="visual" material="button_red" mesh="link6_4" name="left_fr3_link6_4_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_5" name="left_fr3_link6_5_visual" type="mesh" />
+                        <geom class="visual" material="black" mesh="link6_6" name="left_fr3_link6_6_visual" type="mesh" />
+                        <geom class="visual" material="button_blue" mesh="link6_7" name="left_fr3_link6_7_visual" type="mesh" />
+                        <geom class="collision" mesh="link6_coll" name="left_fr3_link6_collision" type="mesh" />
+                        <inertial diaginertia="0.0175039 0.0161123 0.00193529" mass="1.81704" pos="0.0597131 -0.0410295 -0.0101693" quat="0.621301 0.552665 0.510011 0.220081" />
+                        <body euler="1.570796326794897 0 0" gravcomp="1" name="left_fr3_link7" pos="0.088 0 0">
+                          <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="left_fr3_joint7" range="-3.0508 3.0508" type="hinge" />
+                          <geom class="visual" material="black" mesh="link7_0" name="left_fr3_link7_0_visual" type="mesh" />
+                          <geom class="visual" material="white" mesh="link7_1" name="left_fr3_link7_1_visual" type="mesh" />
+                          <geom class="visual" material="white" mesh="link7_2" name="left_fr3_link7_2_visual" type="mesh" />
+                          <geom class="visual" material="black" mesh="link7_3" name="left_fr3_link7_3_visual" type="mesh" />
+                          <geom class="collision" mesh="link7_coll" name="left_fr3_link7_collision" type="mesh" />
+                          <inertial diaginertia="0.000223836 0.000223642 5.64132e-07" mass="0.627143" pos="0.00452258 0.00862619 -0.0161633" quat="0.727579 0.0978688 -0.24906 0.63168" />
+                          <body euler="0 0 0" name="left_fr3_link8" pos="0 0 0.107">
+                            <site name="left_fr3_link8_site" pos="0 0 0" />
+                            <body euler="0 0 -0.7853981633974483" gravcomp="1" name="left_fr3_hand" pos="0 0 0">
+                              <geom class="visual" material="off_white" mesh="hand_0" name="left_fr3_hand_0_visual" type="mesh" />
+                              <geom class="visual" material="black" mesh="hand_1" name="left_fr3_hand_1_visual" type="mesh" />
+                              <geom class="visual" material="black" mesh="hand_2" name="left_fr3_hand_2_visual" type="mesh" />
+                              <geom class="visual" material="white" mesh="hand_3" name="left_fr3_hand_3_visual" type="mesh" />
+                              <geom class="visual" material="off_white" mesh="hand_4" name="left_fr3_hand_4_visual" type="mesh" />
+                              <geom class="collision" mesh="hand_coll" name="left_fr3_hand_coll_collision" type="mesh" />
+                              <inertial diaginertia="0.001 0.0025 0.0017" mass="0.73" pos="-0.01 0 0.03" quat="1 0 0 0" />
+                              <site euler="0 0 0" name="left_fr3_hand_tcp" pos="0 0 0.1034" />
+                              <body euler="0 0 0" gravcomp="1" name="left_fr3_leftfinger" pos="0 0 0.0584">
+                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683" />
+                                <geom class="visual" material="off_white" mesh="finger_0" name="left_fr3_leftfinger_0_visual" type="mesh" />
+                                <geom class="visual" material="black" mesh="finger_1" name="left_fr3_leftfinger_1_visual" type="mesh" />
+                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box" />
+                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                              </body>
+                              <body euler="0 0 3.141592653589793" gravcomp="1" name="left_fr3_rightfinger" pos="0 0 0.0584">
+                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683" />
+                                <geom class="visual" material="off_white" mesh="finger_0" name="left_fr3_rightfinger_0_visual" type="mesh" />
+                                <geom class="visual" material="black" mesh="finger_1" name="left_fr3_rightfinger_1_visual" type="mesh" />
+                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box" />
+                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body childclass="fr3" name="right_tmp_base">
+          <body euler="0 0 -0.523598776" gravcomp="1" name="right_fr3_link0" pos="0.345 -0.215 0.26">
+            <geom class="visual" material="black" mesh="link0_0" name="right_fr3_link0_0_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_1" name="right_fr3_link0_1_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_2" name="right_fr3_link0_2_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_3" name="right_fr3_link0_3_visual" type="mesh" />
+            <geom class="visual" material="white" mesh="link0_4" name="right_fr3_link0_4_visual" type="mesh" />
+            <geom class="visual" material="red" mesh="link0_5" name="right_fr3_link0_5_visual" type="mesh" />
+            <geom class="visual" material="black" mesh="link0_6" name="right_fr3_link0_6_visual" type="mesh" />
+            <geom class="collision" mesh="link0_coll" name="right_fr3_link0_collision" type="mesh" />
+            <site euler="3.14159 0 0" name="right_fr3_link0_accelerometer_top" pos="0 0 0.05" />
+            <site euler="0 0 0" name="right_fr3_link0_accelerometer_bottom" pos="0 0 0.06" />
+            <body euler="0 0 0" gravcomp="1" name="right_fr3_link1" pos="0 0 0.333">
+              <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint1" range="-2.9007 2.9007" type="hinge" />
+              <geom class="visual" material="white" mesh="link1_0" name="right_fr3_link1_0_visual" type="mesh" />
+              <geom class="collision" mesh="link1_coll" name="right_fr3_link1_collision" type="mesh" />
+              <inertial diaginertia="0.0239286 0.0227246 0.00610634" mass="2.92747" pos="4.128e-07 -0.0181251 -0.0386036" quat="0.998098 -0.0605364 0.00380499 0.0110109" />
+              <site euler="1.5708 0 0" name="right_fr3_link1_accelerometer_top" pos="0 -0.1 0.0" />
+              <site euler="-1.5708 0 0" name="right_fr3_link1_accelerometer_bottom" pos="0 -0.09 0.0" />
+              <body euler="-1.570796326794897 0 0" gravcomp="1" name="right_fr3_link2" pos="0 0 0">
+                <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint2" range="-1.8361 1.8361" type="hinge" />
+                <geom class="visual" material="white" mesh="link2_0" name="right_fr3_link2_0_visual" type="mesh" />
+                <geom class="collision" mesh="link2_coll" name="right_fr3_link2_collision" type="mesh" />
+                <inertial diaginertia="0.0629567 0.0411924 0.0246371" mass="2.93554" pos="0.00318289 -0.0743222 0.00881461" quat="0.502599 0.584437 -0.465998 0.434366" />
+                <site euler="-1.5708 0 0" name="right_fr3_link2_accelerometer_top" pos="0 -0.13 0" />
+                <site euler="1.5708 0 0" name="right_fr3_link2_accelerometer_bottom" pos="0 -0.14 0" />
+                <body euler="1.570796326794897 0 0" gravcomp="1" name="right_fr3_link3" pos="0 -0.316 0">
+                  <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint3" range="-2.9007 2.9007" type="hinge" />
+                  <geom class="visual" material="white" mesh="link3_0" name="right_fr3_link3_0_visual" type="mesh" />
+                  <geom class="visual" material="black" mesh="link3_1" name="right_fr3_link3_1_visual" type="mesh" />
+                  <geom class="collision" mesh="link3_coll" name="right_fr3_link3_collision" type="mesh" />
+                  <inertial diaginertia="0.0267409 0.0189869 0.0171587" mass="2.2449" pos="0.0407016 -0.00482006 -0.0289731" quat="0.921025 -0.244161 0.155272 0.260745" />
+                  <site euler="-1.5708 0 0" name="right_fr3_link3_accelerometer_top" pos="0.0825 0.05 0" />
+                  <site euler="1.5708 0 0" name="right_fr3_link3_accelerometer_bottom" pos="0.0825 0.04 0" />
+                  <body euler="1.570796326794897 0 0" gravcomp="1" name="right_fr3_link4" pos="0.0825 0 0">
+                    <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint4" range="-3.077 -0.1169" type="hinge" />
+                    <geom class="visual" material="white" mesh="link4_0" name="right_fr3_link4_0_visual" type="mesh" />
+                    <geom class="visual" material="black" mesh="link4_1" name="right_fr3_link4_1_visual" type="mesh" />
+                    <geom class="collision" mesh="link4_coll" name="right_fr3_link4_collision" type="mesh" />
+                    <inertial diaginertia="0.05139 0.0372717 0.0160047" mass="2.6156" pos="-0.0459101 0.0630493 -0.00851879" quat="0.438018 0.803311 0.00937812 0.403414" />
+                    <site euler="1.5708 0 0" name="right_fr3_link4_accelerometer_top" pos="-0.0825 0.05 0" />
+                    <site euler="-1.5708 0 0" name="right_fr3_link4_accelerometer_bottom" pos="-0.0825 0.06 0" />
+                    <body euler="-1.570796326794897 0 0" gravcomp="1" name="right_fr3_link5" pos="-0.0825 0.384 0">
+                      <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint5" range="-2.8763 2.8763" type="hinge" />
+                      <geom class="visual" material="white" mesh="link5_0" name="right_fr3_link5_0_visual" type="mesh" />
+                      <geom class="visual" material="white" mesh="link5_1" name="right_fr3_link5_1_visual" type="mesh" />
+                      <geom class="visual" material="black" mesh="link5_2" name="right_fr3_link5_2_visual" type="mesh" />
+                      <geom class="collision" mesh="link5_coll" name="right_fr3_link5_collision" type="mesh" />
+                      <inertial diaginertia="0.0579335 0.0449144 0.0130634" mass="2.32712" pos="-0.00160396 0.0292536 -0.0972966" quat="0.919031 0.125604 0.0751531 -0.366003" />
+                      <site euler="-1.5708 0 0" name="right_fr3_link5_accelerometer_top" pos="0 0.11 0" />
+                      <site euler="1.5708 0 0" name="right_fr3_link5_accelerometer_bottom" pos="0 0.1 0" />
+                      <body euler="1.570796326794897 0 0" gravcomp="1" name="right_fr3_link6" pos="0 0 0">
+                        <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint6" range="0.4398 4.6216" type="hinge" />
+                        <geom class="visual" material="button_green" mesh="link6_0" name="right_fr3_link6_0_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_1" name="right_fr3_link6_1_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_2" name="right_fr3_link6_2_visual" type="mesh" />
+                        <geom class="visual" material="gray" mesh="link6_3" name="right_fr3_link6_3_visual" type="mesh" />
+                        <geom class="visual" material="button_red" mesh="link6_4" name="right_fr3_link6_4_visual" type="mesh" />
+                        <geom class="visual" material="white" mesh="link6_5" name="right_fr3_link6_5_visual" type="mesh" />
+                        <geom class="visual" material="black" mesh="link6_6" name="right_fr3_link6_6_visual" type="mesh" />
+                        <geom class="visual" material="button_blue" mesh="link6_7" name="right_fr3_link6_7_visual" type="mesh" />
+                        <geom class="collision" mesh="link6_coll" name="right_fr3_link6_collision" type="mesh" />
+                        <inertial diaginertia="0.0175039 0.0161123 0.00193529" mass="1.81704" pos="0.0597131 -0.0410295 -0.0101693" quat="0.621301 0.552665 0.510011 0.220081" />
+                        <body euler="1.570796326794897 0 0" gravcomp="1" name="right_fr3_link7" pos="0.088 0 0">
+                          <joint actuatorgravcomp="true" axis="0 0 1" damping="0.003" frictionloss="0.2" name="right_fr3_joint7" range="-3.0508 3.0508" type="hinge" />
+                          <geom class="visual" material="black" mesh="link7_0" name="right_fr3_link7_0_visual" type="mesh" />
+                          <geom class="visual" material="white" mesh="link7_1" name="right_fr3_link7_1_visual" type="mesh" />
+                          <geom class="visual" material="white" mesh="link7_2" name="right_fr3_link7_2_visual" type="mesh" />
+                          <geom class="visual" material="black" mesh="link7_3" name="right_fr3_link7_3_visual" type="mesh" />
+                          <geom class="collision" mesh="link7_coll" name="right_fr3_link7_collision" type="mesh" />
+                          <inertial diaginertia="0.000223836 0.000223642 5.64132e-07" mass="0.627143" pos="0.00452258 0.00862619 -0.0161633" quat="0.727579 0.0978688 -0.24906 0.63168" />
+                          <body euler="0 0 0" name="right_fr3_link8" pos="0 0 0.107">
+                            <site name="right_fr3_link8_site" pos="0 0 0" />
+                            <body euler="0 0 -0.7853981633974483" gravcomp="1" name="right_fr3_hand" pos="0 0 0">
+                              <geom class="visual" material="off_white" mesh="hand_0" name="right_fr3_hand_0_visual" type="mesh" />
+                              <geom class="visual" material="black" mesh="hand_1" name="right_fr3_hand_1_visual" type="mesh" />
+                              <geom class="visual" material="black" mesh="hand_2" name="right_fr3_hand_2_visual" type="mesh" />
+                              <geom class="visual" material="white" mesh="hand_3" name="right_fr3_hand_3_visual" type="mesh" />
+                              <geom class="visual" material="off_white" mesh="hand_4" name="right_fr3_hand_4_visual" type="mesh" />
+                              <geom class="collision" mesh="hand_coll" name="right_fr3_hand_coll_collision" type="mesh" />
+                              <inertial diaginertia="0.001 0.0025 0.0017" mass="0.73" pos="-0.01 0 0.03" quat="1 0 0 0" />
+                              <site euler="0 0 0" name="right_fr3_hand_tcp" pos="0 0 0.1034" />
+                              <body euler="0 0 0" gravcomp="1" name="right_fr3_leftfinger" pos="0 0 0.0584">
+                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683" />
+                                <geom class="visual" material="off_white" mesh="finger_0" name="right_fr3_leftfinger_0_visual" type="mesh" />
+                                <geom class="visual" material="black" mesh="finger_1" name="right_fr3_leftfinger_1_visual" type="mesh" />
+                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box" />
+                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                              </body>
+                              <body euler="0 0 3.141592653589793" gravcomp="1" name="right_fr3_rightfinger" pos="0 0 0.0584">
+                                <inertial diaginertia="2.375e-06 2.375e-06 7.5e-07" mass="0.015" pos="0.0 0.0 0.0" quat="0.92388 0 0 -0.382683" />
+                                <geom class="visual" material="off_white" mesh="finger_0" name="right_fr3_rightfinger_0_visual" type="mesh" />
+                                <geom class="visual" material="black" mesh="finger_1" name="right_fr3_rightfinger_1_visual" type="mesh" />
+                                <geom pos="0 0.0055 0.0445" size="0.0085 0.004 0.0085" type="box" />
+                                <geom pos="0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="-0.0055 0.002 0.05" size="0.003 0.002 0.003" type="box" />
+                                <geom pos="0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                                <geom pos="-0.0055 0.002 0.0395" size="0.003 0.002 0.0035" type="box" />
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body euler="0 0 0" name="front_left_wheel" pos="0.256 0.2854 0.03282">
+          <inertial diaginertia="1e-9 1e-9 1e-9" mass="1e-6" pos="0 0 0" />
+          <geom class="visual" material="husky_black" mesh="wheel" pos="0 0 0" quat="0 0 0 1" />
+          <joint axis="0 1 0" limited="false" name="front_left_wheel_joint" type="hinge" />
+        </body>
+        <body euler="0 0 0" name="front_right_wheel" pos="0.256 -0.2854 0.03282">
+          <inertial diaginertia="1e-9 1e-9 1e-9" mass="1e-6" pos="0 0 0" />
+          <geom class="visual" material="husky_black" mesh="wheel" pos="0 0 0" quat="0 0 0 1" />
+          <joint axis="0 1 0" limited="false" name="front_right_wheel_joint" type="hinge" />
+        </body>
+        <body euler="0 0 0" name="rear_left_wheel" pos="-0.256 0.2854 0.03282">
+          <inertial diaginertia="1e-9 1e-9 1e-9" mass="1e-6" pos="0 0 0" />
+          <geom class="visual" material="husky_black" mesh="wheel" pos="0 0 0" quat="0 0 0 1" />
+          <joint axis="0 1 0" limited="false" name="rear_left_wheel_joint" type="hinge" />
+        </body>
+        <body euler="0 0 0" name="rear_right_wheel" pos="-0.256 -0.2854 0.03282">
+          <inertial diaginertia="1e-9 1e-9 1e-9" mass="1e-6" pos="0 0 0" />
+          <geom class="visual" material="husky_black" mesh="wheel" pos="0 0 0" quat="0 0 0 1" />
+          <joint axis="0 1 0" limited="false" name="rear_right_wheel_joint" type="hinge" />
+        </body>
+        <body name="top_chassis_link">
+          <geom class="visual" mesh="top_chassis" pos="0 0 0" rgba="0.8 0.8 0.0 1.0" type="mesh" />
+        </body>
+        <body name="user_rail_link" pos="0.272 0 0.245">
+          <geom class="visual" material="husky_black" mesh="user_rail" type="mesh" />
+        </body>
+        <body name="front_bumper_link" pos="0.48 0 0.091">
+          <geom class="visual" euler="1.570795 0 0" mesh="bumper" rgba="0.2 0.2 0.2 1.0" type="mesh" />
+        </body>
+        <body name="rear_bumper_link" pos="-0.48 0 0.091">
+          <geom class="visual" euler="1.570795 3.14159 0" mesh="bumper" rgba="0.2 0.2 0.2 1.0" type="mesh" />
+        </body>
+        <body name="top_plate_link" pos="0.0812 0 0.245">
+          <geom class="visual" material="husky_black" mesh="top_plate" type="mesh" />
+          <body name="top_plate_front_link" pos="0.36367 0 0.00639" />
+          <body name="top_plate_rear_link" pos="-0.36633 0 0.00639" />
+        </body>
+      <body name="left_wheel" pos="0 0.2854 0.03282"><inertial pos="0 0 0" mass="5.274" diaginertia="0.04934 0.08822 0.04934" /><geom name="left_wheel_collision" type="cylinder" size="0.1651 0.008" euler="1.570795 0 0" group="3" mass="0" /><joint name="left_wheel_joint" type="hinge" axis="0 1 0" limited="false" /></body><body name="right_wheel" pos="0 -0.2854 0.03282"><inertial pos="0 0 0" mass="5.274" diaginertia="0.04934 0.08822 0.04934" /><geom name="right_wheel_collision" type="cylinder" size="0.1651 0.008" euler="1.570795 0 0" group="3" mass="0" /><joint name="right_wheel_joint" type="hinge" axis="0 1 0" limited="false" /></body><geom name="front_skid_collision" type="sphere" size="0.05" pos="0.45 0 -0.08228" group="3" mass="0" density="0" friction="0 0 0" condim="1" priority="1" /><geom name="rear_skid_collision" type="sphere" size="0.05" pos="-0.45 0 -0.08228" group="3" mass="0" density="0" friction="0 0 0" condim="1" priority="1" /></body>
+    </body>
+  </worldbody>
+  <actuator>
+    <velocity ctrlrange="-10 10" forcerange="-500 500" joint="left_wheel_joint" kv="140" name="left_wheel_joint" />
+    <velocity ctrlrange="-10 10" forcerange="-500 500" joint="right_wheel_joint" kv="140" name="right_wheel_joint" />
+    </actuator>
+  <equality>
+    <joint name="front_left_wheel_follows" joint1="front_left_wheel_joint" joint2="left_wheel_joint" polycoef="0 1 0 0 0" /><joint name="rear_left_wheel_follows" joint1="rear_left_wheel_joint" joint2="left_wheel_joint" polycoef="0 1 0 0 0" /><joint name="front_right_wheel_follows" joint1="front_right_wheel_joint" joint2="right_wheel_joint" polycoef="0 1 0 0 0" /><joint name="rear_right_wheel_follows" joint1="rear_right_wheel_joint" joint2="right_wheel_joint" polycoef="0 1 0 0 0" /></equality>
+  <actuator>
+    <!-- FR3 motors: the torque command without gravity (gravity compensated by actuatorgravcomp), clipped to ctrlrange (87 Nm joints 1-4, 12 Nm joints 5-7); user = the torque-rate limit [Nm/s], applied by the host at every physics step -->
+    <motor class="fr3" ctrlrange="-87 87" joint="left_fr3_joint1" name="left_fr3_joint1" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="left_fr3_joint2" name="left_fr3_joint2" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="left_fr3_joint3" name="left_fr3_joint3" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="left_fr3_joint4" name="left_fr3_joint4" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="left_fr3_joint5" name="left_fr3_joint5" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="left_fr3_joint6" name="left_fr3_joint6" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="left_fr3_joint7" name="left_fr3_joint7" user="1000" />
+  </actuator>
+  <actuator>
+    <motor class="fr3" ctrlrange="-87 87" joint="right_fr3_joint1" name="right_fr3_joint1" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="right_fr3_joint2" name="right_fr3_joint2" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="right_fr3_joint3" name="right_fr3_joint3" user="1000" />
+    <motor class="fr3" ctrlrange="-87 87" joint="right_fr3_joint4" name="right_fr3_joint4" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="right_fr3_joint5" name="right_fr3_joint5" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="right_fr3_joint6" name="right_fr3_joint6" user="1000" />
+    <motor class="fr3" ctrlrange="-12 12" joint="right_fr3_joint7" name="right_fr3_joint7" user="1000" />
+  </actuator>
+  </mujoco>
