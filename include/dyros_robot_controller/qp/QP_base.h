@@ -41,6 +41,7 @@ namespace drc
         static constexpr double COLLISION_MARGIN                = 0.01;   // minimum distance between the links [m]
         static constexpr double JOINT_LIMIT_MARGIN              = 0.05;   // margin on each side of the joint limits, ratio of the joint range
         static constexpr double MANIPULATOR_SLACK_WEIGHT        = 100.0;  // weight of the slack variables, manipulator
+        static constexpr double MOBILE_MANIPULATOR_SLACK_WEIGHT = 1000.0; // weight of the slack variables, mobile manipulator
 
         // Parameters of the QPID and the HQPID, whose constraints have no slack variables.
         static constexpr double HOCBF_ALPHA                     = 15.0;   // decay rate of the CBF constraints of the QPID and the HQPID

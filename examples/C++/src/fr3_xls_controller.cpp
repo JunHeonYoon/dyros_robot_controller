@@ -109,29 +109,29 @@ FR3XLSController::FR3XLSController(const double dt)
     // --- Gain
     mani_joint_kp_.setZero(mani_dof_);
     mani_joint_kv_.setZero(mani_dof_);
-    qpik_vel_damping_.setZero(actuator_dof_);
-    qpik_acc_damping_.setZero(actuator_dof_);
-    qpid_vel_damping_.setZero(actuator_dof_);
-    qpid_acc_damping_.setZero(actuator_dof_);
+    qpik_vel_damping_.setZero(mani_dof_ + 3);   // [manipulator; v_x, v_y, omega]
+    qpik_acc_damping_.setZero(mani_dof_ + 3);
+    qpid_vel_damping_.setZero(mani_dof_ + 3);
+    qpid_acc_damping_.setZero(mani_dof_ + 3);
     mani_joint_kp_         << 600.0, 600.0, 600.0, 600.0, 250.0, 150.0,  50.0;
     mani_joint_kv_         <<  30.0,  30.0,  30.0,  30.0,  10.0,  10.0,   5.0;
     task_ik_kp_            <<  10.0,  10.0,  10.0,  30.0,  30.0,  30.0;
     task_id_kp_            << 600.0, 600.0, 600.0,1000.0,1000.0,1000.0;
     task_id_kv_            <<  20.0,  20.0,  20.0,  30.0,  30.0,  30.0;
     qpik_tracking_         <<  10.0,  10.0,  10.0,  40.0,  40.0,  40.0;
-    qpik_vel_damping_.segment(robot_data_->getActuatorIndex().mani_start, mani_dof_)
+    qpik_vel_damping_.head(mani_dof_)
                             <<  0.01,  0.01,  0.01,  0.01,  0.01,  0.01,  0.01;
-    qpik_vel_damping_.segment(robot_data_->getActuatorIndex().mobi_start, mobile_dof_).setConstant(0.1);
-    qpik_acc_damping_.segment(robot_data_->getActuatorIndex().mani_start, mani_dof_)
+    qpik_vel_damping_.tail(3).setConstant(0.1);
+    qpik_acc_damping_.head(mani_dof_)
                         << 0.00001, 0.00001, 0.00001, 0.00001, 0.00001, 0.00001, 0.00001;
-    qpik_acc_damping_.segment(robot_data_->getActuatorIndex().mobi_start, mobile_dof_).setConstant(0.1);
+    qpik_acc_damping_.tail(3).setConstant(0.1);
     qpid_tracking_         <<  10.0,  10.0,  10.0,   1.0,   1.0,   1.0;
-    qpid_vel_damping_.segment(robot_data_->getActuatorIndex().mani_start, mani_dof_)
+    qpid_vel_damping_.head(mani_dof_)
                         <<   0.1,   0.1,   0.1,   0.1,   0.1,   0.1,   0.1;
-    qpid_vel_damping_.segment(robot_data_->getActuatorIndex().mobi_start, mobile_dof_).setConstant(0.1);
-    qpid_acc_damping_.segment(robot_data_->getActuatorIndex().mani_start, mani_dof_)
+    qpid_vel_damping_.tail(3).setConstant(0.1);
+    qpid_acc_damping_.head(mani_dof_)
                         <<   5.0,   5.0,   5.0,   5.0,   5.0,   5.0,   5.0;
-    qpid_acc_damping_.segment(robot_data_->getActuatorIndex().mobi_start, mobile_dof_).setConstant(0.1);
+    qpid_acc_damping_.tail(3).setConstant(0.1);
 
     robot_controller_->setManipulatorJointGain(mani_joint_kp_, mani_joint_kv_);
     robot_controller_->setIKGain(task_ik_kp_);

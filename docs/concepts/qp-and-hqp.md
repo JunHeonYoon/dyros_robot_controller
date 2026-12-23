@@ -118,6 +118,12 @@ Vertices more than 0.3 m apart along \(n\) are left out.
 
     Primitive-vs-primitive distance queries run in **O(1)** closed form. A robot with 7 links and all-primitive collision models typically completes the full pairwise check in **< 0.05 ms**.
 
+### Mobile manipulator
+
+For a mobile manipulator the variables are \([\eta;\, s]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base. In addition to the constraints above, the base velocity is limited by `max_lin_speed` and `max_ang_speed` of `KinematicParam`.
+
+The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\). The outputs are the wheel velocities and the manipulator joint velocities.
+
 ---
 
 ## QPID — QP Inverse Dynamics {#qpid-objective}
@@ -227,6 +233,16 @@ There is one row per pair of vertices of the collision pairs, with the distance 
     The same Pinocchio + FCL distance computation used in QPIK is also performed every step in QPID.
     See the [identical warning in the QPIK section](#3-self-collision-avoidance-1st-order-cbf) — the recommendation to replace `<collision>` meshes with primitive shapes applies equally here.
 
+### Mobile manipulator
+
+For a mobile manipulator the variables are \([\dot{\eta};\, \tau]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base, and the manipulator torques \(\tau\). The cost of the input change is on the base acceleration as well. In addition to the constraints above:
+
+- the bounds limit the base acceleration by `max_lin_acc` and `max_ang_acc` of `KinematicParam`;
+- the base velocity is limited by `max_lin_speed` and `max_ang_speed` of `KinematicParam` (1st-order CBF);
+- the base position \((x, y)\) is kept within the limits of the virtual joints of the URDF (2nd-order CBF).
+
+The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\). The outputs are the wheel accelerations and the manipulator torques.
+
 ---
 
 ## Hierarchical QP (HQPIK / HQPID) {#hierarchical-qp}
@@ -256,6 +272,8 @@ where \(J_{\text{eq}}^{(k)}\) stacks the Jacobians of levels \(0,\ldots,k-1\) an
 \(v_{\text{eq}}^{(k)} = J_{\text{eq}}^{(k)} \dot{q}_{k-1}^*\) uses the optimal velocity from the previous level.
 
 **3. Shared inequality constraints** (joint limits, singularity, self-collision) are computed once per cycle and applied identically to all levels.
+HQPIK uses the constraints of QPIK, with slack variables, and HQPID those of QPID, without slack variables.
+For a mobile manipulator HQPIK and HQPID have the variables and the damping weights of QPIK and QPID.
 
 ### Input format
 
@@ -270,6 +288,26 @@ robot_controller.HQPIKStep(hierarchy, qdot_desired);
 ```
 
 The hierarchy is rebuilt automatically when the number of tasks per level changes.
+
+---
+
+## Parameters {#parameters}
+
+The parameters of the QP formulations are `constexpr` values in `include/dyros_robot_controller/qp/QP_base.h`. Edit the values there and build the library again.
+
+| Name | Value | Used by | Meaning |
+| --- | --- | --- | --- |
+| `QP_TIME_LIMIT` | 3e-4 | OSQP, qpOASES | Time limit of one QP [s] |
+| `CBF_ALPHA` | 100 | QPIK, HQPIK | Decay rate \(\alpha\) of the CBF constraints |
+| `COLLISION_MARGIN` | 0.01 | QPIK, HQPIK | Minimum distance between the links [m] |
+| `JOINT_LIMIT_MARGIN` | 0.05 | QPIK, HQPIK | Margin on each side of the joint limits, ratio of the joint range |
+| `MANIPULATOR_SLACK_WEIGHT` | 100 | QPIK, HQPIK of a manipulator | Weight of the slack variables |
+| `MOBILE_MANIPULATOR_SLACK_WEIGHT` | 1000 | QPIK, HQPIK of a mobile manipulator | Weight of the slack variables |
+| `HOCBF_ALPHA` | 15 | QPID, HQPID | Decay rate \(\alpha\) of the CBF constraints |
+| `MIN_DISTANCE` | 0.005 | QPID, HQPID | Minimum distance between the links [m] |
+| `MIN_MANIPULABILITY` | 0.03 | QPID, HQPID | Minimum manipulability of a task link |
+| `MIN_JOINT_LIMIT_DISTANCE` | 0.01 | QPID, HQPID | Minimum distance to the joint position limits [rad] |
+| `INPUT_CHANGE_WEIGHT` | 10 | QPID | Weight of the change of the input from the last call |
 
 ---
 

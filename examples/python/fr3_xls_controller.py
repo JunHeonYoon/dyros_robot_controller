@@ -144,23 +144,23 @@ class FR3XLSController:
         self.task_id_kp = np.array([600.0, 600.0, 600.0, 1000.0, 1000.0, 1000.0])
         self.task_id_kv = np.array([20.0, 20.0, 20.0, 30.0, 30.0, 30.0])
         self.qpik_tracking = np.array([10.0, 10.0, 10.0, 40.0, 40.0, 40.0])
-        self.qpik_vel_damping = np.zeros(self.actuated_dof)
-        self.qpik_vel_damping[actuator_idx.mani_start:actuator_idx.mani_start + self.mani_dof] = \
+        self.qpik_vel_damping = np.zeros(self.mani_dof + 3)   # [manipulator; v_x, v_y, omega]
+        self.qpik_vel_damping[:self.mani_dof] = \
             np.array([0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01])
-        self.qpik_vel_damping[actuator_idx.mobi_start:actuator_idx.mobi_start + self.mobi_dof] = 0.1
-        self.qpik_acc_damping = np.zeros(self.actuated_dof)
-        self.qpik_acc_damping[actuator_idx.mani_start:actuator_idx.mani_start + self.mani_dof] = \
+        self.qpik_vel_damping[self.mani_dof:] = 0.1
+        self.qpik_acc_damping = np.zeros(self.mani_dof + 3)
+        self.qpik_acc_damping[:self.mani_dof] = \
             np.array([0.00001, 0.00001, 0.00001, 0.00001, 0.00001, 0.00001, 0.00001])
-        self.qpik_acc_damping[actuator_idx.mobi_start:actuator_idx.mobi_start + self.mobi_dof] = 0.1
+        self.qpik_acc_damping[self.mani_dof:] = 0.1
         self.qpid_tracking = np.array([10.0, 10.0, 10.0, 1.0, 1.0, 1.0])
-        self.qpid_vel_damping = np.zeros(self.actuated_dof)
-        self.qpid_vel_damping[actuator_idx.mani_start:actuator_idx.mani_start + self.mani_dof] = \
+        self.qpid_vel_damping = np.zeros(self.mani_dof + 3)
+        self.qpid_vel_damping[:self.mani_dof] = \
             np.array([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1])
-        self.qpid_vel_damping[actuator_idx.mobi_start:actuator_idx.mobi_start + self.mobi_dof] = 0.1
-        self.qpid_acc_damping = np.zeros(self.actuated_dof)
-        self.qpid_acc_damping[actuator_idx.mani_start:actuator_idx.mani_start + self.mani_dof] = \
+        self.qpid_vel_damping[self.mani_dof:] = 0.1
+        self.qpid_acc_damping = np.zeros(self.mani_dof + 3)
+        self.qpid_acc_damping[:self.mani_dof] = \
             np.array([5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0])
-        self.qpid_acc_damping[actuator_idx.mobi_start:actuator_idx.mobi_start + self.mobi_dof] = 0.1
+        self.qpid_acc_damping[self.mani_dof:] = 0.1
 
         self.robot_controller.set_manipulator_joint_gain(kp=self.mani_joint_kp, kv=self.mani_joint_kv)
         self.robot_controller.set_IK_gain(kp=self.task_ik_kp)

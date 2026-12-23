@@ -208,8 +208,8 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         Parameters:
             w_tracking      : (np.ndarray | None) Weight for task velocity tracking for every link.
             link_w_tracking : (dict[str, np.ndarray] | None) Weight for task velocity tracking per links.
-            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as actuator_dof.
-            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as actuator_dof.
+            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
         """
         if w_tracking is not None and link_w_tracking is not None:
             raise ValueError("Only one of w_tracking or link_w_tracking can be set")
@@ -221,10 +221,10 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
             super().setQPIKTrackingGain(_as_vector(w_tracking, "w_tracking", 6))
 
         if w_vel_damping is not None:
-            super().setQPIKJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.actuated_dof))
+            super().setQPIKJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.mani_dof + 3))
 
         if w_acc_damping is not None:
-            super().setQPIKJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.actuated_dof))
+            super().setQPIKJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.mani_dof + 3))
 
     def set_QPID_gain(self,
                       *,
@@ -239,8 +239,8 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
             Parameters:
             w_tracking          : (np.ndarray | None) Weight for task acceleration tracking for every link.
             link_w_tracking     : (dict[str, np.ndarray] | None) Weight for task acceleration tracking per links.
-            w_vel_damping       : (np.ndarray | None) Weight for actuator velocity damping; its size must same as actuator_dof.
-            w_acc_damping       : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as actuator_dof.
+            w_vel_damping       : (np.ndarray | None) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+            w_acc_damping       : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
         """
         if w_tracking is not None and link_w_tracking is not None:
             raise ValueError("Only one of w_tracking or link_w_tracking can be set")
@@ -252,10 +252,10 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
             super().setQPIDTrackingGain(_as_gain_map(link_w_tracking, "link_w_tracking"))
 
         if w_vel_damping is not None:
-            super().setQPIDJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.actuated_dof))
+            super().setQPIDJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.mani_dof + 3))
 
         if w_acc_damping is not None:
-            super().setQPIDJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.actuated_dof))
+            super().setQPIDJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.mani_dof + 3))
 
     def set_HQPIK_gain(self,
                        *,
@@ -270,8 +270,8 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         Parameters:
             w_tracking      : (np.ndarray | None) Weight for task velocity tracking for every link.
             link_w_tracking : (dict[str, np.ndarray] | None) Weight for task velocity tracking per links.
-            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as actuator_dof.
-            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as actuator_dof.
+            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
         """
         if w_tracking is not None and link_w_tracking is not None:
             raise ValueError("Only one of w_tracking or link_w_tracking can be set")
@@ -280,9 +280,9 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         if link_w_tracking is not None:
             super().setHQPIKTrackingGain(_as_gain_map(link_w_tracking, "link_w_tracking"))
         if w_vel_damping is not None:
-            super().setHQPIKJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.actuated_dof))
+            super().setHQPIKJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.mani_dof + 3))
         if w_acc_damping is not None:
-            super().setHQPIKJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.actuated_dof))
+            super().setHQPIKJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.mani_dof + 3))
 
     def set_HQPID_gain(self,
                        *,
@@ -297,8 +297,8 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         Parameters:
             w_tracking      : (np.ndarray | None) Weight for task acceleration tracking for every link.
             link_w_tracking : (dict[str, np.ndarray] | None) Weight for task acceleration tracking per links.
-            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as actuator_dof.
-            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as actuator_dof.
+            w_vel_damping   : (np.ndarray | None) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
+            w_acc_damping   : (np.ndarray | None) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, omega].
         """
         if w_tracking is not None and link_w_tracking is not None:
             raise ValueError("Only one of w_tracking or link_w_tracking can be set")
@@ -307,9 +307,9 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         if link_w_tracking is not None:
             super().setHQPIDTrackingGain(_as_gain_map(link_w_tracking, "link_w_tracking"))
         if w_vel_damping is not None:
-            super().setHQPIDJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.actuated_dof))
+            super().setHQPIDJointVelGain(_as_vector(w_vel_damping, "w_vel_damping", self._robot_data.mani_dof + 3))
         if w_acc_damping is not None:
-            super().setHQPIDJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.actuated_dof))
+            super().setHQPIDJointAccGain(_as_vector(w_acc_damping, "w_acc_damping", self._robot_data.mani_dof + 3))
 
     # ================================ Joint space Functions ================================
 
