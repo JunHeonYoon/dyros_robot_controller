@@ -46,7 +46,7 @@ namespace drc
          * This class provides a framework for setting up and solving QP problems.
          * It includes methods for setting the size of the QP, defining cost functions,
          * constraints, and solving the QP problem. The numerical solve is delegated to
-         * a pluggable backend (OSQP or qpOASES) selected via setSolverType().
+         * a pluggable backend (OSQP, qpOASES or DAQP) selected via setSolverType().
          */
         class QPBase
         {
@@ -56,8 +56,8 @@ namespace drc
                  * @param solver (SolverType) Backend to solve with. Defaults to
                  *               SolverType::OSQP; pass SolverType::QPOASES to use qpOASES.
                  *
-                 * If the requested backend was not compiled into this build, the other one
-                 * is used instead and a warning is emitted — at least one is guaranteed to
+                 * If the requested backend was not compiled into this build, another one
+                 * is used instead and a warning is emitted — OSQP or qpOASES is guaranteed to
                  * exist, since CMake fails the configure step when neither is found.
                  */
                 explicit QPBase(SolverType solver = SolverType::OSQP)
@@ -67,18 +67,19 @@ namespace drc
                 virtual ~QPBase() = default;
                 /**
                  * @brief Select the underlying QP solver backend.
-                 * @param solver (SolverType) SolverType::OSQP or SolverType::QPOASES.
+                 * @param solver (SolverType) SolverType::OSQP, SolverType::QPOASES or SolverType::DAQP.
                  *
                  * Switching the backend instantiates the corresponding solver so the next
                  * solveQP() call performs a clean (cold-started) setup. Requesting a backend
-                 * that was not compiled in falls back to the one that was, with a warning.
+                 * that was not compiled in falls back to one that was, with a warning.
                  */
                 void setSolverType(SolverType solver)
                 {
                     if (!isSolverAvailable(solver))
                     {
-                        const SolverType fallback = (solver == SolverType::OSQP)
-                                                  ? SolverType::QPOASES : SolverType::OSQP;
+                        const SolverType fallback =
+                            (solver != SolverType::QPOASES && isSolverAvailable(SolverType::QPOASES))
+                                ? SolverType::QPOASES : SolverType::OSQP;
                         std::cerr << "[QP] WARNING: '" << toString(solver)
                                   << "' backend was not compiled into this build; using '"
                                   << toString(fallback) << "' instead" << std::endl;
@@ -91,7 +92,7 @@ namespace drc
                 }
                 /**
                  * @brief Select the underlying QP solver backend by name.
-                 * @param solver_name (std::string) "osqp" or "qpoases" (case-insensitive).
+                 * @param solver_name (std::string) "osqp", "qpoases" or "daqp" (case-insensitive).
                  *
                  * An unrecognised name leaves the current backend untouched.
                  */
@@ -113,7 +114,7 @@ namespace drc
                  */
                 SolverType solverType() const { return solver_type_; }
                 /**
-                 * @brief Name of the currently selected backend ("osqp" / "qpoases").
+                 * @brief Name of the currently selected backend ("osqp" / "qpoases" / "daqp").
                  */
                 const char* solverName() const { return backend_ ? backend_->name() : "none"; }
                 /**
@@ -298,7 +299,7 @@ namespace drc
                 SuhanBenchmark timer_;          // Timer for benchmarking
                 TimeDuration time_status_;      // Time durations structure for the QP solving process
 
-                SolverType solver_type_ = SolverType::OSQP; // Selected QP backend (OSQP / qpOASES)
+                SolverType solver_type_ = SolverType::OSQP; // Selected QP backend (OSQP / qpOASES / DAQP)
                 double time_limit_ = QP_TIME_LIMIT;      // Per-solve time budget [s] of OSQP and qpOASES
                 std::unique_ptr<QPSolverBackend> backend_; // Active solver backend
         };

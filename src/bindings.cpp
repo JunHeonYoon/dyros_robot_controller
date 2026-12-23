@@ -869,6 +869,7 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
     bp::enum_<QP::SolverType>("QPSolverType")
         .value("OSQP",    QP::SolverType::OSQP)
         .value("QPOASES", QP::SolverType::QPOASES)
+        .value("DAQP",    QP::SolverType::DAQP)
         .export_values();
 
     // Which backends this build actually contains, so Python can check before

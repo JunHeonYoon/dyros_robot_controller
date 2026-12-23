@@ -33,14 +33,14 @@ namespace drc
         /**
          * @brief Selectable QP solver backend.
          */
-        enum class SolverType { OSQP, QPOASES };
+        enum class SolverType { OSQP, QPOASES, DAQP };
 
 
         /**
          * @brief Whether a backend was compiled into this build.
          *
-         * Both backends are optional at configure time: CMake enables each one
-         * depending on what it found, and requires at least one of them. Code that
+         * The backends are optional at configure time: CMake enables each one
+         * depending on what it found, and requires OSQP or qpOASES. Code that
          * lets the user pick a backend must consult this before instantiating one.
          *
          * Answered by the library rather than by a macro the consumer can see: the
@@ -52,16 +52,16 @@ namespace drc
         bool isSolverAvailable(SolverType type);
 
         /**
-         * @brief Lower-case name of a backend ("osqp" / "qpoases").
+         * @brief Lower-case name of a backend ("osqp" / "qpoases" / "daqp").
          */
         inline const char* toString(SolverType type)
         {
-            return (type == SolverType::OSQP) ? "osqp" : "qpoases";
+            return (type == SolverType::OSQP) ? "osqp" : (type == SolverType::QPOASES) ? "qpoases" : "daqp";
         }
 
         /**
          * @brief Parse a backend name, case-insensitively.
-         * @param name (std::string) "osqp" or "qpoases".
+         * @param name (std::string) "osqp", "qpoases" or "daqp".
          * @param out  (SolverType) Set to the parsed value on success, untouched otherwise.
          * @return (bool) True if the name was recognised.
          */
@@ -73,6 +73,7 @@ namespace drc
 
             if (lowered == "osqp")    { out = SolverType::OSQP;    return true; }
             if (lowered == "qpoases") { out = SolverType::QPOASES; return true; }
+            if (lowered == "daqp")    { out = SolverType::DAQP;    return true; }
             return false;
         }
 

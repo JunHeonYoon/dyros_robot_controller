@@ -36,6 +36,7 @@ class QPSolverType(IntEnum):
 
     OSQP    = int(drc_cpp.QPSolverType.OSQP)
     QPOASES = int(drc_cpp.QPSolverType.QPOASES)
+    DAQP    = int(drc_cpp.QPSolverType.DAQP)
 
 def qp_solver_available(solver: QPSolverType) -> bool:
     """Whether the given QP backend was compiled into this build.
