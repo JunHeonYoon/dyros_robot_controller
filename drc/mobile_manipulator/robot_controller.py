@@ -418,7 +418,7 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         """
         if qddot_mani_target is not None:
             qddot_mani_target = qddot_mani_target.reshape(-1)
-            assert qddot_mani_target.size == self._robot_data.dof, f"Size of qddot_mani_target {qddot_mani_target.size} is not equal to mani_dof {self._robot_data.mani_dof}"
+            assert qddot_mani_target.size == self._robot_data.mani_dof, f"Size of qddot_mani_target {qddot_mani_target.size} is not equal to mani_dof {self._robot_data.mani_dof}"
             return super().moveManipulatorJointTorqueStep(qddot_mani_target, use_mass)
 
         if q_mani_target is not None and qdot_mani_target is not None:

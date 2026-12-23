@@ -98,7 +98,7 @@ namespace drc
 
         void RobotController::setManipulatorJointGain(const Eigen::Ref<const VectorXd>& Kp, const Eigen::Ref<const VectorXd>& Kv)
         {
-            assert(Kp.size() == mani_dof_ && Kv.size() != mani_dof_);
+            assert(Kp.size() == mani_dof_ && Kv.size() == mani_dof_);
             Kp_mani_joint_ = Kp;
             Kv_mani_joint_ = Kv;
         }

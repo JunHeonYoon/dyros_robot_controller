@@ -290,10 +290,10 @@ namespace drc
                 double py = param_.base2wheel_positions[i](1);
                 double phi = steer_angle(i);
 
-                J_p_tilda.block(2*i,0,2,3) << 1, 0, -(py + b*sin(phi)),
-                                              0, 1,  (px + b*cos(phi));
-                J_q_inv.block(2*i,2*i,2,2) <<  b*sin(phi), r*cos(phi),
-                                              -b*cos(phi), r*sin(phi);
+                J_p_tilda.block(2*i,0,2,3) << 1, 0, -(py - b*sin(phi)),
+                                              0, 1,  (px - b*cos(phi));
+                J_q_inv.block(2*i,2*i,2,2) << -b*sin(phi), r*cos(phi),
+                                               b*cos(phi), r*sin(phi);
 
             }
 

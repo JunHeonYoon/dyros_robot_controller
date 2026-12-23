@@ -226,7 +226,7 @@ class RobotData(drc_cpp.ManipulatorRobotData):
         qdot = qdot.reshape(-1)
         assert q.size == self.dof, f"Size of q {q.size} is not equal to dof {self.dof}"
         assert qdot.size == self.dof, f"Size of qot {qdot.size} is not equal to dof {self.dof}, 1"
-        min_result = super().computeMinDistance(q, qdot, with_grad, with_graddot)
+        min_result = super().computeMinDistance(q, qdot, with_grad, with_graddot, False)
         return min_result.distance, min_result.grad, min_result.grad_dot
     
     def compute_manipulability(self, q: np.ndarray, qdot: np.ndarray, with_grad: bool, with_graddot: bool, link_name: str) -> Tuple[float, np.ndarray, np.ndarray]:
@@ -482,7 +482,7 @@ class RobotData(drc_cpp.ManipulatorRobotData):
         Return:
             (Tuple[float, np.ndarray, np.ndarray]) Minimum distance, its gradient, and its gradient time variation.
         """
-        min_result = super().getMinDistance(with_grad, with_graddot)
+        min_result = super().getMinDistance(with_grad, with_graddot, False)
         return min_result.distance, min_result.grad, min_result.grad_dot
     
     def get_manipulability(self, with_grad: bool, with_graddot: bool, link_name:str):

@@ -147,7 +147,7 @@ class RobotData(drc_cpp.MobileRobotData):
         Returns:
             (KinematicParam) Reference to KinematicParam.
         """
-        return self.kine_param
+        return self._param
     
     def get_wheel_num(self) -> int:
         """

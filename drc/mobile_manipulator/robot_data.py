@@ -1051,7 +1051,7 @@ class RobotData(drc_cpp.MobileManipulatorRobotData):
         Return:
             (Tuple[float, np.ndarray, np.ndarray]) Minimum distance, its gradient, and its gradient time variation.
         """
-        min_result = super().getMinDistance(with_grad, with_graddot)
+        min_result = super().getMinDistance(with_grad, with_graddot, False)
         return min_result.distance, min_result.grad, min_result.grad_dot
     
     def get_jacobian_actuated(self, link_name: str) -> np.ndarray:

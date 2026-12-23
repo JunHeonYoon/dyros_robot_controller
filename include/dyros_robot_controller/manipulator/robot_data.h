@@ -250,14 +250,14 @@ namespace drc
                  * @param name (std::string) Joint name.
                  * @return (int) Start index in q. Returns -1 if no joint with the given name exists.
                  */
-                int getJointQIndex(const std::string& name);
+                virtual int getJointQIndex(const std::string& name);
 
                 /**
                  * @brief Get the start index of the given joint in the generalized velocity vector v.
                  * @param name (std::string) Joint name.
                  * @return (int) Start index in v. Returns -1 if no joint with the given name exists.
                  */
-                int getJointVIndex(const std::string& name);
+                virtual int getJointVIndex(const std::string& name);
 
                 // Root link (base link default)
                 /**
@@ -419,12 +419,11 @@ namespace drc
 
                 /**
                  * @brief Compute the manipulability from the Jacobian, shared by computeManipulability and getManipulability.
-                 * @param q           (Eigen::VectorXd) Joint positions of the whole model.
                  * @param J           (Eigen::MatrixXd) Jacobian of the link with respect to the manipulator joints.
                  * @param Jdot        (Eigen::MatrixXd) Time variation of J, used only with with_graddot.
-                 * @param joint_start (int) Index of the first manipulator joint in q.
+                 * @param joint_start (int) Index of the first manipulator joint in the joint velocities of the whole model.
                  */
-                ManipulabilityResult manipulability(const Eigen::Ref<const VectorXd>& q, const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const std::string& link_name, const int joint_start);
+                ManipulabilityResult manipulability(const MatrixXd& J, const MatrixXd& Jdot, const bool with_grad, const bool with_graddot, const int joint_start);
 
                 // Cached frame name lists
                 std::vector<std::string> link_frame_names_;   // URDF <link> names
