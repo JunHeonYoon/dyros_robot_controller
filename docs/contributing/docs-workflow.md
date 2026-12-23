@@ -29,6 +29,13 @@ mkdocs build --strict
 
 ## Deployment
 
-The GitHub Actions workflow in `.github/workflows/docs.yml` builds the MkDocs site and publishes the generated `site/` directory through GitHub Pages.
+The GitHub Actions workflow in `.github/workflows/docs.yml` has two jobs.
 
-GitHub Pages should be configured to use **GitHub Actions** as its source.
+| Job | Runs on | Does |
+| --- | --- | --- |
+| `build` | every pull request, every push to `devel` and `main` | `mkdocs build --strict`; a broken link or a missing page fails the check |
+| `deploy` | every push to `main`, and a manual run of the workflow on `main` | `mkdocs gh-deploy`: builds the site and pushes it to the `gh-pages` branch |
+
+GitHub Pages serves the `gh-pages` branch (repository **Settings → Pages → Source: Deploy from a branch, `gh-pages`, `/ (root)`**). The site therefore shows the documentation of `main`: a change in `devel` appears on the site when `devel` is merged into `main`.
+
+To publish again without a new commit, open **Actions → Documentation → Run workflow** and select `main`.
