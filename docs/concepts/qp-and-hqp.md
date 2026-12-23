@@ -1,6 +1,6 @@
 # QP and HQP Control
 
-QP-based controllers formulate the control problem as a **Quadratic Program** so that task tracking, joint constraints, singularity avoidance, and self-collision avoidance can all be handled simultaneously.
+QP-based controllers formulate the control problem as a **Quadratic Program** so that task tracking, joint constraints, singularity avoidance (QPID and HQPID), and self-collision avoidance can all be handled simultaneously.
 
 ---
 
@@ -18,7 +18,7 @@ QPIK computes joint velocities \(\dot{q}\) from desired task-space velocities.
 + w_s\,\mathbf{1}^T s
 \]
 
-The weight of the slack variables is \(w_s = 100\) for manipulators and \(w_s = 1000\) for mobile manipulators.
+\(s\) stacks the slack variables of the constraints: one per joint for the lower position limit, one per joint for the upper position limit, and one for self collision. Their weight is \(w_s = 100\) for manipulators and \(w_s = 1000\) for mobile manipulators. \(\dot{q}_{\text{now}}\) is the measured joint velocity.
 
 Rewritten in standard QP form \(\min \tfrac{1}{2}z^TPz + q^Tz\) with \(z = [\dot{q};\, s]\):
 
@@ -44,9 +44,11 @@ w_s\,\mathbf{1}
 | \(W_2 = \text{diag}(w_{\text{vel}})\) | `setQPIKJointVelGain` | Joint velocity magnitude penalty (regularisation) |
 | \(W_3 = \text{diag}(w_{\text{acc}})\) | `setQPIKJointAccGain` | Joint acceleration penalty (smoothness) |
 
+The defaults are \(w_{\text{tracking}} = 1\), \(w_{\text{vel}} = 0\) and \(w_{\text{acc}} = 1\).
+
 !!! tip "Tuning guidance"
     - Increase \(W_{1,i}\) to track the task more aggressively.
-    - Increase \(W_2\) to keep joints slow near limits.
+    - Increase \(W_2\) to keep the joint velocities small.
     - Increase \(W_3\) to smooth out velocity commands between steps.
     - All three together form a weighted regulariser; if only one task is given and no constraints are active, the solution degenerates to a damped pseudoinverse.
 
@@ -65,11 +67,11 @@ Safety constraints are enforced using **Control Barrier Functions (CBF)**.
 #### 1. Joint angle limits (1st-order CBF)
 
 Define \(h_{\min}(q) = q - q_{\min} \geq 0\) and \(h_{\max}(q) = q_{\max} - q \geq 0\), where \(q_{\min}\) and \(q_{\max}\) are the limits of the URDF moved inward by 5 % of the joint range on each side.
-The 1st-order CBF conditions with soft-slack \(s \geq 0\) yield:
+The 1st-order CBF conditions with the slack variables \(s_{\min} \geq 0\) of the lower and \(s_{\max} \geq 0\) of the upper limits, and the decay rate \(\alpha = 100\), yield:
 
 \[
-\begin{bmatrix} I & I \\ -I & I \end{bmatrix}
-\begin{bmatrix} \dot{q} \\ s \end{bmatrix}
+\begin{bmatrix} I & I & 0 \\ -I & 0 & I \end{bmatrix}
+\begin{bmatrix} \dot{q} \\ s_{\min} \\ s_{\max} \end{bmatrix}
 \geq
 \begin{bmatrix} -\alpha(q - q_{\min}) \\ -\alpha(q_{\max} - q) \end{bmatrix}
 \]
@@ -82,14 +84,14 @@ Define \(h_{\text{sing}}(q) = w(q) - w_{\min} \geq 0\) where \(w(q) = \sqrt{\det
 \nabla_q w^T\dot{q} + s \geq -\alpha\bigl(w(q) - w_{\min}\bigr)
 \]
 
-The gradient \(\nabla_q w\) is computed analytically by Pinocchio.
+The gradient \(\nabla_q w\) is computed by `RobotData::getManipulability`.
 
 !!! note "Singularity CBF in QPIK"
-    A singularity CBF row is allocated but **currently inactive** in the QPIK and HQPIK implementations.
+    A singularity CBF row is allocated but **currently inactive** in the QPIK and HQPIK implementations. QPIK and HQPIK do not avoid singularities.
 
 #### 3. Self-collision avoidance (1st-order CBF)
 
-Every collision pair is separated by a plane with the normal vector \(n\) between its closest points. For a vertex \(p_1\) of the first and a vertex \(p_2\) of the second geometry (sphere: its center, capsule and cylinder: the ends of the axis, box: its corners, mesh: its closest point) with the radii \(r_1\) and \(r_2\),
+Every collision pair is separated by a plane with the normal vector \(n\) between its closest points. For a vertex \(p_1\) of the first and a vertex \(p_2\) of the second geometry with the radii \(r_1\) and \(r_2\),
 
 \[
 d(q) = n^T(p_2 - p_1) - r_1 - r_2 ,
@@ -101,28 +103,38 @@ and the smallest \(d\) of a pair is its distance. Define \(h_{\text{col}}(q) = d
 \nabla_q d^T\dot{q} + s \geq -\alpha\bigl(d(q) - d^{\text{safe}}\bigr)
 \]
 
-Vertices more than 0.3 m apart along \(n\) are left out.
+The vertices and the radius of a geometry are
+
+| Geometry | Vertices | Radius |
+| --- | --- | --- |
+| Sphere | its center | its radius |
+| Capsule | the two ends of the axis | its radius |
+| Cylinder | the two ends of the axis | \(r\sqrt{1 + 0.05^2 - (n^T a)^2}\) with the cylinder radius \(r\) and the axis direction \(a\): the reach of the end discs along \(n\), at most 5 % of \(r\) larger |
+| Box | its eight corners | 0 |
+| Mesh | its closest point | 0 |
+
+Vertices more than 0.3 m apart along \(n\) are left out, and so are the collision pairs whose bounding spheres are more than 0.3 m apart. The collision pairs are all pairs of collision geometries of the URDF except those disabled in the SRDF.
 
 !!! warning "Use primitive collision geometries — mesh shapes cause real-time deadline misses"
-    The self-collision distances are computed every control step via **Pinocchio + FCL**.
-    When the URDF `<collision>` elements reference **mesh files** (STL / OBJ / DAE), FCL must perform full GJK/EPA on every triangle — this can take **several milliseconds per link pair**, easily exceeding a 1 ms control budget.
+    The self-collision distances are computed every control step via **Pinocchio + coal**.
+    When the URDF `<collision>` elements reference **mesh files** (STL / OBJ / DAE), coal must perform full GJK/EPA on every triangle — this can take **several milliseconds per link pair**, easily exceeding a 1 ms control budget.
 
     **Strongly recommended**: replace every `<collision>` mesh with a **primitive shape** in the URDF/SRDF:
 
-    | FCL primitive | URDF tag |
+    | Primitive | URDF tag |
     |---|---|
     | Sphere | `<sphere radius="..."/>` |
     | Cylinder | `<cylinder radius="..." length="..."/>` |
     | Box | `<box size="... ... ..."/>` |
-    | Capsule | `<capsule radius="..." length="..."/>` *(vendor extension)* |
+    | Capsule | `<capsule radius="..." length="..."/>` |
 
     Primitive-vs-primitive distance queries run in **O(1)** closed form. A robot with 7 links and all-primitive collision models typically completes the full pairwise check in **< 0.05 ms**.
 
 ### Mobile manipulator
 
-For a mobile manipulator the variables are \([\eta;\, s]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base. In addition to the constraints above, the base velocity is limited by `max_lin_speed` and `max_ang_speed` of `KinematicParam`.
+For a mobile manipulator the variables are \([\eta;\, s]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base in the base frame. A component of the base velocity that the drive does not have, \(v_y\) of a differential drive, is not a variable. In addition to the constraints above, each component of the base velocity is limited: \(|v_x| \leq\) `max_lin_speed`, \(|v_y| \leq\) `max_lin_speed` and \(|\omega| \leq\) `max_ang_speed` of `KinematicParam`. The joint limits and the self-collision rows are those of the manipulator joints.
 
-The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\). The outputs are the wheel velocities and the manipulator joint velocities.
+The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries for every drive type, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\); the entry of a component that is not a variable is not used. The outputs are the wheel velocities, from the inverse kinematics of the base, and the manipulator joint velocities.
 
 ---
 
@@ -140,7 +152,7 @@ QPID computes joint accelerations \(\ddot{q}\) and torques \(\tau\) from desired
 + \underbrace{10\left\| \tau - \tau_{\text{prev}} \right\|^2}_{\text{input change}}
 \]
 
-where \(\tau_{\text{prev}}\) is the torque of the last call.
+where \(\tau_{\text{prev}}\) is the torque of the last call that had a solution; the term is left out until there is one.
 
 In standard QP form \(z = [\ddot{q};\, \tau]\):
 
@@ -157,6 +169,16 @@ q = \begin{bmatrix}
 -20\,\tau_{\text{prev}}
 \end{bmatrix}
 \]
+
+### Weight parameters
+
+| Parameter | API setter | Role |
+| --- | --- | --- |
+| \(W_{1,i} = \text{diag}(w_{\text{tracking},i})\) | `setQPIDTrackingGain` | Per-axis task acceleration tracking penalty |
+| \(W_2 = \text{diag}(w_{\text{acc}})\) | `setQPIDJointAccGain` | Joint acceleration penalty |
+| \(W_3 = \text{diag}(w_{\text{vel}})\) | `setQPIDJointVelGain` | Penalty of the joint velocity after one control period |
+
+The defaults are 1 for all three. Note that \(W_2\) is the acceleration weight here and the velocity weight in QPIK.
 
 ### Equality constraint — robot dynamics
 
@@ -230,18 +252,22 @@ There is one row per pair of vertices of the collision pairs, with the distance 
 \]
 
 !!! warning "Use primitive collision geometries — mesh shapes cause real-time deadline misses"
-    The same Pinocchio + FCL distance computation used in QPIK is also performed every step in QPID.
+    The same Pinocchio + coal distance computation used in QPIK is also performed every step in QPID.
     See the [identical warning in the QPIK section](#3-self-collision-avoidance-1st-order-cbf) — the recommendation to replace `<collision>` meshes with primitive shapes applies equally here.
+
+### When the QP has no solution
+
+The constraints of QPID have no slack variables. When they cannot all be met, for example below the minimum manipulability or beyond a joint limit, the QP has no solution: `QPID` returns `false` and the gravity compensation torque \(g(q)\). The caller has to check the return value. QPIK returns `false` and zero velocities in that case, which its slack variables make rare.
 
 ### Mobile manipulator
 
-For a mobile manipulator the variables are \([\dot{\eta};\, \tau]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base, and the manipulator torques \(\tau\). The cost of the input change is on the base acceleration as well. In addition to the constraints above:
+For a mobile manipulator the variables are \([\dot{\eta};\, \tau]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base (without the component that the drive does not have, as in QPIK), and the manipulator torques \(\tau\). The equality constraint holds the rows of the manipulator joints of the whole-body dynamics. The cost of the input change is on the base acceleration as well. In addition to the constraints above:
 
 - the bounds limit the base acceleration by `max_lin_acc` and `max_ang_acc` of `KinematicParam`;
-- the base velocity is limited by `max_lin_speed` and `max_ang_speed` of `KinematicParam` (1st-order CBF);
+- each component of the base velocity is limited by `max_lin_speed` (\(v_x\), \(v_y\)) and `max_ang_speed` (\(\omega\)) of `KinematicParam` (1st-order CBF);
 - the base position \((x, y)\) is kept within the limits of the virtual joints of the URDF (2nd-order CBF).
 
-The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\). The outputs are the wheel accelerations and the manipulator torques.
+The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\). The outputs are the wheel accelerations and the manipulator torques. When the QP has no solution, the wheel accelerations are zero and the manipulator torque is the gravity torque of the manipulator.
 
 ---
 
@@ -253,7 +279,7 @@ HQP solves a sequence of QP problems, one per priority level. Higher-priority ta
 
 For each priority level \(k = 0, 1, \ldots, K-1\):
 
-**1. Cost function** (same structure as QPIK/QPID):
+**1. Cost function** (HQPIK shown; the slack variables are penalized as in QPIK, and HQPID has the task tracking and damping terms of QPID without the cost of the input change):
 
 \[
 \min_{\dot{q},\,s^{(k)}} \quad
@@ -273,15 +299,15 @@ where \(J_{\text{eq}}^{(k)}\) stacks the Jacobians of levels \(0,\ldots,k-1\) an
 
 **3. Shared inequality constraints** (joint limits, singularity, self-collision) are computed once per cycle and applied identically to all levels.
 HQPIK uses the constraints of QPIK, with slack variables, and HQPID those of QPID, without slack variables.
-For a mobile manipulator HQPIK and HQPID have the variables and the damping weights of QPIK and QPID.
+For a mobile manipulator HQPIK and HQPID have the variables and the damping weights of QPIK and QPID. The mobile manipulator HQPID differs from QPID in the base constraints: it has no base position limit, and the base acceleration limit is an inequality row.
 
 ### Input format
 
 ```cpp
 // C++
 std::vector<std::map<std::string, drc::TaskSpaceData>> hierarchy;
-hierarchy.push_back({{ "panda_hand",  high_priority_task }});  // level 0 (highest)
-hierarchy.push_back({{ "panda_link3", lower_priority_task }});  // level 1
+hierarchy.push_back({{ "fr3_hand_tcp", high_priority_task }});  // level 0 (highest)
+hierarchy.push_back({{ "fr3_link3",    lower_priority_task }});  // level 1
 
 Eigen::VectorXd qdot_desired(dof);
 robot_controller.HQPIKStep(hierarchy, qdot_desired);
@@ -297,7 +323,7 @@ The parameters of the QP formulations are `constexpr` values in `include/dyros_r
 
 | Name | Value | Used by | Meaning |
 | --- | --- | --- | --- |
-| `QP_TIME_LIMIT` | 3e-4 | OSQP, qpOASES | Time limit of one QP [s] |
+| `QP_TIME_LIMIT` | 3e-4 | OSQP, qpOASES | Time limit of one QP [s]; the default solver DAQP has no time limit |
 | `CBF_ALPHA` | 100 | QPIK, HQPIK | Decay rate \(\alpha\) of the CBF constraints |
 | `COLLISION_MARGIN` | 0.01 | QPIK, HQPIK | Minimum distance between the links [m] |
 | `JOINT_LIMIT_MARGIN` | 0.05 | QPIK, HQPIK | Margin on each side of the joint limits, ratio of the joint range |
@@ -309,6 +335,10 @@ The parameters of the QP formulations are `constexpr` values in `include/dyros_r
 | `MIN_JOINT_LIMIT_DISTANCE` | 0.01 | QPID, HQPID | Minimum distance to the joint position limits [rad] |
 | `INPUT_CHANGE_WEIGHT` | 10 | QPID | Weight of the change of the input from the last call |
 
+## QP Solver {#qp-solver}
+
+`setQPSolver(drc::QP::SolverType)` of the controller selects the solver of all its QPs: `DAQP` (default), `OSQP` or `QPOASES`. A solver that the library was built without is replaced by an available one, with a warning; `getQPSolver()` returns the solver in use.
+
 ---
 
 ## Choosing the Right Controller
@@ -317,7 +347,7 @@ The parameters of the QP formulations are `constexpr` values in `include/dyros_r
 | --- | --- | --- | --- | --- |
 | `CLIK*` | velocity | \(\dot{x}^d\) | none | Simple tracking, no joint-safety requirement |
 | `OSF*` | torque | \(\ddot{x}^d\) | none | Dynamics-aware torque control without constraints |
-| `QPIK*` | velocity | \(\dot{x}^d\) | ✓ | Task tracking with safety constraints |
-| `QPID*` | torque | \(\ddot{x}^d\) | ✓ | Torque-level tracking with full constraint set |
+| `QPIK*` | velocity | \(\dot{x}^d\) | ✓ (with slack variables) | Task tracking with safety constraints |
+| `QPID*` | torque | \(\ddot{x}^d\) | ✓ (without slack variables) | Torque-level tracking with full constraint set |
 | `HQPIK*` | velocity | hierarchy of \(\dot{x}^d\) | ✓ | Hard task priorities at velocity level |
 | `HQPID*` | torque | hierarchy of \(\ddot{x}^d\) | ✓ | Hard task priorities at torque level |

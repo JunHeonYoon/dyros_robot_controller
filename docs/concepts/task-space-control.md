@@ -14,11 +14,11 @@ The geometric Jacobian \(J_i(q) \in \mathbb{R}^{6 \times n}\) maps joint velocit
 For the **Step** and **Cubic** variants the controller needs a **pose error** \(e_x \in \mathbb{R}^6\):
 
 \[
-e_x = \begin{bmatrix} p_d - p \\ \frac{1}{2}(R_d r_1 \times r_1 + R_d r_2 \times r_2 + R_d r_3 \times r_3) \end{bmatrix}
+e_x = \begin{bmatrix} p_d - p \\ \frac{1}{2}\left(r_1 \times r_{d,1} + r_2 \times r_{d,2} + r_3 \times r_{d,3}\right) \end{bmatrix}
 \]
 
-where \(p\) is the current position, \(R\) is the current rotation matrix with column vectors \(r_k\), and \(R_d\) is the desired rotation matrix.
-This is the angle-axis–based orientation error that vanishes when \(R = R_d\).
+where \(p\) is the current position, \(r_k\) are the columns of the current rotation matrix \(R\), and \(r_{d,k}\) the columns of the desired rotation matrix \(R_d\).
+The orientation error vanishes when \(R = R_d\); for a small rotation it is the rotation vector from \(R\) to \(R_d\).
 
 ---
 
@@ -38,7 +38,7 @@ Given desired task velocity \(\dot{x}^d_i\) for each link \(i\), the stacked Jac
 
 | Term | Description |
 | --- | --- |
-| \(J^+\) | Pseudoinverse computed with Complete Orthogonal Decomposition (COD); robust near singularities |
+| \(J^+\) | Pseudoinverse, computed with the complete orthogonal decomposition for a manipulator and with the singular value decomposition for a mobile manipulator |
 | \((I - J^+ J)\) | Null-space projector; maps \(\dot{q}_{\text{null}}\) into the null space of \(J\) without disturbing task tracking |
 | \(\dot{q}_{\text{null}}\) | Optional secondary joint-velocity objective (e.g. joint-limit centering, posture control) |
 
@@ -59,18 +59,15 @@ Higher values converge faster but may amplify noise; a typical value is in the r
 
 ### With cubic trajectory (`CLIKCubic`)
 
-First generates a cubic polynomial reference trajectory (see [Cubic polynomial](joint-space-control.md#cubic-polynomial-trajectory)):
+First generates a reference trajectory from the initial to the desired state over the duration \(T\), then passes the result through `CLIKStep`.
 
-\[
-x_d(t),\; \dot{x}_d(t) \;\leftarrow\; \text{cubic\_spline}(x_{\text{init}},\, \dot{x}_{\text{init}},\, x_{\text{target}},\, \dot{x}_{\text{target}},\, T)
-\]
-
-then passes the result through `CLIKStep`.
+- Position: the cubic polynomial of [Joint-Space Control](joint-space-control.md#cubic-polynomial-trajectory) with the boundary values \(p_{\text{init}}\), \(v_{\text{init}}\), \(p_{\text{target}}\), \(v_{\text{target}}\).
+- Orientation: \(R_d(t) = R_{\text{init}}\,\exp\bigl(s(t)\,\log(R_{\text{init}}^T R_{\text{target}})\bigr)\), where \(s(t)\) is the cubic polynomial from 0 to 1 with zero velocity at both ends.
 
 ### Singularity and CLIK
 
-At a kinematic singularity \(J\) becomes rank-deficient and \(J^+\) amplifies noise.
-For singularity-robust IK with hard joint limits and collision avoidance, prefer [QPIK](qp-and-hqp.md#qpik-objective) instead.
+At a kinematic singularity \(J\) becomes rank-deficient and \(J^+\) amplifies noise. CLIK has no joint limits and no collision avoidance.
+[QPIK](qp-and-hqp.md#qpik-objective) adds joint velocity bounds, joint position limits and self-collision avoidance, and its joint velocity bounds keep the solution bounded near a singularity.
 
 ---
 
@@ -99,7 +96,7 @@ Given desired task-space acceleration \(\ddot{x}^d\) and an optional null-space 
 
 \[
 \boxed{
-\tau = J^T \Lambda\,\ddot{x}^d + N^T\,\tau_{\text{null}} + g(q)
+\tau = J^T \Lambda\,\ddot{x}^d + N\,\tau_{\text{null}} + g(q)
 }
 \]
 
@@ -112,7 +109,7 @@ N = I_n - J^T J^{T\dagger}
 | Term | Description |
 | --- | --- |
 | \(J^T \Lambda\,\ddot{x}^d\) | Task-space force mapped to joint torques |
-| \(N^T\,\tau_{\text{null}}\) | Null-space torque (e.g., joint damping or posture control) |
+| \(N\,\tau_{\text{null}}\) | Null-space torque (e.g., joint damping or posture control) |
 | \(g(q)\) | Gravity compensation — added automatically |
 
 ### With pose feedback (`OSFStep`)
@@ -139,8 +136,8 @@ Generates a cubic reference trajectory then passes through `OSFStep`, identical 
 | --- | --- | --- | --- |
 | Command type | joint velocity | joint torque | joint velocity / torque |
 | Dynamics-aware | no | yes | yes (QPID) |
-| Joint limit enforcement | none | none | CBF constraints |
-| Singularity avoidance | pseudoinverse only | pseudoinverse only | CBF constraint |
+| Joint limit enforcement | none | none | CBF constraints (QPIK: with slack variables; QPID: without) |
+| Singularity avoidance | pseudoinverse only | pseudoinverse only | QPIK: joint velocity bounds only; QPID: CBF constraint |
 | Self-collision avoidance | none | none | CBF constraint |
 | Multiple tasks | stacked Jacobian | stacked Jacobian | weighted or hierarchical |
 | Computational cost | low | low | medium (QP solver) |

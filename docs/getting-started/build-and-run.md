@@ -1,58 +1,63 @@
 # Build and Run
 
+The commands of this page start from the repository root.
+
 ## Build the Library
 
+See [Installation](installation.md). After a change of the source, build and install only this library again with
+
 ```bash
-cd dyros_robot_controller
+./install.sh --skip-externals --no-bashrc
+```
+
+## Build the C++ Examples
+
+The C++ examples need, in addition to the installed library,
+
+- MuJoCo built from source and installed, so that CMake finds it with `find_package(mujoco)` (the `pip` package is not enough),
+- OpenGL and `libtinyxml2-dev`,
+- network access at the first configuration: `lodepng`, and `glfw` if it is not installed, are fetched from GitHub.
+
+```bash
+git clone https://github.com/google-deepmind/mujoco.git
+cd mujoco
 mkdir build && cd build
-cmake -DCMAKE_INSTALL_PREFIX:PATH=<custom-folder> ../
-make
-make install
+cmake ..
+cmake --build .
+sudo cmake --install .
 ```
 
-Add to `~/.bashrc`:
-
 ```bash
-export dyros_robot_controller_DIR="<custom-folder>"
-export LD_LIBRARY_PATH="$dyros_robot_controller_DIR/lib:$LD_LIBRARY_PATH"
-```
-
-## Build C++ Examples
-
-```bash
-cd dyros_robot_controller/examples/C++
-mkdir -p build
-cd build
+cd examples/C++
+mkdir -p build && cd build
 cmake ..
 cmake --build . -j
 ```
 
-## Run C++ Examples
+## Run the C++ Examples
 
 ```bash
-cd dyros_robot_controller/examples/C++/build
-./dyros_robot_controller_example fr3
-./dyros_robot_controller_example xls
-./dyros_robot_controller_example fr3_xls
-./dyros_robot_controller_example fr3_pcv
-./dyros_robot_controller_example dual_fr3_husky
+cd examples/C++/build
+./dyros_robot_controller_example fr3   # or xls, fr3_xls, fr3_pcv, dual_fr3_husky
 ```
 
-## Run Python Examples
+Without an argument the example runs `fr3`. The control mode is selected with the number keys in the terminal that started the example.
+
+## Run the Python Examples
+
+The Python examples need the `mujoco` and `pynput` packages.
 
 ```bash
-cd dyros_robot_controller/examples/python
-python3 dyros_robot_controller_example.py --robot_name fr3
-python3 dyros_robot_controller_example.py --robot_name xls
-python3 dyros_robot_controller_example.py --robot_name fr3_xls
-python3 dyros_robot_controller_example.py --robot_name fr3_pcv
-python3 dyros_robot_controller_example.py --robot_name dual_fr3_husky
+python3 -m pip install mujoco pynput
+cd examples/python
+python3 dyros_robot_controller_example.py --robot_name fr3   # or xls, fr3_xls, fr3_pcv, dual_fr3_husky
 ```
+
+The control mode is selected with the number keys. The Python examples listen to the keyboard globally, so the keys act whichever window has the focus.
 
 ## Build the Documentation Site
 
 ```bash
-cd dyros_robot_controller
 python3 -m pip install -r docs/requirements.txt
 mkdocs build --strict
 ```
@@ -63,4 +68,4 @@ mkdocs build --strict
 mkdocs serve
 ```
 
-Open `http://127.0.0.1:8000/dyros_robot_controller/` when `site_url` is enabled, or use the URL printed by MkDocs.
+Open the URL printed by MkDocs.

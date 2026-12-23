@@ -1,11 +1,11 @@
 # Dyros Robot Controller Examples (C++ & Python)
 
 This directory contains minimal examples demonstrating how to use **Dyros Robot Controller**, either directly in **C++** or through its **Python bindings**.
-Some examples require the installation of the **MuJoCo** simulator.
+The examples require the **MuJoCo** simulator.
 
 Installing **MuJoCo**:
 ```bash
-git clone https://github.com/deepmind/mujoco.git
+git clone https://github.com/google-deepmind/mujoco.git
 cd mujoco
 mkdir build && cd build
 cmake ..
@@ -13,9 +13,9 @@ cmake --build .
 cmake --install .
 ```
 
-Installing **MuJoCo-py**:
+Installing the Python packages of the Python examples (**MuJoCo** bindings and **pynput**):
 ```bash
-pip3 install mujoco
+pip3 install mujoco pynput
 ```
 
 ## Build C++ examples
@@ -45,7 +45,7 @@ cd C++/build
 ```
 ## Brief Code Explanation
 
-All controller examples — **Franka FR3** ([C++](C++/src/fr3_controller.cpp) / [Python](python/fr3_controller.py)) and **Summit XLS** ([C++](C++/src/xls_controller.cpp) / [Python](python/xls_controller.py)) — follow the same three basic execution stages:
+All controller examples — for instance **Franka FR3** ([C++](C++/src/fr3_controller.cpp) / [Python](python/fr3_controller.py)) and **Summit XLS** ([C++](C++/src/xls_controller.cpp) / [Python](python/xls_controller.py)) — follow the same three basic execution stages:
 
 ### 1. Initialization
 Executed once at the beginning of the simulation or robot startup.  
@@ -56,7 +56,7 @@ Executed once at the beginning of the simulation or robot startup.
 ### 2. Model Update (`updateModel()` in C++, `update_model()` in Python)
 Executed **every control iteration** (e.g., 1 kHz loop).  
 - Retrieves the current time (`current_time`), joint position (`qpos`), and velocity (`qvel`) from the simulator interface.  
-- Calls `robot_data->UpdateState()` / `robot_data.update_state()` to refresh all internal states (Jacobian, transformation matrices, etc.).  
+- Calls `robot_data->updateState()` / `robot_data.update_state()` to refresh all internal states (Jacobian, transformation matrices, etc.).  
 - Updates the robot’s internal model to reflect the most recent configuration.
 
 ### 3. Control Computation (`compute()` in C++ and Python)
@@ -69,7 +69,7 @@ Executed after each model update step.
 
 ## FR3 Controller Example
 
-In the **FR3** simulation example, five predefined motions are available.  
+In the **FR3** simulation example, four predefined motions are available.  
 Each motion can be activated by pressing the corresponding key number in the terminal window.
 
 | Key | Motion | Description |
@@ -102,7 +102,7 @@ Each mode can be selected from the terminal using the assigned key number.
 
 ## Mobile Manipulator Controller Examples
 
-The **FR3 XLS** (`fr3_xls`), **FR3 PCV** (`fr3_pcv`) and **Dual FR3 Husky** (`dual_fr3_husky`) examples share four predefined motions.
+The **FR3 XLS** (`fr3_xls`), **FR3 PCV** (`fr3_pcv`) and **Dual FR3 Husky** (`dual_fr3_husky`) examples share three predefined motions.
 
 | Key | Motion | Description |
 |-----|---------|-------------|

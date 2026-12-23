@@ -24,10 +24,12 @@
 auto robot_data = std::make_shared<drc::Manipulator::RobotData>(
     dt,           // double  — control loop period [s]
     urdf_path,    // std::string — path to URDF file
-    srdf_path,    // std::string — path to SRDF (optional; "" to skip)
+    srdf_path,    // std::string — path to SRDF (optional)
     packages_path // std::string — path for mesh file resolution (optional)
 );
 ```
+
+A URDF that cannot be loaded throws `std::runtime_error`. Without an SRDF every pair of collision geometries is a collision pair, adjacent links included; give an SRDF that disables the pairs which cannot collide. `getVerbose()` returns the joints of the loaded model with their indices.
 
 #### State update
 
@@ -44,13 +46,41 @@ auto [q_min, q_max]       = robot_data->getJointPositionLimit();      // limits 
 auto [qdot_min, qdot_max] = robot_data->getJointVelocityLimit(0.05);  // moved inward by 5 % of the range on each side
 ```
 
-`getJointPositionLimit`, `getJointVelocityLimit`, `getJointAccelerationLimit` and `getJointEffortLimit` take an optional `margin_ratio` in \([0, 0.5)\), the margin on each side of the limits as a ratio of the range. The default is 0.
+`getJointPositionLimit`, `getJointVelocityLimit`, `getJointAccelerationLimit`, `getJointJerkLimit` and `getJointEffortLimit` take an optional `margin_ratio` in \([0, 0.5)\), the margin on each side of the limits as a ratio of the range. The default is 0; a value outside the range throws `std::invalid_argument`.
 
 ```cpp
 robot_data->setEffortLimitWithoutGravity(true);  // for a robot that adds the gravity torque itself
 ```
 
 By default the joint effort limit is applied to the torque, \(\tau_{\min} \leq \tau \leq \tau_{\max}\). With `setEffortLimitWithoutGravity(true)` it is applied to the torque without gravity, \(\tau_{\min} \leq \tau - g(q) \leq \tau_{\max}\): `getJointEffortLimit` then returns the limits of the torque at the current state, and QPID and HQPID use them.
+
+#### Kinematics and dynamics
+
+The `get*` functions return the quantities of the state given to `updateState`; the `compute*` functions take the joint position (and velocity) as arguments and leave the stored state unchanged.
+
+| Quantity | At the stored state | At a given state |
+| --- | --- | --- |
+| Mass matrix, its inverse | `getMassMatrix()`, `getMassMatrixInv()` | `computeMassMatrix(q)` |
+| Gravity, Coriolis, nonlinear effects | `getGravity()`, `getCoriolis()`, `getNonlinearEffects()` | `computeGravity(q)`, `computeCoriolis(q, qdot)`, `computeNonlinearEffects(q, qdot)` |
+| Pose, velocity of a link | `getPose(link)`, `getVelocity(link)` | `computePose(q, link)`, `computeVelocity(q, qdot, link)` |
+| Jacobian of a link, its time derivative | `getJacobian(link)`, `getJacobianTimeVariation(link)` | `computeJacobian(q, link)`, `computeJacobianTimeVariation(q, qdot, link)` |
+
+A link name that does not exist prints an error and returns zeros (identity for a pose).
+
+#### Distance and manipulability
+
+```cpp
+drc::Manipulator::MinDistResult d = robot_data->getMinDistance(with_grad, with_graddot, verbose);
+// d.distance, d.grad, d.grad_dot: minimum distance over the collision pairs
+
+drc::Manipulator::AllPairDistResult a = robot_data->getAllPairDistances(with_grad, with_graddot, is_per_link);
+// a.results[i].distance, .grad, .grad_dot, .link1, .link2
+
+drc::Manipulator::ManipulabilityResult m = robot_data->getManipulability(with_grad, with_graddot, link_name);
+// m.manipulability, m.grad, m.grad_dot
+```
+
+`getAllPairDistances` returns one result per pair of links with `is_per_link = true` (the default), and one result per pair of vertices of every collision pair with `is_per_link = false` (see [Self-collision avoidance](../concepts/qp-and-hqp.md#3-self-collision-avoidance-1st-order-cbf)). `computeMinDistance`, `computeAllPairDistances` and `computeManipulability` take `q` and `qdot` first.
 
 ---
 
@@ -111,10 +141,12 @@ See [Task-Space Control — OSF](../concepts/task-space-control.md#osf).
 
 | Method | Parameters | Role |
 | --- | --- | --- |
-| `setQPIKGain(w_tracking, w_vel, w_acc)` | `Vector6d`, `VectorXd`, `VectorXd` | All weights at once |
+| `setQPIKGain(w_tracking, w_vel, w_acc)` | `Vector6d` or `map`, `VectorXd`, `VectorXd` | All weights at once |
 | `setQPIKTrackingGain(w_tracking)` | `Vector6d` or `map` | Task tracking weight \(W_1\) |
 | `setQPIKJointVelGain(w_vel)` | `VectorXd` | Velocity damping weight \(W_2\) |
 | `setQPIKJointAccGain(w_acc)` | `VectorXd` | Acceleration damping weight \(W_3\) |
+
+**Defaults:** tracking 1, velocity damping 0, acceleration damping 1.
 
 See [QP-IK objective](../concepts/qp-and-hqp.md#qpik-objective) for the full cost formulation.
 
@@ -122,10 +154,12 @@ See [QP-IK objective](../concepts/qp-and-hqp.md#qpik-objective) for the full cos
 
 | Method | Parameters | Role |
 | --- | --- | --- |
-| `setQPIDGain(w_tracking, w_vel, w_acc)` | `Vector6d`, `VectorXd`, `VectorXd` | All weights at once |
+| `setQPIDGain(w_tracking, w_vel, w_acc)` | `Vector6d` or `map`, `VectorXd`, `VectorXd` | All weights at once |
 | `setQPIDTrackingGain(w_tracking)` | `Vector6d` or `map` | Task tracking weight \(W_1\) |
-| `setQPIDJointVelGain(w_vel)` | `VectorXd` | Velocity damping weight \(W_2\) |
-| `setQPIDJointAccGain(w_acc)` | `VectorXd` | Acceleration damping weight \(W_3\) |
+| `setQPIDJointVelGain(w_vel)` | `VectorXd` | Velocity damping weight \(W_3\) |
+| `setQPIDJointAccGain(w_acc)` | `VectorXd` | Acceleration damping weight \(W_2\) |
+
+**Defaults:** 1 for all three.
 
 See [QP-ID objective](../concepts/qp-and-hqp.md#qpid-objective) for the full cost formulation.
 
@@ -180,10 +214,13 @@ For detailed mathematics see [Task-Space Control — CLIK](../concepts/task-spac
 Solves \(\dot{q} = J^+\dot{x}^d + (I-J^+J)\dot{q}_{\text{null}}\) directly.
 
 ```cpp
+Eigen::VectorXd opt_qdot(dof);  // the outputs must have their size before the call
 // link_task_data must include xdot_desired
 robot_ctrl->CLIK(link_task_data, opt_qdot);
 robot_ctrl->CLIK(link_task_data, opt_qdot, null_qdot);  // with null-space motion
 ```
+
+The outputs of all controllers are `Eigen::Ref<Eigen::VectorXd>`, which cannot be resized: give vectors of the right size. `CLIKStep`, `CLIKCubic`, `OSFStep` and `OSFCubic` have the same overload with a null-space input as the last argument.
 
 #### `CLIKStep`
 
@@ -211,7 +248,7 @@ For detailed mathematics see [Task-Space Control — OSF](../concepts/task-space
 
 #### `OSF`
 
-Computes torques via operational space formulation: \(\tau = J^T\Lambda\ddot{x}^d + N^T\tau_{\text{null}} + g\).
+Computes torques via operational space formulation: \(\tau = J^T\Lambda\ddot{x}^d + N\tau_{\text{null}} + g\).
 `xddot_desired` must be set.
 
 ```cpp
@@ -231,10 +268,10 @@ For detailed mathematics see [QPIK](../concepts/qp-and-hqp.md#qpik-objective).
 
 !!! warning "Self-collision: use primitive `<collision>` geometries, not meshes"
     Every call to `QPIK`, `QPID`, and all HQP variants computes the distances of the collision pairs
-    with Pinocchio + FCL to evaluate self-collision CBF constraints.
+    with Pinocchio + coal to evaluate self-collision CBF constraints.
     When `<collision>` elements in the URDF reference **mesh files** (STL / OBJ / DAE),
-    FCL must run GJK/EPA over every triangle — easily **several milliseconds per link pair**,
-    which breaks any sub-millisecond control loop.
+    coal must run GJK/EPA over every triangle — easily **several milliseconds per link pair**,
+    which breaks any sub-millisecond control loop. A mesh also gives only its closest point to the constraint, while a primitive gives its vertices.
 
     **Always replace collision meshes with primitives:**
 
@@ -256,7 +293,7 @@ bool ok = robot_ctrl->QPIK(link_task_data, opt_qdot);
 bool ok = robot_ctrl->QPIK(link_task_data, opt_qdot, time_verbose);  // string timing output
 ```
 
-Returns `false` if the QP solver fails; `opt_qdot` is zeroed on failure.
+Returns `false` if the QP has no solution; `opt_qdot` is zeroed then.
 
 #### `QPIKStep` / `QPIKCubic`
 
@@ -271,7 +308,7 @@ For detailed mathematics see [QPID](../concepts/qp-and-hqp.md#qpid-objective).
 #### `QPID` / `QPIDStep` / `QPIDCubic`
 
 Same pattern as QPIK but at torque level.
-On QP failure `opt_torque` is set to gravity compensation (`g(q)`).
+QPID has no slack variables: where the constraints cannot be met the QP has no solution, the call returns `false` and `opt_torque` is set to gravity compensation (`g(q)`). Check the return value.
 
 ---
 
@@ -283,8 +320,8 @@ For detailed mathematics see [HQP](../concepts/qp-and-hqp.md#hierarchical-qp).
 
 ```cpp
 std::vector<std::map<std::string, drc::TaskSpaceData>> hierarchy;
-hierarchy.push_back({{ "panda_hand",  ee_task }});    // level 0: highest priority
-hierarchy.push_back({{ "panda_link4", elbow_task }}); // level 1: lower priority
+hierarchy.push_back({{ "fr3_hand_tcp", ee_task }});    // level 0: highest priority
+hierarchy.push_back({{ "fr3_link4",    elbow_task }}); // level 1: lower priority
 
 Eigen::VectorXd qdot_desired(dof);
 robot_ctrl->HQPIKStep(hierarchy, qdot_desired);
@@ -342,14 +379,14 @@ where \(r\) = `wheel_radius` and \(L\) = `base_width`.
 
 !!! warning "Mecanum drive — roller-angle vector length determines wheel count"
     `DriveType::Mecanum` sets `wheel_num_` equal to `roller_angles.size()`.
-    `roller_angles`, `base2wheel_positions`, and `base2wheel_angles` **must all have the same length**;
-    an assertion fires at construction time if they differ.
+    `roller_angles`, `base2wheel_positions`, and `base2wheel_angles` **must all have the same length**.
+    The check is an `assert`, which the default Release build does not compile, so a wrong length is not reported.
     Wheel ordering must match the order these three vectors are filled.
 
 !!! warning "Caster drive — each caster module occupies 2 joints"
     `DriveType::Caster` sets `wheel_num_ = base2wheel_positions.size() * 2`.
     Each caster unit contributes one steering joint and one drive joint.
-    The joint order in the input vector must follow the caster-module order given in `base2wheel_positions`.
+    The joint order in the input vector must follow the caster-module order given in `base2wheel_positions`: for module \(i\) the steering joint is entry \(2i\) and the drive joint entry \(2i+1\).
 
 ### `KinematicParam` field summary
 
@@ -360,12 +397,36 @@ where \(r\) = `wheel_radius` and \(L\) = `base_width`.
 | `base_width` | `double` | `Differential` |
 | `roller_angles` | `vector<double>` | `Mecanum` |
 | `base2wheel_positions` | `vector<Vector2d>` | `Mecanum`, `Caster` |
-| `base2wheel_angles` | `vector<double>` | `Mecanum`, `Caster` |
+| `base2wheel_angles` | `vector<double>` | `Mecanum` |
 | `wheel_offset` | `double` | `Caster` |
 | `max_lin_speed` | `double` | optional (default 2.0 m/s) |
 | `max_ang_speed` | `double` | optional (default 2.0 rad/s) |
 | `max_lin_acc` | `double` | optional (default 2.0 m/s²) |
 | `max_ang_acc` | `double` | optional (default 2.0 rad/s²) |
+
+### Kinematics
+
+```cpp
+Eigen::MatrixXd J_fk  = mobile_data->getFKJacobian();   // wheel velocities -> base velocity [v_x, v_y, omega]
+Eigen::VectorXd v     = mobile_data->getBaseVel();      // base velocity of the stored wheel state
+Eigen::Affine2d T     = mobile_data->getBasePose();     // base pose integrated from the base velocity
+mobile_data->initBasePose(x, y, yaw);                   // reset the integrated base pose
+```
+
+`computeFKJacobian(wheel_pos)`, `computeBaseVel(wheel_pos, wheel_vel)` and `computeBasePose(wheel_pos, wheel_vel)` take the wheel state as arguments.
+
+### `RobotController`
+
+```cpp
+auto mobile_ctrl = std::make_shared<drc::Mobile::RobotController>(mobile_data);
+
+Eigen::Vector3d base_vel(v_x, v_y, omega);                           // desired base velocity in the base frame
+Eigen::VectorXd wheel_vel = mobile_ctrl->VelocityCommand(base_vel);  // limited, then inverse kinematics
+Eigen::VectorXd wheel_raw = mobile_ctrl->computeWheelVel(base_vel);  // inverse kinematics only
+Eigen::MatrixXd J_ik      = mobile_ctrl->computeIKJacobian();        // base velocity -> wheel velocities
+```
+
+`VelocityCommand` limits the change of each component of the desired base velocity by `max_lin_acc` and `max_ang_acc`, then the norm of \((v_x, v_y)\) by `max_lin_speed` and \(|\omega|\) by `max_ang_speed`, and returns the wheel velocities of the limited base velocity.
 
 ---
 
@@ -407,13 +468,13 @@ After construction, three named references on `RobotData` provide scoped access 
 
 ```cpp
 // Whole-body Jacobian of a link (world frame, actuated DOF)
-Eigen::MatrixXd J = moma_data->moma.computeJacobianActuated("panda_hand");
+Eigen::MatrixXd J = moma_data->moma.getJacobianActuated("fr3_hand_tcp");
 
 // Arm-only Jacobian expressed in the mobile-base frame (mani_dof columns)
-Eigen::MatrixXd J_arm = moma_data->mani.computeJacobian("panda_hand");
+Eigen::MatrixXd J_arm = moma_data->mani.getJacobian("fr3_hand_tcp");
 
 // Mobile-base forward-kinematics Jacobian (wheel → base twist)
-Eigen::MatrixXd J_mobi = moma_data->mobi.computeMobileFKJacobian();
+Eigen::MatrixXd J_mobi = moma_data->mobi.getFKJacobian();
 
 // DOF queries
 int mani_dof = moma_data->getManipulatorDof();  // arm joints only
@@ -427,44 +488,47 @@ int mobi_dof = moma_data->getMobileDof();        // wheel joints only
 | Reference | Type | Purpose |
 | --- | --- | --- |
 | `ctrl->moma` | `MobileManipulator::RobotController&` | Whole-body QP/HQP control — alias for `*this` |
-| `ctrl->mani` | `Manipulator::RobotController&` | Arm-only control (treats mobile base as fixed) |
+| `ctrl->mani` | `Manipulator::RobotController&` | Arm-only control (treats mobile base as fixed); a controller of its own, with its own gains |
 | `ctrl->mobi` | `Mobile::RobotController&` | Mobile-base velocity commands only |
 
 ```cpp
 auto ctrl = std::make_shared<drc::MobileManipulator::RobotController>(moma_data);
 
 // ── Gain setup ────────────────────────────────────────────────────
-// Arm PD gains (mani_dof-length vectors)
-ctrl->mani.setJointGain(Kp_arm, Kv_arm);
+// Arm PD gains of the whole-body controller (mani_dof-length vectors)
+ctrl->setManipulatorJointGain(Kp_arm, Kv_arm);
 
-// Whole-body QP-IK weights
+// Whole-body QP-IK weights (w_vel, w_acc: mani_dof + 3 entries)
 ctrl->moma.setQPIKGain(w_tracking, w_vel, w_acc);
 
 // ── Control outputs ───────────────────────────────────────────────
-// Whole-body QP-IK: returns separate mobile and manipulator qdot
-Eigen::VectorXd qdot_mobi, qdot_mani;
+// Whole-body QP-IK: wheel velocities and manipulator joint velocities
+Eigen::VectorXd qdot_mobi(mobi_dof), qdot_mani(mani_dof);
 bool ok = ctrl->moma.QPIKCubic(tasks, duration, qdot_mobi, qdot_mani);
 
+// Arm joint-space control of the whole-body controller
+Eigen::VectorXd tau_arm = ctrl->moveManipulatorJointTorqueStep(q_arm_target, qdot_arm_target);
+
 // Arm-only CLIK (mobile base treated as stationary):
-Eigen::VectorXd qdot_arm;
-ctrl->mani.CLIKCubic(tasks, qdot_arm, duration);
+Eigen::VectorXd qdot_arm(mani_dof);
+ctrl->mani.CLIKCubic(tasks, duration, qdot_arm);
 
 // Mobile-base velocity command only:
-Eigen::VectorXd cmd_vel(3);   // [vx, vy, omega]
-Eigen::VectorXd wheel_vel;
-ctrl->mobi.VelocityCommand(cmd_vel, wheel_vel);
+Eigen::Vector3d cmd_vel(v_x, v_y, omega);
+Eigen::VectorXd wheel_vel = ctrl->mobi.VelocityCommand(cmd_vel);
 ```
 
-!!! note "Deprecated flat methods"
-    Methods such as `setManipulatorJointGain()`, `setIKGain()` on `MobileManipulator::RobotController`
-    are deprecated. Use the sub-object form `ctrl->mani.setJointGain()` / `ctrl->moma.setIKGain()` instead.
-    The deprecated methods remain available for backwards compatibility.
+!!! note "Gains of `ctrl->mani`"
+    `ctrl->mani` is a separate arm-only controller. A gain set through `ctrl->mani` (for example `ctrl->mani.setJointGain()` or `ctrl->mani.setIKGain()`) is used only by the calls made through `ctrl->mani`, and a gain set on the whole-body controller (`setManipulatorJointGain()`, `setIKGain()`, `setQPIKGain()`, ...) only by the whole-body calls. `setQPSolver` applies to both.
+
+The whole-body controller also has `moveManipulatorJointPositionCubic`, `moveManipulatorJointVelocityCubic` and `moveManipulatorJointTorqueCubic`, whole-body `CLIK` / `OSF` (with `Step` and `Cubic`) and `HQPIK` / `HQPID`; like `QPIK` and `QPID` they return one vector for the wheels and one for the manipulator.
 
 ### URDF structure requirements
 
 !!! warning "URDF joint ordering must match `JointIndex`"
-    The URDF joint ordering as parsed by Pinocchio **must** exactly match the indices given in `JointIndex`.
-    The recommended URDF ordering is:
+    The joint ordering of the Pinocchio model **must** exactly match the indices given in `JointIndex`.
+    The indices are those of the model, which need not follow the order of the joints in the URDF file; read them with `getVerbose()` or `getJointQIndex(name)`.
+    The expected ordering is:
 
     ```
     [virtual_joint_x, virtual_joint_y, virtual_joint_yaw]   ← indices 0-2
@@ -488,30 +552,33 @@ ctrl->mobi.VelocityCommand(cmd_vel, wheel_vel);
     There is a `TODO` in the source tracking this limitation — always verify `moma_data->getManipulatorDof()` against your expected arm DOF.
 
 !!! warning "Manipulator Jacobians and dynamics are expressed in the mobile-base frame"
-    When using `moma_data->mani.*` accessors, all poses, Jacobians, and dynamic quantities are
-    **re-expressed in the current mobile-base frame**, not the world frame. This is intentional for
+    When using `moma_data->mani.*` accessors, the poses, velocities and Jacobians are
+    **expressed in the current mobile-base frame**, not the world frame. This is intentional for
     arm-only controllers, but note that the base-frame changes every timestep as the platform moves.
+    The mass matrix, gravity, Coriolis and nonlinear effects are the manipulator block of the whole-body quantities.
 
 ### QP / HQP outputs for mobile manipulators
 
 `QPIK` and `QPID` methods on `MobileManipulator::RobotController` return two separate vectors:
 
 ```cpp
-Eigen::VectorXd opt_qdot_mobile;
-Eigen::VectorXd opt_qdot_mani;
+Eigen::VectorXd opt_qdot_mobile(mobi_dof);  // wheel velocities
+Eigen::VectorXd opt_qdot_mani(mani_dof);
 bool ok = robot_ctrl->QPIKCubic(link_task_data, duration,
                                  opt_qdot_mobile, opt_qdot_mani);
 ```
 
-The whole-body Jacobian is formed internally and the solution is split at the mobile/manipulator DoF boundary defined by `JointIndex`.
+The QP is solved for \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\) (see [Mobile manipulator](../concepts/qp-and-hqp.md#mobile-manipulator)), the base velocity is mapped to the wheel velocities with the inverse kinematics of the base, and the result is split with `ActuatorIndex`.
 
 `QPID` returns the wheel accelerations and the manipulator torques:
 
 ```cpp
-Eigen::VectorXd opt_qddot_mobile;
-Eigen::VectorXd opt_torque_mani;
+Eigen::VectorXd opt_qddot_mobile(mobi_dof);  // wheel accelerations
+Eigen::VectorXd opt_torque_mani(mani_dof);
 bool ok = robot_ctrl->QPID(link_task_data, opt_qddot_mobile, opt_torque_mani);
 ```
+
+When the QP has no solution the calls return `false`: `QPIK` and `HQPIK` give zero velocities, and `QPID` and `HQPID` give zero wheel accelerations and the gravity torque of the manipulator. A wrong output size prints an error and returns `false`.
 
 The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain` and `setHQPIDGain` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
 
@@ -538,4 +605,4 @@ task.xddot_desired     = Vector6d::Zero();
 task.current_time      = t_now;        // updated each cycle
 ```
 
-`setInit()` copies `x`, `xdot`, `xddot`, and `current_time` into `x_init`, `xdot_init`, `xddot_init`, and `control_start_time` respectively — call it once at trajectory start.
+`setInit()` copies `x`, `xdot`, `xddot`, and `current_time` into `x_init`, `xdot_init`, `xddot_init`, and `control_start_time` respectively — call it once at trajectory start. `setDesired()` copies `x`, `xdot` and `xddot` into the desired fields, and `TaskSpaceData::Zero()` returns a zero-initialized object.
