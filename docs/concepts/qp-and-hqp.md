@@ -122,33 +122,33 @@ Vertices more than 0.3 m apart along \(n\) are left out.
 
 ## QPID — QP Inverse Dynamics {#qpid-objective}
 
-QPID computes joint accelerations \(\ddot{q}\) and torques \(\tau\) from desired task-space accelerations.
+QPID computes joint accelerations \(\ddot{q}\) and torques \(\tau\) from desired task-space accelerations. Its constraints have no slack variables.
 
 ### Objective function
 
 \[
-\min_{\ddot{q},\,\tau,\,s} \quad
+\min_{\ddot{q},\,\tau} \quad
 \underbrace{\sum_i \left\| \ddot{x}^d_i - J_i\ddot{q} - \dot{J}_i\dot{q} \right\|^2_{W_{1,i}}}_{\text{task tracking}}
 + \underbrace{\left\| \ddot{q} \right\|^2_{W_2}}_{\text{accel. damping}}
 + \underbrace{\left\| \Delta t\,\ddot{q} + \dot{q} \right\|^2_{W_3}}_{\text{velocity damping}}
-+ 100\,\mathbf{1}^T s
++ \underbrace{10\left\| \tau - \tau_{\text{prev}} \right\|^2}_{\text{input change}}
 \]
 
-In standard QP form \(z = [\ddot{q};\, \tau;\, s]\):
+where \(\tau_{\text{prev}}\) is the torque of the last call.
+
+In standard QP form \(z = [\ddot{q};\, \tau]\):
 
 \[
 P = \begin{bmatrix}
-2\sum_i J_i^T W_{1,i} J_i + 2W_2 + 2\Delta t^2 W_3 & 0 & 0 \\
-0 & 0 & 0 \\
-0 & 0 & 0
+2\sum_i J_i^T W_{1,i} J_i + 2W_2 + 2\Delta t^2 W_3 & 0 \\
+0 & 20\,I
 \end{bmatrix}
 \]
 
 \[
 q = \begin{bmatrix}
 -2\sum_i J_i^T W_{1,i}(\ddot{x}^d_i - \dot{J}_i\dot{q}) + 2\Delta t\, W_3\dot{q} \\
-0 \\
-100
+-20\,\tau_{\text{prev}}
 \end{bmatrix}
 \]
 
@@ -157,8 +157,8 @@ q = \begin{bmatrix}
 \[
 M(q)\,\ddot{q} + \text{nle}(q,\dot{q}) = \tau
 \quad\Leftrightarrow\quad
-\begin{bmatrix} M & -I & 0 \end{bmatrix}
-\begin{bmatrix} \ddot{q} \\ \tau \\ s \end{bmatrix}
+\begin{bmatrix} M & -I \end{bmatrix}
+\begin{bmatrix} \ddot{q} \\ \tau \end{bmatrix}
 = -\text{nle}
 \]
 
@@ -167,47 +167,64 @@ where \(\text{nle} = c(q,\dot{q}) + g(q)\).
 ### Bounds
 
 \[
-\tau_{\min} \leq \tau \leq \tau_{\max}, \qquad s \geq 0
+\ddot{q}_{\min} \leq \ddot{q} \leq \ddot{q}_{\max}, \qquad
+\tau_{\min} \leq \tau \leq \tau_{\max}
 \]
 
-Torque limits are read from the URDF.
+Acceleration and torque limits are read from the URDF. For a robot that adds the gravity torque itself, `setEffortLimitWithoutGravity(true)` of the robot data applies the torque limits to the torque without gravity, \(\tau_{\min} + g(q) \leq \tau \leq \tau_{\max} + g(q)\).
 
 ### CBF Inequality Constraints
+
+All rows are hard constraints, with the decay rate \(\alpha = 15\).
 
 #### 1. Joint angle limits (2nd-order CBF)
 
 \[
-\begin{bmatrix} I & 0 & I \\ -I & 0 & I \end{bmatrix}
-\begin{bmatrix} \ddot{q} \\ \tau \\ s \end{bmatrix}
+\begin{bmatrix} I & 0 \\ -I & 0 \end{bmatrix}
+\begin{bmatrix} \ddot{q} \\ \tau \end{bmatrix}
 \geq
 \begin{bmatrix} -2\alpha\dot{q} - \alpha^2(q - q_{\min}) \\ 2\alpha\dot{q} - \alpha^2(q_{\max} - q) \end{bmatrix}
 \]
 
+\(q_{\min}\) and \(q_{\max}\) are the limits of the URDF moved inward by 0.01 rad.
+
 #### 2. Joint velocity limits (1st-order CBF)
 
 \[
-\begin{bmatrix} I & 0 & I \\ -I & 0 & I \end{bmatrix}
-\begin{bmatrix} \ddot{q} \\ \tau \\ s \end{bmatrix}
+\begin{bmatrix} I & 0 \\ -I & 0 \end{bmatrix}
+\begin{bmatrix} \ddot{q} \\ \tau \end{bmatrix}
 \geq
 \begin{bmatrix} -\alpha(\dot{q} - \dot{q}_{\min}) \\ -\alpha(\dot{q}_{\max} - \dot{q}) \end{bmatrix}
 \]
 
-#### 3. Self-collision avoidance (2nd-order CBF)
+#### 3. Singularity avoidance (2nd-order CBF)
 
-Let \(\dot{h} = \nabla_q d_{\min}^T \dot{q}\) and \(\ddot{h} = (\dot{\nabla}_q d_{\min})^T\dot{q} + \nabla_q d_{\min}^T\ddot{q}\).
+For every task link, define \(h_{\text{sing}}(q) = w(q) - w_{\min} \geq 0\) with the manipulability \(w(q)\) of the link and \(w_{\min} = 0.03\).
 
 \[
-\nabla_q d_{\min}^T\ddot{q} + s
-\geq -(\dot{\nabla}_q d_{\min})^T\dot{q}
-    - 2\alpha\,\nabla_q d_{\min}^T\dot{q}
-    - \alpha^2(d_{\min} - d_{\min}^{\text{safe}})
+\nabla_q w^T\ddot{q}
+\geq -(\dot{\nabla}_q w)^T\dot{q}
+    - 2\alpha\,\nabla_q w^T\dot{q}
+    - \alpha^2(w - w_{\min})
 \]
 
-!!! note "Singularity CBF in QPID"
-    A singularity CBF row is allocated but **currently inactive** in the QPID implementation.
+!!! warning "A task link needs a manipulability above the minimum"
+    The row has no slack variable. If the manipulability of a task link is below \(w_{\min}\) at the current configuration, the QP may have no solution.
+    A link moved by fewer than six joints has zero manipulability at every configuration and has no row.
+
+#### 4. Self-collision avoidance (2nd-order CBF)
+
+There is one row per pair of vertices of the collision pairs, with the distance \(d\) of the [QPIK section](#3-self-collision-avoidance-1st-order-cbf) and \(d^{\text{safe}} = 0.005\) m.
+
+\[
+\nabla_q d^T\ddot{q}
+\geq -(\dot{\nabla}_q d)^T\dot{q}
+    - 2\alpha\,\nabla_q d^T\dot{q}
+    - \alpha^2(d - d^{\text{safe}})
+\]
 
 !!! warning "Use primitive collision geometries — mesh shapes cause real-time deadline misses"
-    The same Pinocchio + FCL `computeMinimumDistance()` call used in QPIK is also performed every step in QPID.
+    The same Pinocchio + FCL distance computation used in QPIK is also performed every step in QPID.
     See the [identical warning in the QPIK section](#3-self-collision-avoidance-1st-order-cbf) — the recommendation to replace `<collision>` meshes with primitive shapes applies equally here.
 
 ---

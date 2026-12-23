@@ -298,6 +298,8 @@ Same pattern as HQPIK but at torque level.
 
 ---
 
+---
+
 ## Mobile Base
 
 ### `RobotData` construction
