@@ -129,6 +129,11 @@ DualFR3HuskyController::DualFR3HuskyController(const double dt)
     robot_controller_->setQPIKGain(qpik_tracking_, qpik_vel_damping_, qpik_acc_damping_);
     robot_controller_->setQPIDGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
 
+    // Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
+    // calibrated at the first load (minutes) and written to the file.
+    robot_controller_->loadBackupCBFParam(packages + "/backup_cbf_param.yaml");
+    robot_controller_->setBackupCBFGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
+
 
     // Print dual FR3 Husky URDF info
     std::cout << "info: \n" << robot_data_->getVerbose() << std::endl;
@@ -274,6 +279,29 @@ std::unordered_map<std::string, double> DualFR3HuskyController::compute()
         qdot_mobile_desired_ = qdot_mobile_ + qddot_mobile_desired * dt_;
         tau_mani_desired_ = tau_mani_desired;
     }
+    // --- Mode: Backup CBF (task-space, inverse dynamics QP filtered by the backup CBF, with cubic profiling) ---
+    else if (control_mode_ == "Backup CBF")
+    {
+        for (const auto& ee_link_name : ee_link_names_)
+        {
+            link_ee_task_[ee_link_name].x_desired = link_ee_task_[ee_link_name].x_init;
+            link_ee_task_[ee_link_name].x_desired.translation() += Eigen::Vector3d(0.0, 0.1, 0.1); // +10 cm in Y and Z
+        }
+
+        Eigen::VectorXd qddot_mobile_desired(mobile_dof_), tau_mani_desired(mani_dof_);
+        qddot_mobile_desired.setZero(); tau_mani_desired.setZero();
+        robot_controller_->BackupCBFCubic(link_ee_task_,
+                                          3.0,
+                                          drc::MobileManipulator::BackupCBFType::MULTI_RATE,
+                                          qddot_mobile_desired,
+                                          tau_mani_desired);
+        // Integrate mobile acceleration output to wheel velocity command, from the base velocity of the previous command
+        // (the wheel velocity that gives the same base velocity at the current wheel positions; it differs from the previous command only for a caster, whose wheels steer)
+        if (sim_time_ == control_start_time_) qdot_mobile_desired_ = qdot_mobile_;
+        base_vel_desired_ = robot_data_->computeBaseVel(q_mobile_, qdot_mobile_desired_);
+        qdot_mobile_desired_ = robot_controller_->computeMobileWheelVel(base_vel_desired_) + qddot_mobile_desired * dt_;
+        tau_mani_desired_ = tau_mani_desired;
+    }
 
     // Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
     const Eigen::VectorXd gravity = robot_data_->mani.getGravity();
@@ -309,7 +337,7 @@ void DualFR3HuskyController::startKeyListener_()
     stop_key_ = false;
     key_thread_ = std::thread(&DualFR3HuskyController::keyLoop_, this);
 
-    std::cout << "[DualFR3HuskyController] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation W QPID\n";
+    std::cout << "[DualFR3HuskyController] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation W QPID, [4]=Backup CBF\n";
 }
 
 void DualFR3HuskyController::stopKeyListener_()
@@ -369,6 +397,10 @@ void DualFR3HuskyController::keyLoop_()
             else if (c == '3')
             {
                 setMode("Gravity Compensation W QPID");
+            }
+            else if (c == '4')
+            {
+                setMode("Backup CBF");
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }

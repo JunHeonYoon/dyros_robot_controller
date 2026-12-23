@@ -20,7 +20,7 @@ import os
 import numpy as np
 from typing import Dict
 from pynput import keyboard  # Non-blocking, global keyboard listener
-from drc import TaskSpaceData 
+from drc import TaskSpaceData, BackupCBFType
 from drc.mobile_manipulator.robot_data import RobotData
 from drc.mobile_manipulator.robot_controller import RobotController
 from drc import KinematicParam, DriveType, JointIndex, ActuatorIndex
@@ -172,6 +172,13 @@ class FR3XLSController:
         self.robot_controller.set_QPID_gain(w_tracking=self.qpid_tracking,
                                             w_vel_damping=self.qpid_vel_damping,
                                             w_acc_damping=self.qpid_acc_damping)
+
+        # Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
+        # calibrated at the first load (minutes) and written to the file.
+        self.robot_controller.load_backup_CBF_param(os.path.join(packages_path, "backup_cbf_param.yaml"))
+        self.robot_controller.set_backup_CBF_gain(w_tracking=self.qpid_tracking,
+                                                  w_vel_damping=self.qpid_vel_damping,
+                                                  w_acc_damping=self.qpid_acc_damping)
         
         # Print FR3XLS URDF info
         print("info:")
@@ -191,7 +198,7 @@ class FR3XLSController:
         self._listener = keyboard.Listener(on_press=self._on_key_press)
         self._listener.daemon = True
         self._listener.start()
-        print("[FR3XLSController] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation W QPID")
+        print("[FR3XLSController] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation W QPID, [4]=Backup CBF")
 
     def update_model(self, current_time: float, qpos_dict: Dict[str, float], qvel_dict: Dict[str, float]) -> None:
         """
@@ -327,6 +334,23 @@ class FR3XLSController:
             # Integrate mobile acceleration output to wheel velocity command
             self.qdot_mobile_desired = self.qdot_mobile + qddot_mobile_desired * self.dt
 
+        # --- Mode: Backup CBF (task-space, inverse dynamics QP filtered by the backup CBF, with cubic profiling) ---
+        elif self.control_mode == "Backup CBF":
+            self.link_ee_task[self.ee_link_name].x_desired = self.link_ee_task[self.ee_link_name].x_init.copy()
+            self.link_ee_task[self.ee_link_name].x_desired[0:3, 3] += np.array([0, 0.1, 0.1])  # +10 cm in Y and Z
+
+            _, qddot_mobile_desired, self.tau_mani_desired = self.robot_controller.backup_CBF_cubic(
+                link_task_data=self.link_ee_task,
+                duration=3.0,
+                type=BackupCBFType.MULTI_RATE,
+            )
+            # Integrate mobile acceleration output to wheel velocity command, from the base velocity of the previous command
+            # (the wheel velocity that gives the same base velocity at the current wheel positions; it differs from the previous command only for a caster, whose wheels steer)
+            if self.sim_time == self.control_start_time:
+                self.qdot_mobile_desired = self.qdot_mobile.copy()
+            self.base_vel_desired = self.robot_data.compute_mobile_base_vel(q_mobile=self.q_mobile, qdot_mobile=self.qdot_mobile_desired)
+            self.qdot_mobile_desired = self.robot_controller.mobi.compute_wheel_vel(self.base_vel_desired) + qddot_mobile_desired * self.dt
+
         # Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
         gravity = self.robot_data.mani.get_gravity()
         output = {
@@ -345,14 +369,14 @@ class FR3XLSController:
         Parameters
         ----------
         control_mode : str
-            One of {"Home", "QPIK", "Gravity Compensation W QPID"}.
+            One of {"Home", "QPIK", "Gravity Compensation W QPID", "Backup CBF"}.
         """
         self.is_control_mode_changed = True
         self.control_mode = control_mode
         print(f"Control Mode Changed: {self.control_mode}")
 
     def _on_key_press(self, key) -> None:
-        """Global hotkeys for mode switching: 1=Home, 2=QPIK, 3=Gravity Compensation W QPID."""
+        """Global hotkeys for mode switching: 1=Home, 2=QPIK, 3=Gravity Compensation W QPID, 4=Backup CBF."""
         try:
             if key.char == '1':
                 self._set_mode("Home")
@@ -360,6 +384,8 @@ class FR3XLSController:
                 self._set_mode("QPIK")
             elif key.char == '3':
                 self._set_mode("Gravity Compensation W QPID")
+            elif key.char == '4':
+                self._set_mode("Backup CBF")
         except AttributeError:
             # Ignore non-character keys
             pass

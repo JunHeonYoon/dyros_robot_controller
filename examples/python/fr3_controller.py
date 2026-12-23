@@ -20,7 +20,7 @@ import os
 import numpy as np
 from typing import Dict
 from pynput import keyboard  # Non-blocking, global keyboard listener
-from drc import TaskSpaceData 
+from drc import TaskSpaceData, BackupCBFType
 from drc.manipulator.robot_data import RobotData
 from drc.manipulator.robot_controller import RobotController
 
@@ -105,6 +105,13 @@ class FR3Controller:
         self.robot_controller.set_QPID_gain(w_tracking=self.qpid_tracking,
                                             w_vel_damping=self.qpid_vel_damping,
                                             w_acc_damping=self.qpid_acc_damping)
+
+        # Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
+        # calibrated at the first load (minutes) and written to the file.
+        self.robot_controller.load_backup_CBF_param(os.path.join(packages_path, "backup_cbf_param.yaml"))
+        self.robot_controller.set_backup_CBF_gain(w_tracking=self.qpid_tracking,
+                                                  w_vel_damping=self.qpid_vel_damping,
+                                                  w_acc_damping=self.qpid_acc_damping)
         
         # Print FR3 URDF info
         print("info:")
@@ -124,7 +131,7 @@ class FR3Controller:
         self._listener = keyboard.Listener(on_press=self._on_key_press)
         self._listener.daemon = True
         self._listener.start()
-        print("[FR3Controller] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation, [4]=Gravity Compensation W QPID")
+        print("[FR3Controller] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation, [4]=Gravity Compensation W QPID, [5]=Backup CBF")
 
     def update_model(self, current_time: float, qpos_dict: Dict[str, float], qvel_dict: Dict[str, float]) -> None:
         """
@@ -230,6 +237,17 @@ class FR3Controller:
             self.link_ee_task[self.ee_link_name].xddot_desired = np.zeros(6)
             _, self.tau_desired = self.robot_controller.QPID(link_task_data=self.link_ee_task)
 
+        # --- Mode: Backup CBF (task-space, inverse dynamics QP filtered by the backup CBF, with cubic profiling) ---
+        elif self.control_mode == "Backup CBF":
+            self.link_ee_task[self.ee_link_name].x_desired = self.link_ee_task[self.ee_link_name].x_init.copy()
+            self.link_ee_task[self.ee_link_name].x_desired[0:3, 3] += np.array([0, 0.1, 0.1])  # +10 cm in Y and Z
+
+            _, self.tau_desired = self.robot_controller.backup_CBF_cubic(
+                link_task_data=self.link_ee_task,
+                duration=3.0,
+                type=BackupCBFType.MULTI_RATE,
+            )
+
         # Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
         gravity = self.robot_data.get_gravity()
         return {f"fr3_joint{i+1}": float(self.tau_desired[i] - gravity[i]) for i in range(self.dof)}
@@ -241,14 +259,14 @@ class FR3Controller:
         Parameters
         ----------
         control_mode : str
-            One of {"Home", "QPIK", "Gravity Compensation", "Gravity Compensation W QPID"}.
+            One of {"Home", "QPIK", "Gravity Compensation", "Gravity Compensation W QPID", "Backup CBF"}.
         """
         self.is_control_mode_changed = True
         self.control_mode = control_mode
         print(f"Control Mode Changed: {self.control_mode}")
 
     def _on_key_press(self, key) -> None:
-        """Global hotkeys for mode switching: 1=Home, 2=QPIK, 3=Gravity Compensation, 4=Gravity Compensation W QPID."""
+        """Global hotkeys for mode switching: 1=Home, 2=QPIK, 3=Gravity Compensation, 4=Gravity Compensation W QPID, 5=Backup CBF."""
         try:
             if key.char == '1':
                 self._set_mode("Home")
@@ -258,6 +276,8 @@ class FR3Controller:
                 self._set_mode("Gravity Compensation")
             elif key.char == '4':
                 self._set_mode("Gravity Compensation W QPID")
+            elif key.char == '5':
+                self._set_mode("Backup CBF")
         except AttributeError:
             # Ignore non-character keys
             pass

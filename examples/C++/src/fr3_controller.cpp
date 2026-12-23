@@ -76,6 +76,11 @@ FR3Controller::FR3Controller(const double dt)
     robot_controller_->setQPIKGain(qpik_tracking_, qpik_vel_damping_, qpik_acc_damping_);
     robot_controller_->setQPIDGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
 
+    // Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
+    // calibrated at the first load (minutes) and written to the file.
+    robot_controller_->loadBackupCBFParam(packages + "/backup_cbf_param.yaml");
+    robot_controller_->setBackupCBFGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
+
 
     // Print FR3 URDF info
     std::cout << "info: \n" << robot_data_->getVerbose() << std::endl; 
@@ -186,6 +191,17 @@ std::unordered_map<std::string, double> FR3Controller::compute()
         link_ee_task_[ee_link_name_].xddot_desired.setZero();
         robot_controller_->QPID(link_ee_task_, tau_desired_);
     }
+    // --- Mode: Backup CBF (task-space, inverse dynamics QP filtered by the backup CBF, with cubic profiling) ---
+    else if (control_mode_ == "Backup CBF")
+    {
+        link_ee_task_[ee_link_name_].x_desired = link_ee_task_[ee_link_name_].x_init;
+        link_ee_task_[ee_link_name_].x_desired.translation() += Eigen::Vector3d(0.0, 0.1, 0.1); // +10 cm in Y and Z
+
+        robot_controller_->BackupCBFCubic(link_ee_task_,
+                                          3.0,
+                                          drc::Manipulator::BackupCBFType::MULTI_RATE,
+                                          tau_desired_);
+    }
 
     // Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
     const Eigen::VectorXd gravity = robot_data_->getGravity();
@@ -218,7 +234,7 @@ void FR3Controller::startKeyListener_()
     stop_key_ = false;
     key_thread_ = std::thread(&FR3Controller::keyLoop_, this);
 
-    std::cout << "[FR3Controller] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation, [4]=Gravity Compensation W QPID\n";
+    std::cout << "[FR3Controller] Keyboard: [1]=Home, [2]=QPIK, [3]=Gravity Compensation, [4]=Gravity Compensation W QPID, [5]=Backup CBF\n";
 }
 
 void FR3Controller::stopKeyListener_() 
@@ -282,6 +298,10 @@ void FR3Controller::keyLoop_()
             else if (c == '4') 
             {
                 setMode("Gravity Compensation W QPID");
+            }
+            else if (c == '5')
+            {
+                setMode("Backup CBF");
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
