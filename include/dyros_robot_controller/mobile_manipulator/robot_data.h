@@ -139,6 +139,10 @@ namespace drc
                     {
                         src_.Manipulator::RobotData::setEffortLimitWithoutGravity(without_gravity);
                     }
+                    bool getEffortLimitWithoutGravity() const override
+                    {
+                        return src_.Manipulator::RobotData::getEffortLimitWithoutGravity();
+                    }
                     void setJointAccelerationLimit(const std::vector<std::tuple<std::string, double, double>>& joint_limits) override
                     {
                         src_.Manipulator::RobotData::setJointAccelerationLimit(joint_limits);

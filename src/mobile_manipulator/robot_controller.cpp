@@ -18,6 +18,7 @@
 #include "dyros_robot_controller/mobile_manipulator/robot_controller.h"
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 namespace
 {
@@ -796,6 +797,7 @@ namespace drc
             opt_qddot_mobile.setZero();
             opt_torque_manipulator.setZero();
 
+            prepareControlState();
             QP_moma_ID_->setDesiredTaskAcc(link_xddot_target);
             VectorXd opt_qddot = VectorXd::Zero(actuator_dof_);
             VectorXd opt_torque = VectorXd::Zero(actuator_dof_);
@@ -854,6 +856,7 @@ namespace drc
                                        Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
                                        std::string& time_verbose)
         {
+            prepareControlState();   // the task error at the state QPID acts on
             std::map<std::string, TaskSpaceData> link_task_data_result;
             for (auto &[link_name, task_data] : link_task_data)
             {
@@ -1263,6 +1266,257 @@ namespace drc
             const bool qp_success = HQPIDCubic(task_hierarchy, duration, opt_qddot_mobile, opt_torque_manipulator, time_verbose_str);
             printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
             return qp_success;
+        }
+
+        // ================================ Backup CBF ================================
+        void RobotController::loadBackupCBFParam(const std::string& yaml_path)
+        {
+            auto backup_cbf = std::make_unique<MobileManipulator::BackupCBF>(robot_data_, dt_);
+            backup_cbf->loadParam(yaml_path);
+            if(backup_cbf_w_vel_damping_.size() > 0) backup_cbf->setWeight(backup_cbf_w_tracking_, backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_);
+            backup_cbf->setThread(backup_cbf_cpu_, backup_cbf_realtime_);
+            backup_cbf_ = std::move(backup_cbf); // the previous one stays if the parameters cannot be loaded
+        }
+
+        void RobotController::setBackupCBFGain(const Vector6d& w_tracking,
+                                               const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                               const Eigen::Ref<const VectorXd>& w_acc_damping)
+        {
+            std::map<std::string, Vector6d> link_w_tracking;
+            for(const auto& link_name : robot_data_->getLinkFrameVector()) link_w_tracking[link_name] = w_tracking;
+            setBackupCBFGain(link_w_tracking, w_vel_damping, w_acc_damping);
+        }
+
+        void RobotController::setBackupCBFGain(const std::map<std::string, Vector6d>& link_w_tracking,
+                                               const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                               const Eigen::Ref<const VectorXd>& w_acc_damping)
+        {
+            backup_cbf_w_tracking_ = link_w_tracking;
+            backup_cbf_w_vel_damping_ = w_vel_damping;
+            backup_cbf_w_acc_damping_ = w_acc_damping;
+            if(backup_cbf_) backup_cbf_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
+        }
+
+        void RobotController::setBackupCBFThread(const int cpu, const bool realtime)
+        {
+            backup_cbf_cpu_ = cpu;
+            backup_cbf_realtime_ = realtime;
+            if(backup_cbf_) backup_cbf_->setThread(cpu, realtime);
+        }
+
+        bool RobotController::BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                        const BackupCBFType type,
+                                        Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                        Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                        std::string& time_verbose)
+        {
+            time_verbose.clear();
+            if(opt_qddot_mobile.size() != mobi_dof_ || opt_torque_manipulator.size() != mani_dof_)
+            {
+                std::cerr << "Size of opt_qddot_mobile(" << opt_qddot_mobile.size() << ") or opt_torque_manipulator(" << opt_torque_manipulator.size()
+                          << ") are not same as mobi_dof_(" << mobi_dof_ << ") and mani_dof_(" << mani_dof_ << ")" << std::endl;
+                return false;
+            }
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+
+            const auto actuator_idx = robot_data_->getActuatorIndex();
+            std::map<std::string, Vector6d> link_xddot_target;
+            for (auto &[link_name, task_data] : link_task_data) link_xddot_target[link_name] = task_data.xddot_desired;
+
+            prepareControlState();
+            VectorXd opt_qddot = VectorXd::Zero(actuator_dof_);
+            VectorXd opt_torque = VectorXd::Zero(actuator_dof_);
+            backup_cbf_->setDesiredTaskAcc(link_xddot_target);
+            const bool qp_success = backup_cbf_->getOptJoint(type, link_task_data.empty() ? 0.0 : link_task_data.begin()->second.current_time, opt_qddot, opt_torque);
+
+            opt_qddot_mobile = opt_qddot.segment(actuator_idx.mobi_start, mobi_dof_);
+            opt_torque_manipulator = opt_torque.segment(actuator_idx.mani_start, mani_dof_);
+            const BackupCBFInfo info = backup_cbf_->getInfo();
+            std::ostringstream oss;
+            oss << "============ BackupCBF Time Information ==============\n";
+            oss << "Duration for the control update [ms]: " << info.C_c * 1000 << "\n";
+            oss << "Duration for the last rollout [ms]  : " << info.C_r * 1000 << "\n";
+            oss << "=================================================";
+            time_verbose = oss.str();
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                        const BackupCBFType type,
+                                        Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                        Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                        const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBF(link_task_data, type, opt_qddot_mobile, opt_torque_manipulator, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                            std::string& time_verbose)
+        {
+            prepareControlState();   // the task error at the state the update acts on
+            std::map<std::string, TaskSpaceData> link_task_data_result;
+            for (auto &[link_name, task_data] : link_task_data)
+            {
+                Vector6d x_error, xdot_error;
+                DyrosMath::getTaskSpaceError(task_data.x_desired, task_data.xdot_desired, robot_data_->getPose(link_name), robot_data_->getVelocity(link_name), x_error, xdot_error);
+
+                Vector6d Kp_task; Kp_task.setOnes();
+                Vector6d Kv_task; Kv_task.setOnes();
+                auto iter_kp = link_ID_Kp_task_.find(link_name);
+                if(iter_kp != link_ID_Kp_task_.end()) Kp_task = iter_kp->second;
+                auto iter_kv = link_ID_Kv_task_.find(link_name);
+                if(iter_kv != link_ID_Kv_task_.end()) Kv_task = iter_kv->second;
+
+                link_task_data_result[link_name].xddot_desired = Kp_task.asDiagonal() * x_error + Kv_task.asDiagonal() * xdot_error + task_data.xddot_desired;
+                link_task_data_result[link_name].current_time = task_data.current_time;
+            }
+            return BackupCBF(link_task_data_result, type, opt_qddot_mobile, opt_torque_manipulator, time_verbose);
+        }
+
+        bool RobotController::BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                            const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBFStep(link_task_data, type, opt_qddot_mobile, opt_torque_manipulator, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                             const double& duration,
+                                             const BackupCBFType type,
+                                             Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                             Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                             std::string& time_verbose)
+        {
+            return BackupCBFStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), type, opt_qddot_mobile, opt_torque_manipulator, time_verbose);
+        }
+
+        bool RobotController::BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                             const double& duration,
+                                             const BackupCBFType type,
+                                             Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                             Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                             const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBFCubic(link_task_data, duration, type, opt_qddot_mobile, opt_torque_manipulator, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        void RobotController::backupPolicy(Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                           Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator)
+        {
+            prepareControlState();
+            const auto actuator_idx = robot_data_->getActuatorIndex();
+            const VectorXd eta_dot_lim = QP_moma_ID_->getEtaDotLimit();
+            VectorXd opt_qddot = VectorXd::Zero(actuator_dof_);
+            VectorXd opt_torque = VectorXd::Zero(actuator_dof_);
+            QP_moma_ID_->getJoint((-Manipulator::BackupCBF::k_b * QP_moma_ID_->getEta()).cwiseMax(-eta_dot_lim).cwiseMin(eta_dot_lim), opt_qddot, opt_torque);
+            if(!opt_qddot.allFinite() || !opt_torque.allFinite())
+                throw std::runtime_error("RobotController::backupPolicy: non-finite input; refusing to actuate");
+            opt_qddot_mobile = opt_qddot.segment(actuator_idx.mobi_start, mobi_dof_);
+            opt_torque_manipulator = opt_torque.segment(actuator_idx.mani_start, mani_dof_);
+        }
+
+        BackupCBFInfo RobotController::getBackupCBFInfo() const
+        {
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+            return backup_cbf_->getInfo();
+        }
+
+        void RobotController::resetBackupCBFInfo()
+        {
+            if(backup_cbf_) backup_cbf_->resetInfo();
+        }
+
+        // ================================ NRIC ================================
+        void RobotController::prepareControlState()
+        {
+            // updateState wrote the measured state unless the arm's state is still the one written here. After a step of the
+            // compensator the arm's state is replaced by its nominal state, which QPID and the backup CBF act on.
+            if(!nric_ || (robot_data_->getManiJointPosition() == control_q_mani_ && robot_data_->getManiJointVelocity() == control_qdot_mani_)) return;
+            measured_q_mani_ = robot_data_->mani.getJointPosition();
+            measured_qdot_mani_ = robot_data_->mani.getJointVelocity();
+            measured_torque_limit_mani_ = robot_data_->mani.getJointEffortLimit();
+            if(nric_stepped_) updateManipulatorState(nric_->nominalPosition(), nric_->nominalVelocity());
+            nric_stepped_ = false;
+            control_q_mani_ = robot_data_->getManiJointPosition();
+            control_qdot_mani_ = robot_data_->getManiJointVelocity();
+        }
+
+        void RobotController::updateManipulatorState(const Eigen::Ref<const VectorXd>& q_mani, const Eigen::Ref<const VectorXd>& qdot_mani)
+        {
+            const Affine2d base_pose = robot_data_->getBasePose(); // updateState advances the odometry
+            robot_data_->updateState(robot_data_->getVirtualJointPosition(), robot_data_->getMobileJointPosition(), q_mani,
+                                     robot_data_->getVirtualJointVelocity(), robot_data_->getMobileJointVelocity(), qdot_mani);
+            robot_data_->initBasePose(base_pose.translation()(0), base_pose.translation()(1), atan2(base_pose.linear()(1,0), base_pose.linear()(0,0)));
+        }
+
+        void RobotController::loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
+                                            const double reset_error)
+        {
+            nric_ = std::make_unique<Manipulator::NRIC>(std::shared_ptr<Manipulator::RobotData>(robot_data_, &robot_data_->mani), dt_,
+                                                        kr, kp, ki, inertia_floor, reset_error);
+            nric_stepped_ = false;
+            control_q_mani_ = control_qdot_mani_ = VectorXd::Constant(mani_dof_, std::nan("")); // none yet
+        }
+
+        void RobotController::resetNRIC()
+        {
+            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call loadNRICParam first");
+            prepareControlState();
+            nric_->reset(measured_q_mani_, measured_qdot_mani_);
+            // this cycle acts on the measured state, which the reset made the nominal state
+            updateManipulatorState(measured_q_mani_, measured_qdot_mani_);
+            control_q_mani_ = measured_q_mani_;
+            control_qdot_mani_ = measured_qdot_mani_;
+        }
+
+        void RobotController::NRIC(const Eigen::Ref<const VectorXd>& tau_n, const Eigen::Ref<const VectorXd>& qddot_mobile,
+                                   Eigen::Ref<Eigen::VectorXd> tau_out)
+        {
+            if(!nric_) throw std::logic_error("RobotController::NRIC: call loadNRICParam first");
+            if(tau_n.size() != mani_dof_ || tau_out.size() != mani_dof_ || qddot_mobile.size() != mobi_dof_)
+                throw std::invalid_argument("RobotController::NRIC: sizes differ from mani_dof and mobi_dof");
+            prepareControlState();
+            // the nominal model's dynamics over the next step: the arm block of the whole body at the state of this
+            // cycle, whose bias carries the base's coupling at the commanded wheel acceleration, qddot = S * eta_dot +
+            // S_dot * eta with S_dot by a forward difference
+            const auto actuator_idx = robot_data_->getActuatorIndex();
+            const MatrixXd M = robot_data_->getMassMatrixActuated();
+            const MatrixXd S_next = robot_data_->computeSelectionMatrix(robot_data_->getVirtualJointPosition() + 1e-6 * robot_data_->getVirtualJointVelocity(),
+                                                                        robot_data_->getMobileJointPosition() + 1e-6 * robot_data_->getMobileJointVelocity());
+            const VectorXd S_dot_eta = (S_next - robot_data_->getSelectionMatrix()) / 1e-6 * robot_data_->getJointVelocityActuated();
+            nric_->setNominalDynamics(M.block(actuator_idx.mani_start, actuator_idx.mani_start, mani_dof_, mani_dof_),
+                                      robot_data_->mani.getNonlinearEffects()
+                                      + (robot_data_->getMassMatrix() * S_dot_eta).segment(robot_data_->getJointIndex().mani_start, mani_dof_)
+                                      + M.block(actuator_idx.mani_start, actuator_idx.mobi_start, mani_dof_, mobi_dof_) * qddot_mobile,
+                                      robot_data_->mani.getJointEffortLimit());
+            tau_out = nric_->step(tau_n, measured_q_mani_, measured_qdot_mani_, measured_torque_limit_mani_);
+            nric_stepped_ = true;
+        }
+
+        const VectorXd& RobotController::getNRICNominalPosition() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            return nric_->nominalPosition();
+        }
+
+        const VectorXd& RobotController::getNRICNominalVelocity() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            return nric_->nominalVelocity();
         }
 
     } // namespace MobileManipulator

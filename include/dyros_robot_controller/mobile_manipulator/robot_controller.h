@@ -28,6 +28,8 @@
 #include "dyros_robot_controller/mobile_manipulator/QP_ID.h"
 #include "dyros_robot_controller/mobile_manipulator/HQP_IK.h"
 #include "dyros_robot_controller/mobile_manipulator/HQP_ID.h"
+#include "dyros_robot_controller/mobile_manipulator/backup_cbf.h"
+#include "dyros_robot_controller/manipulator/NRIC.h"
 
 namespace drc
 {
@@ -891,6 +893,135 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
                                         const bool time_verbose=false);
 
+
+                // ================================ Backup CBF ================================
+                /**
+                 * @brief Load the backup CBF parameter file and build the backup CBF. If the file has no calibrated
+                 *        coefficients, or they were calibrated for another robot or parameter, the coefficients are
+                 *        calibrated (minutes) and written to the file.
+                 * @param yaml_path (std::string) Path to the parameter file.
+                 */
+                void loadBackupCBFParam(const std::string& yaml_path);
+                /**
+                 * @brief Set the weights of the backup CBF's QP.
+                 * @param w_tracking    (Vector6d) Task tracking weight of every link.
+                 * @param w_vel_damping (Eigen::VectorXd) Velocity damping per coordinate [manipulator; v_x, v_y, omega].
+                 * @param w_acc_damping (Eigen::VectorXd) Acceleration damping per coordinate [manipulator; v_x, v_y, omega].
+                 */
+                void setBackupCBFGain(const Vector6d& w_tracking,
+                                      const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                      const Eigen::Ref<const VectorXd>& w_acc_damping);
+                /**
+                 * @brief Set the weights of the backup CBF's QP, the tracking weight per link.
+                 */
+                void setBackupCBFGain(const std::map<std::string, Vector6d>& link_w_tracking,
+                                      const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                      const Eigen::Ref<const VectorXd>& w_acc_damping);
+                /**
+                 * @brief Set the CPU and the scheduling of the backup CBF's thread (the rollout loop of MULTI_RATE, the
+                 *        control update of SINGLE_RATE).
+                 * @param cpu      (int) CPU to which the thread is pinned, not pinned if negative.
+                 * @param realtime (bool) If true, SCHED_FIFO with priority 60 is used.
+                 */
+                void setBackupCBFThread(const int cpu, const bool realtime);
+                /**
+                 * @brief Filtered mobile base accelerations and manipulator joint torques for the desired task
+                 *        accelerations (xddot_desired), by the backup CBF. The time of the update is the tasks'
+                 *        current_time. If the backup policy was applied, the outputs are its input and false is
+                 *        returned.
+                 * @param link_task_data         (std::map<std::string, TaskSpaceData>) Task space data per links; it must include xddot_desired and current_time.
+                 * @param type                   (BackupCBFType) MULTI_RATE or SINGLE_RATE; a change of the type discards the rollout data.
+                 * @param opt_qddot_mobile       (Eigen::VectorXd) Output mobile wheel accelerations.
+                 * @param opt_torque_manipulator (Eigen::VectorXd) Output manipulator joint torques, gravity included.
+                 * @param time_verbose           (std::string&) Output computation time of the control update.
+                 * @return (bool) True if the QP's solution was applied.
+                 */
+                virtual bool BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                       const BackupCBFType type,
+                                       Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                       Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                       std::string& time_verbose);
+                virtual bool BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                       const BackupCBFType type,
+                                       Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                       Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                       const bool time_verbose=false);
+                /**
+                 * @brief BackupCBF for the desired pose (x_desired) and velocity (xdot_desired) of a link, through the
+                 *        task-space PD of setIDGain, as QPIDStep.
+                 */
+                virtual bool BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                           const BackupCBFType type,
+                                           Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                           Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                           std::string& time_verbose);
+                virtual bool BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                           const BackupCBFType type,
+                                           Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                           Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                           const bool time_verbose=false);
+                /**
+                 * @brief BackupCBFStep along a cubic between the initial and the desired pose over the duration, as
+                 *        QPIDCubic.
+                 */
+                virtual bool BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const double& duration,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                            std::string& time_verbose);
+                virtual bool BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const double& duration,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
+                                            const bool time_verbose=false);
+                /**
+                 * @brief The input of the backup policy pi_b = Sat(-k_b eta) at the current state: what BackupCBF
+                 *        applies where no QP solution may be applied, and what the caller applies when QPID fails.
+                 * @param opt_qddot_mobile       (Eigen::VectorXd) Output mobile wheel accelerations.
+                 * @param opt_torque_manipulator (Eigen::VectorXd) Output manipulator joint torques, gravity included.
+                 */
+                void backupPolicy(Eigen::Ref<Eigen::VectorXd> opt_qddot_mobile,
+                                  Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator);
+                /**
+                 * @brief The status of the backup CBF and the record of its last control update.
+                 */
+                BackupCBFInfo getBackupCBFInfo() const;
+                /**
+                 * @brief Clear the counters of the backup CBF (after a preparation call whose input is not applied).
+                 */
+                void resetBackupCBFInfo();
+
+                // ================================ NRIC ================================
+                /**
+                 * @brief Set up the nonlinear robust internal-loop compensator of the arms (NRIC.h).
+                 * @param kr            (double) Gain of the auxiliary torque, per unit of the arm's inertia.
+                 * @param kp            (double) Proportional gain on the position error.
+                 * @param ki            (double) Integral gain on the position error.
+                 * @param inertia_floor (double) Lower bound on the inertia that scales K_r.
+                 * @param reset_error   (double) Position error [rad] beyond which the nominal state is reset.
+                 */
+                void loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
+                                   const double reset_error);
+                /**
+                 * @brief Reset the compensator's nominal state to the measured state of this control cycle.
+                 */
+                void resetNRIC();
+                /**
+                 * @brief One step of the compensator, after the control input of this control cycle. Once it runs,
+                 *        the QPID and backup CBF calls of the next cycle act on its nominal arm state, which replaces
+                 *        the measured arm state written by updateState (the base keeps its measured state).
+                 * @param tau_n        (Eigen::VectorXd) The controller's manipulator torques, gravity included.
+                 * @param qddot_mobile (Eigen::VectorXd) The controller's mobile wheel accelerations.
+                 * @param tau_out      (Eigen::VectorXd) Output torques to apply, gravity included.
+                 */
+                void NRIC(const Eigen::Ref<const VectorXd>& tau_n, const Eigen::Ref<const VectorXd>& qddot_mobile,
+                          Eigen::Ref<Eigen::VectorXd> tau_out);
+                /** @brief The compensator's nominal arm state. */
+                const VectorXd& getNRICNominalPosition() const;
+                const VectorXd& getNRICNominalVelocity() const;
+
                 int getManipulatorDof() const { return mani_dof_; }
                 int getMobileDof() const { return mobi_dof_; }
 
@@ -921,6 +1052,28 @@ namespace drc
 
                 // QP backend shared by all four solvers above
                 QP::SolverType qp_solver_ = QP::SolverType::DAQP;
+
+                // the backup CBF, its QP weights and thread placement
+                std::unique_ptr<MobileManipulator::BackupCBF> backup_cbf_;
+                std::map<std::string, Vector6d> backup_cbf_w_tracking_;
+                VectorXd backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_;
+                int backup_cbf_cpu_ = -1;
+                bool backup_cbf_realtime_ = false;
+
+                // the compensator and the measured arm state of this control cycle
+                std::unique_ptr<Manipulator::NRIC> nric_;
+                bool nric_stepped_ = false;                  // the compensator stepped in the last cycle
+                VectorXd control_q_mani_, control_qdot_mani_;  // the arm state this controller acts on
+                VectorXd measured_q_mani_, measured_qdot_mani_;
+                std::pair<VectorXd,VectorXd> measured_torque_limit_mani_;
+
+                /**
+                 * @brief The state of this control cycle: at a new cycle (a state written by updateState), the measured arm
+                 *        state is kept and, if the compensator stepped in the previous cycle, replaced by its nominal state.
+                 */
+                void prepareControlState();
+                /** @brief Replace the manipulator state of the robot data at the current state of the mobile base. */
+                void updateManipulatorState(const Eigen::Ref<const VectorXd>& q_mani, const Eigen::Ref<const VectorXd>& qdot_mani);
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

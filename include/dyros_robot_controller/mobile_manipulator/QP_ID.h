@@ -132,7 +132,7 @@ namespace drc
                 const VectorXd& getEtaLimit() const { return eta_max_; }
                 const VectorXd& getEtaDotLimit() const { return eta_dot_max_; }
     
-            private:
+            protected:
                 /**
                  * @brief Struct to hold the indices of the QP variables and constraints.
                  */
@@ -207,7 +207,7 @@ namespace drc
                 /** @brief Update the model at the current state. */
                 void updateModel();
                 /** @brief Update the self collision distances, and the size of the QP if they need more constraints. */
-                void updateSelfCollision();
+                virtual void updateSelfCollision();
                 /** @brief Set the joint acceleration and torque from eta_dot and the manipulator torque. */
                 void setOutput(const Eigen::Ref<const VectorXd>& eta_dot, const Eigen::Ref<const VectorXd>& torque,
                                Eigen::Ref<Eigen::VectorXd> opt_etadot, Eigen::Ref<Eigen::VectorXd> opt_torque);

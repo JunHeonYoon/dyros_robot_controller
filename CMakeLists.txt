@@ -264,6 +264,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   src/mobile_manipulator/QP_IK.cpp
   src/mobile_manipulator/HQP_IK.cpp
   src/mobile_manipulator/HQP_ID.cpp
+  src/mobile_manipulator/backup_cbf.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
