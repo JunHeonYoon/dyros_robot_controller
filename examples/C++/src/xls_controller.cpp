@@ -42,10 +42,10 @@ XLSController::XLSController(const double dt)
                             M_PI/4,  // FR
                             M_PI/4,  // RL
                            -M_PI/4}; // RR
-    param.max_lin_speed = 2.0;
-    param.max_ang_speed = 3.0;
-    param.max_lin_acc = 3.0;
-    param.max_ang_acc = 6.0;
+    param.max_lin_speed = 1.0;
+    param.max_ang_speed = 2.5;
+    param.max_lin_acc = 0.4;
+    param.max_ang_acc = 1.5;
 
     // Instantiate Dyros model/controller
     robot_data_ = std::make_shared<drc::Mobile::RobotData>(dt_, param);

@@ -33,6 +33,7 @@ FR3Controller::FR3Controller(const double dt)
 
     // Instantiate dyros robot model/controller
     robot_data_ = std::make_shared<drc::Manipulator::RobotData>(dt_, urdf, srdf, packages);
+    robot_data_->setEffortLimitWithoutGravity(true); // the FR3 adds the gravity torque itself
     robot_controller_ = std::make_shared<drc::Manipulator::RobotController>(robot_data_);
 
     // Degree of freedom
@@ -186,12 +187,13 @@ std::unordered_map<std::string, double> FR3Controller::compute()
         robot_controller_->QPID(link_ee_task_, tau_desired_);
     }
 
-    // Format output for simulator actuators
+    // Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
+    const Eigen::VectorXd gravity = robot_data_->getGravity();
     std::unordered_map<std::string, double> ctrl_dict;
     ctrl_dict.reserve(dof_);
     for (size_t i = 0; i < dof_; ++i) 
     {
-        ctrl_dict.emplace("fr3_joint" + std::to_string(i+1), tau_desired_(i));
+        ctrl_dict.emplace("fr3_joint" + std::to_string(i+1), tau_desired_(i) - gravity(i));
     }
     return ctrl_dict;
 }

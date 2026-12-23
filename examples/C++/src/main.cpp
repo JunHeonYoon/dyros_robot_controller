@@ -34,6 +34,8 @@
 #include "fr3_controller.hpp"
 #include "xls_controller.hpp"
 #include "fr3_xls_controller.hpp"
+#include "fr3_pcv_controller.hpp"
+#include "dual_fr3_husky_controller.hpp"
 
 #define MUJOCO_PLUGIN_DIR "mujoco_plugin"
 
@@ -74,6 +76,8 @@ std::unordered_map<std::string, int> act_idx_;
 std::unique_ptr<FR3Controller> fr3_controller_;
 std::unique_ptr<XLSController> xls_controller_;
 std::unique_ptr<FR3XLSController> fr3_xls_controller_;
+std::unique_ptr<FR3PCVController> fr3_pcv_controller_;
+std::unique_ptr<DualFR3HuskyController> dual_fr3_husky_controller_;
 
 std::string robot_name_ = "fr3";
 
@@ -499,6 +503,16 @@ void PhysicsLoop(mj::Simulate& sim) {
                 fr3_xls_controller_->updateModel(d->time, qpos_dict, qvel_dict);
                 ctrl_map = fr3_xls_controller_->compute();
               }
+              else if(robot_name_ == "fr3_pcv")
+              {
+                fr3_pcv_controller_->updateModel(d->time, qpos_dict, qvel_dict);
+                ctrl_map = fr3_pcv_controller_->compute();
+              }
+              else if(robot_name_ == "dual_fr3_husky")
+              {
+                dual_fr3_husky_controller_->updateModel(d->time, qpos_dict, qvel_dict);
+                ctrl_map = dual_fr3_husky_controller_->compute();
+              }
 
               // Apply to actuators
               for (const auto& [aname, aval] : ctrl_map) {
@@ -596,6 +610,14 @@ void PhysicsThread(mj::Simulate* sim, const char* filename) {
     {
       fr3_xls_controller_ = std::make_unique<FR3XLSController>(m->opt.timestep);
     }
+    else if(robot_name_ == "fr3_pcv")
+    {
+      fr3_pcv_controller_ = std::make_unique<FR3PCVController>(m->opt.timestep);
+    }
+    else if(robot_name_ == "dual_fr3_husky")
+    {
+      dual_fr3_husky_controller_ = std::make_unique<DualFR3HuskyController>(m->opt.timestep);
+    }
   }
 
   PhysicsLoop(*sim);
@@ -656,14 +678,14 @@ int main(int argc, char** argv) {
       &cam, &opt, &pert, /* is_passive = */ false
   );
 
-  const std::vector<std::string> VALID_ROBOT_LIST = {"fr3", "xls", "fr3_xls"};
+  const std::vector<std::string> VALID_ROBOT_LIST = {"fr3", "xls", "fr3_xls", "fr3_pcv", "dual_fr3_husky"};
   if (argc >  1) 
   {
     robot_name_ = argv[1];
   }
   if (std::find(VALID_ROBOT_LIST.begin(), VALID_ROBOT_LIST.end(), robot_name_) == VALID_ROBOT_LIST.end()) {
     std::cerr << "Invalid robot name '" << robot_name_ 
-              << "'. Must be one of [fr3, xls, fr3_xls]." << std::endl;
+              << "'. Must be one of [fr3, xls, fr3_xls, fr3_pcv, dual_fr3_husky]." << std::endl;
     return 1;
   }
   

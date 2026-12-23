@@ -15,7 +15,7 @@ Documentation of the **Dyros Robot Controller** is available [here](https://junh
 | ------------------------------ | ------------------------------- |
 | ![fr3_model](imgs/fr3.gif)     | ![xls_model](imgs/ur5.gif)      | 
 
-| Husky FR3                              | XLS FR3                             | XLS FR3                             |
+| Husky FR3                              | XLS FR3                             | PCV FR3                             |
 | -------------------------------------- | ----------------------------------- | ----------------------------------- |
 | ![fr3_husky_model](imgs/fr3_husky.gif) | ![fr3_xls_model](imgs/fr3_xls.gif)  | ![fr3_pcv_model](imgs/fr3_pcv.gif)  | 
 
@@ -40,7 +40,7 @@ Documentation of the **Dyros Robot Controller** is available [here](https://junh
   - Validated in simulation with:  
     - Mobile robots: ClearPath Husky, Summit XL, 4-wheel powered caster vehicle  
     - Manipulators: Franka FR3, UR5  
-    - Mobile manipulators: Husky-FR3, XLS-FR3  
+    - Mobile manipulators: Husky-FR3, XLS-FR3, PCV-FR3, Husky-Dual-FR3
   - Real robot integration in progress  
 
 ---
@@ -142,7 +142,7 @@ types are all over the API, and **Threads**.
 - Advanced manipulator control strategies  
 - Whole-body control for mobile manipulators
 
-- ## Examples
+## Examples
 
 In the [examples](https://github.com/JunHeonYoon/dyros_robot_controller/tree/main/examples) directory, we provide some basic examples of using dyros robot controller in Python and C++.
 It enables fast prototyping of novel controllers and facilitates seamless integration between simulation and real-world robotics platforms.  

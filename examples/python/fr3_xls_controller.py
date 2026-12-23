@@ -72,10 +72,10 @@ class FR3XLSController:
             ],
             base2wheel_angles=[0, 0, 0, 0],
             roller_angles=[-np.pi/4, np.pi/4, np.pi/4, -np.pi/4],
-            max_lin_speed=2,
-            max_ang_speed=3,
-            max_lin_acc=3,
-            max_ang_acc=6,
+            max_lin_speed=1,
+            max_ang_speed=2.5,
+            max_lin_acc=0.4,
+            max_ang_acc=1.5,
         )
         
         joint_idx = JointIndex(virtual_start=0, mani_start=3, mobi_start=10)
@@ -89,6 +89,7 @@ class FR3XLSController:
                                     urdf_path=urdf_file_path,
                                     srdf_path=srdf_file_path,
                                     packages_path=packages_path)
+        self.robot_data.set_effort_limit_without_gravity(True)  # the FR3 adds the gravity torque itself
         self.robot_controller = RobotController(robot_data=self.robot_data)
 
         # Degree of freedom
@@ -316,7 +317,7 @@ class FR3XLSController:
 
             # Map (q_target, qdot_target) -> manipulator torque command (joint PD + gravity compensation inside)
             self.tau_mani_desired = self.robot_controller.move_manipulator_joint_torque_step(
-                q_mani_target=self.q_mani_desired, qdot_mani_target=self.qdot_mani_desired
+                q_mani_target=self.q_mani_desired, qdot_mani_target=self.qdot_mani_desired, use_mass=False
             )
             
         # --- Mode: Gravity Compensation W QPID (task-space QPID with zero desired acceleration) ---
@@ -326,14 +327,15 @@ class FR3XLSController:
             # Integrate mobile acceleration output to wheel velocity command
             self.qdot_mobile_desired = self.qdot_mobile + qddot_mobile_desired * self.dt
 
-        # Format output for simulator actuators
+        # Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
+        gravity = self.robot_data.mani.get_gravity()
         output = {
             "front_left_wheel":  float(self.qdot_mobile_desired[0]),
             "front_right_wheel": float(self.qdot_mobile_desired[1]),
             "rear_left_wheel":   float(self.qdot_mobile_desired[2]),
             "rear_right_wheel":  float(self.qdot_mobile_desired[3]),
         }
-        output.update({f"fr3_joint{i+1}": float(self.tau_mani_desired[i]) for i in range(self.mani_dof)})
+        output.update({f"fr3_joint{i+1}": float(self.tau_mani_desired[i] - gravity[i]) for i in range(self.mani_dof)})
         return output
 
     def _set_mode(self, control_mode: str) -> None:

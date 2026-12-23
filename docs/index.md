@@ -21,7 +21,7 @@ It provides a unified controller API backed by [Pinocchio](https://stack-of-task
 
 -   :material-code-braces: **Python and C++ examples**
 
-    Minimal MuJoCo simulation loops for the Franka FR3, Summit XLS, and FR3-on-XLS robots.
+    Minimal MuJoCo simulation loops for the Franka FR3, Summit XLS, FR3-on-XLS, FR3-on-PCV, and dual-FR3-on-Husky robots.
 
 </div>
 

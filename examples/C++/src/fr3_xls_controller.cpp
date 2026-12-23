@@ -49,10 +49,10 @@ FR3XLSController::FR3XLSController(const double dt)
                                    M_PI/4,  // FR
                                    M_PI/4,  // RL
                                   -M_PI/4}; // RR
-    mobile_param.max_lin_speed = 2.0;
-    mobile_param.max_ang_speed = 3.0;
-    mobile_param.max_lin_acc = 3.0;
-    mobile_param.max_ang_acc = 6.0;
+    mobile_param.max_lin_speed = 1.0;
+    mobile_param.max_ang_speed = 2.5;
+    mobile_param.max_lin_acc = 0.4;
+    mobile_param.max_ang_acc = 1.5;
 
     drc::MobileManipulator::JointIndex joint_idx;
     joint_idx.virtual_start = 0;
@@ -64,6 +64,7 @@ FR3XLSController::FR3XLSController(const double dt)
 
     // Instantiate dyros robot model/controller
     robot_data_ = std::make_shared<drc::MobileManipulator::RobotData>(dt_, mobile_param, joint_idx, actuator_idx, urdf, srdf, packages);
+    robot_data_->setEffortLimitWithoutGravity(true); // the FR3 adds the gravity torque itself
     robot_controller_ = std::make_shared<drc::MobileManipulator::RobotController>(robot_data_);
 
     // Degree of freedom
@@ -277,12 +278,13 @@ std::unordered_map<std::string, double> FR3XLSController::compute()
         tau_mani_desired_ = tau_mani_desired;
     }
 
-    // Format output for simulator actuators
+    // Format output for simulator actuators (the simulated FR3 compensates gravity by itself, as the real robot)
+    const Eigen::VectorXd gravity = robot_data_->mani.getGravity();
     std::unordered_map<std::string, double> ctrl_dict;
     ctrl_dict.reserve(actuator_dof_);
     for (size_t i = 0; i < mani_dof_; ++i) 
     {
-        ctrl_dict.emplace("fr3_joint" + std::to_string(i+1), tau_mani_desired_(i));
+        ctrl_dict.emplace("fr3_joint" + std::to_string(i+1), tau_mani_desired_(i) - gravity(i));
     }
     ctrl_dict["front_left_wheel"]  = qdot_mobile_desired_(0);
     ctrl_dict["front_right_wheel"] = qdot_mobile_desired_(1);

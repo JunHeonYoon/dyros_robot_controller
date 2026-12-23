@@ -101,4 +101,18 @@
     <disable_collisions link1="front_right_wheel_link" link2="rear_left_wheel_link" reason="Never"/>
     <disable_collisions link1="front_right_wheel_link" link2="rear_right_wheel_link" reason="Never"/>
     <disable_collisions link1="rear_left_wheel_link" link2="rear_right_wheel_link" reason="Never"/>
+    <!-- pairs outside the FR3 sphere model's pair set, and the wheels, which the base box covers -->
+    <disable_collisions link1="fr3_hand" link2="fr3_link3" reason="User"/>
+    <disable_collisions link1="fr3_link3" link2="fr3_link5" reason="User"/>
+    <disable_collisions link1="fr3_link3" link2="fr3_link7" reason="User"/>
+    <disable_collisions link1="fr3_hand" link2="front_left_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_hand" link2="front_right_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_hand" link2="rear_left_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_hand" link2="rear_right_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link5" link2="front_right_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link6" link2="front_right_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link7" link2="front_left_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link7" link2="front_right_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link7" link2="rear_left_wheel_link" reason="User"/>
+    <disable_collisions link1="fr3_link7" link2="rear_right_wheel_link" reason="User"/>
 </robot>

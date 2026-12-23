@@ -64,10 +64,10 @@ class XLSController:
             ],
             base2wheel_angles=[0, 0, 0, 0],
             roller_angles=[-np.pi/4, np.pi/4, np.pi/4, -np.pi/4],
-            max_lin_speed=2,
-            max_ang_speed=3,
-            max_lin_acc=3,
-            max_ang_acc=6,
+            max_lin_speed=1,
+            max_ang_speed=2.5,
+            max_lin_acc=0.4,
+            max_ang_acc=1.5,
         )
 
         # Instantiate dyros robot model/controller

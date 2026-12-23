@@ -1,0 +1,1297 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="fr3" version="1.2">
+
+  <material name="dark_grey">
+    <color rgba="0.2 0.2 0.2 1.0" />
+  </material>
+  <material name="medium_grey">
+    <color rgba="0.6 0.6 0.6 1.0" />
+  </material>
+  <material name="light_grey">
+    <color rgba="0.8 0.8 0.8 1.0" />
+  </material>
+  <material name="yellow">
+    <color rgba="0.8 0.8 0.0 1.0" />
+  </material>
+  <material name="black">
+    <color rgba="0.15 0.15 0.15 1.0" />
+  </material>
+  <material name="white">
+    <color rgba="1.0 1.0 1.0 1.0" />
+  </material>
+  <material name="red">
+    <color rgba="1.0 0.0 0.0 1.0" />
+  </material>
+  <material name="aluminum">
+    <color rgba="0.5 0.5 0.5 1" />
+  </material>
+  <material name="plastic">
+    <color rgba="0.1 0.1 0.1 1" />
+  </material>
+
+  <link name="world" />
+  <joint name="world_to_vx" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="world" />
+    <child link="v_x_link" />
+  </joint>
+  <link name="v_x_link" />
+  <joint name="v_x_joint" type="prismatic">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="v_x_link" />
+    <child link="v_y_link" />
+    <axis xyz="1 0 0" />
+    <limit effort="1000.0" lower="-0.5" upper="0.5" velocity="10000.0" acceleration="100" />
+  </joint>
+  <link name="v_y_link" />
+  <joint name="v_y_joint" type="prismatic">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="v_y_link" />
+    <child link="v_t_link" />
+    <axis xyz="0 1 0" />
+    <limit effort="1000.0" lower="-0.5" upper="0.5" velocity="10000.0" acceleration="100" />
+  </joint>
+  <link name="v_t_link" />
+  <joint name="v_t_joint" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="v_t_link" />
+    <child link="base_link" />
+    <axis rpy="0 0 0" xyz="0 0 0.13228" />
+    <limit effort="1000.0" lower="-6.24" upper="6.24" velocity="10000.0" acceleration="100" />
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/base_link.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.0 0 0.061875" />
+      <geometry>
+        <box size="0.9874 0.5709 0.12375" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0.17562499999999998" />
+      <geometry>
+        <box size="0.7899200000000001 0.5709 0.10375" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="base_wheel_collision_box_link">
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <box size="0.9874 0.6850999999999999 0.37978" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="base_wheel_collision_box_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0.0 0 0.057609999999999995" />
+    <parent link="base_link" />
+    <child link="base_wheel_collision_box_link" />
+  </joint>
+
+  <link name="base_footprint" />
+  <joint name="base_footprint_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 -0.13228" />
+    <parent link="base_link" />
+    <child link="base_footprint" />
+  </joint>
+
+  <link name="inertial_link">
+    <inertial>
+      <mass value="46.034" />
+      <origin xyz="-0.00065 -0.085 0.062" />
+      <inertia ixx="0.6022" ixy="-0.02364" ixz="-0.1197" iyy="1.7386" iyz="-0.001544" izz="2.0296" />
+    </inertial>
+  </link>
+  <joint name="inertial_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="base_link" />
+    <child link="inertial_link" />
+  </joint>
+
+
+  <link name="imu_link" />
+  <joint name="imu_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="base_link" />
+    <child link="imu_link" />
+  </joint>
+
+
+  <link name="gps_link" />
+  <joint name="gps_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0" />
+    <parent link="base_link" />
+    <child link="gps_link" />
+  </joint>
+  <link name="front_left_wheel_dummy">
+    <inertial>
+      <mass value="2.637" />
+      <origin xyz="0 0 0" />
+      <inertia ixx="0.02467" ixy="0" ixz="0" iyy="0.04411" iyz="0" izz="0.02467" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/wheel.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="1.5707963267948966 0 0" xyz="0 0 0" />
+      <geometry>
+        <cylinder length="0.1143" radius="0.1651" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="front_left_wheel_dummy_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="front_left_wheel_dummy" />
+    <origin rpy="0 0 0" xyz="0.256 0.2854 0.03282" />
+  </joint>
+  <link name="front_right_wheel_dummy">
+    <inertial>
+      <mass value="2.637" />
+      <origin xyz="0 0 0" />
+      <inertia ixx="0.02467" ixy="0" ixz="0" iyy="0.04411" iyz="0" izz="0.02467" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/wheel.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="1.5707963267948966 0 0" xyz="0 0 0" />
+      <geometry>
+        <cylinder length="0.1143" radius="0.1651" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="front_right_wheel_dummy_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="front_right_wheel_dummy" />
+    <origin rpy="0 0 0" xyz="0.256 -0.2854 0.03282" />
+  </joint>
+  <link name="rear_left_wheel_dummy">
+    <inertial>
+      <mass value="2.637" />
+      <origin xyz="0 0 0" />
+      <inertia ixx="0.02467" ixy="0" ixz="0" iyy="0.04411" iyz="0" izz="0.02467" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/wheel.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="1.5707963267948966 0 0" xyz="0 0 0" />
+      <geometry>
+        <cylinder length="0.1143" radius="0.1651" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="rear_left_wheel_dummy_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="rear_left_wheel_dummy" />
+    <origin rpy="0 0 0" xyz="-0.256 0.2854 0.03282" />
+  </joint>
+  <link name="rear_right_wheel_dummy">
+    <inertial>
+      <mass value="2.637" />
+      <origin xyz="0 0 0" />
+      <inertia ixx="0.02467" ixy="0" ixz="0" iyy="0.04411" iyz="0" izz="0.02467" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/wheel.dae" />
+      </geometry>
+    </visual>
+    <collision>
+      <origin rpy="1.5707963267948966 0 0" xyz="0 0 0" />
+      <geometry>
+        <cylinder length="0.1143" radius="0.1651" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="rear_right_wheel_dummy_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="rear_right_wheel_dummy" />
+    <origin rpy="0 0 0" xyz="-0.256 -0.2854 0.03282" />
+  </joint>
+  <link name="left_wheel" />
+  <joint name="left_wheel_joint" type="revolute">
+    <parent link="base_link" />
+    <child link="left_wheel" />
+    <origin rpy="0 0 0" xyz="0 0.2854 0.03282" />
+    <axis rpy="0 0 0" xyz="0 1 0" />
+    <limit effort="100.0" lower="-3.141592" upper="3.141592" velocity="1000" acceleration="100" />
+  </joint>
+  <link name="right_wheel" />
+  <joint name="right_wheel_joint" type="revolute">
+    <parent link="base_link" />
+    <child link="right_wheel" />
+    <origin rpy="0 0 0" xyz="0 -0.2854 0.03282" />
+    <axis rpy="0 0 0" xyz="0 1 0" />
+    <limit effort="100.0" lower="-3.141592" upper="3.141592" velocity="1000" acceleration="100" />
+  </joint>
+
+  <link name="top_chassis_link">
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/top_chassis.dae" />
+      </geometry>
+    </visual>
+  </link>
+
+  <joint name="top_chassis_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="top_chassis_link" />
+  </joint>
+
+  <link name="user_rail_link">
+    <visual>
+      <geometry>
+        <mesh filename="assets/husky/user_rail.dae" />
+      </geometry>
+    </visual>
+  </link>
+
+  <joint name="user_rail" type="fixed">
+    <origin rpy="0 0 0" xyz="0.272 0 0.245" />
+    <parent link="base_link" />
+    <child link="user_rail_link" />
+  </joint>
+
+  <link name="front_bumper_link">
+    <visual>
+      <geometry>
+        <mesh filename="assets/husky/bumper.dae" />
+      </geometry>
+    </visual>
+  </link>
+
+  <joint name="front_bumper" type="fixed">
+    <origin rpy="0 0 0" xyz="0.48 0 0.091" />
+    <parent link="base_link" />
+    <child link="front_bumper_link" />
+  </joint>
+
+  <link name="rear_bumper_link">
+    <visual>
+      <geometry>
+        <mesh filename="assets/husky/bumper.dae" />
+      </geometry>
+    </visual>
+  </link>
+
+  <joint name="rear_bumper" type="fixed">
+    <origin rpy="0 0 3.141592653589793" xyz="-0.48 0 0.091" />
+    <parent link="base_link" />
+    <child link="rear_bumper_link" />
+  </joint>
+  <link name="top_plate_link">
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/top_plate.dae" />
+      </geometry>
+    </visual>
+
+  </link>
+
+  <joint name="top_plate_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="top_plate_link" />
+    <origin rpy="0 0 0" xyz="0.0812 0 0.245" />
+  </joint>
+
+  <joint name="top_plate_front_joint" type="fixed">
+    <parent link="top_plate_link" />
+    <child link="top_plate_front_link" />
+    <origin rpy="0 0 0" xyz="0.36367 0 0.00639" />
+  </joint>
+
+  <joint name="top_plate_rear_joint" type="fixed">
+    <parent link="top_plate_link" />
+    <child link="top_plate_rear_link" />
+    <origin rpy="0 0 0" xyz="-0.36633 0 0.00639" />
+  </joint>
+  <link name="top_plate_front_link" />
+  <link name="top_plate_rear_link" />
+
+
+
+  <link name="top_structure_link">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.108 0 0.252" />
+      <mass value="36.436" />
+      <inertia ixx="6.35" ixy="0.001" ixz="1.711" iyy="7.648" iyz="-0.004" izz="3.775" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/husky/ROAS_structure.stl" />
+      </geometry>
+      <material name="medium_grey">
+        <color rgba="0.6 0.6 0.6 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0.006" />
+      <geometry>
+        <box size="0.90 0.65 0.012" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.28 0 0.65" />
+      <geometry>
+        <box size="0.32 0.56 1.3" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="top_structure_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="top_structure_link" />
+    <origin rpy="0 0 0" xyz="0 0 0.248" />
+  </joint>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="tmp_base" />
+    <origin rpy="0 0 0" xyz="0 0 0" />
+  </joint>
+
+
+
+
+
+
+  <link name="tmp_base" />
+
+  <link name="left_fr3_link0">
+    <visual name="left_fr3_link0_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link0.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link0_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link0.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0172 0.0004 0.0745" />
+      <mass value="2.3966" />
+      <inertia ixx="0.009" ixy="0.0" ixz="0.002" iyy="0.0115" iyz="0.0" izz="0.0085" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link0_sc">
+    <collision><origin rpy="0 1.5707963267948966 0" xyz="-0.075 0 0.06" /><geometry><capsule length="0.03" radius="0.075" /></geometry></collision></link>
+
+  <joint name="left_fr3_link0_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link0" />
+    <child link="left_fr3_link0_sc" />
+  </joint>
+  <link name="left_fr3_link0_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link0_accelerometer_top_joint" type="fixed">
+    <origin rpy="3.14159 0 0" xyz="0 0 0.05" />
+    <parent link="left_fr3_link0" />
+    <child link="left_fr3_link0_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link0_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link0_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.06" />
+    <parent link="left_fr3_link0" />
+    <child link="left_fr3_link0_accelerometer_bottom" />
+  </joint>
+
+  <link name="left_fr3_link1">
+    <visual name="left_fr3_link1_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link1.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link1_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link1.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0000004128 -0.0181251324 -0.0386035970" />
+      <mass value="2.9274653454" />
+      <inertia ixx="0.023927316485107913" ixy="1.3317903455714081e-05" ixz="-0.00011404774918616684" iyy="0.0224821613275756" iyz="-0.0019950320628240115" izz="0.006350098258530016" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link1_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.1915" /><geometry><capsule length="0.283" radius="0.075" /></geometry></collision></link>
+
+  <joint name="left_fr3_link1_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link1" />
+    <child link="left_fr3_link1_sc" />
+  </joint>
+  <link name="left_fr3_link1_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link1_accelerometer_top_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 -0.1 0.0" />
+    <parent link="left_fr3_link1" />
+    <child link="left_fr3_link1_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link1_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link1_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 -0.09 0.0" />
+    <parent link="left_fr3_link1" />
+    <child link="left_fr3_link1_accelerometer_bottom" />
+  </joint>
+  <joint name="left_fr3_joint1" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0 0.333" />
+    <parent link="left_fr3_link0" />
+    <child link="left_fr3_link1" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007" />
+    <position_based_velocity_limits deceleration_limit="6.0" velocity_offset="0.652" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link2">
+    <visual name="left_fr3_link2_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link2.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link2_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link2.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0031828864 -0.0743221644 0.0088146084" />
+      <mass value="2.9355370338" />
+      <inertia ixx="0.041938946257609425" ixy="0.00020257331521090626" ixz="0.004077784227179924" iyy="0.02514514885014724" iyz="-0.0042252158006570156" izz="0.06170214472888839" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link2_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 0" /><geometry><capsule length="0.12" radius="0.075" /></geometry></collision></link>
+
+  <joint name="left_fr3_link2_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link2" />
+    <child link="left_fr3_link2_sc" />
+  </joint>
+  <link name="left_fr3_link2_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link2_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 -0.13 0" />
+    <parent link="left_fr3_link2" />
+    <child link="left_fr3_link2_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link2_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link2_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 -0.14 0" />
+    <parent link="left_fr3_link2" />
+    <child link="left_fr3_link2_accelerometer_bottom" />
+  </joint>
+  <joint name="left_fr3_joint2" type="revolute">
+    <origin rpy="-1.570796326794897 0 0" xyz="0 0 0" />
+    <parent link="left_fr3_link1" />
+    <child link="left_fr3_link2" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-1.8361" upper="1.8361" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-1.8361" soft_upper_limit="1.8361" />
+    <position_based_velocity_limits deceleration_limit="2.585" velocity_offset="0.25" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link3">
+    <visual name="left_fr3_link3_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link3.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link3_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link3.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0407015686 -0.0048200565 -0.0289730823" />
+      <mass value="2.2449013699" />
+      <inertia ixx="0.02410142547240885" ixy="0.002404694559042109" ixz="-0.002856269270114313" iyy="0.01974053266708178" iyz="-0.002104212683891874" izz="0.019044494482244823" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link3_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.145" /><geometry><capsule length="0.15" radius="0.075" /></geometry></collision></link>
+
+  <joint name="left_fr3_link3_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link3" />
+    <child link="left_fr3_link3_sc" />
+  </joint>
+  <link name="left_fr3_link3_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link3_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0.0825 0.05 0" />
+    <parent link="left_fr3_link3" />
+    <child link="left_fr3_link3_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link3_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link3_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0.0825 0.04 0" />
+    <parent link="left_fr3_link3" />
+    <child link="left_fr3_link3_accelerometer_bottom" />
+  </joint>
+  <joint name="left_fr3_joint3" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0 -0.316 0" />
+    <parent link="left_fr3_link2" />
+    <child link="left_fr3_link3" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007" />
+    <position_based_velocity_limits deceleration_limit="3.5" velocity_offset="0.2005" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link4">
+    <visual name="left_fr3_link4_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link4.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link4_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link4.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0459100965 0.0630492960 -0.0085187868" />
+      <mass value="2.6155955791" />
+      <inertia ixx="0.03452998321913202" ixy="0.01322552265982813" ixz="0.01015142998484113" iyy="0.028881621933049058" iyz="-0.0009762833870704552" izz="0.04125471171146641" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link4_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 0" /><geometry><capsule length="0.12" radius="0.075" /></geometry></collision></link>
+
+  <joint name="left_fr3_link4_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link4" />
+    <child link="left_fr3_link4_sc" />
+  </joint>
+  <link name="left_fr3_link4_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link4_accelerometer_top_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="-0.0825 0.05 0" />
+    <parent link="left_fr3_link4" />
+    <child link="left_fr3_link4_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link4_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link4_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="-0.0825 0.06 0" />
+    <parent link="left_fr3_link4" />
+    <child link="left_fr3_link4_accelerometer_bottom" />
+  </joint>
+  <joint name="left_fr3_joint4" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0.0825 0 0" />
+    <parent link="left_fr3_link3" />
+    <child link="left_fr3_link4" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-3.077" upper="-0.1169" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.077" soft_upper_limit="-0.1169" />
+    <position_based_velocity_limits deceleration_limit="4.0" velocity_offset="0.3542" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link5">
+    <visual name="left_fr3_link5_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link5.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link5_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link5.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0016039605 0.0292536262 -0.0972965990" />
+      <mass value="2.3271207594" />
+      <inertia ixx="0.051610278463662895" ixy="-0.005715173387783472" ixz="-0.0035673167625872135" iyy="0.04787729713371481" iyz="0.010673985108535986" izz="0.016423625579357254" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link5_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.26" /><geometry><capsule length="0.1" radius="0.075" /></geometry></collision><collision><origin rpy="0 0 0" xyz="0 0.08 -0.13" /><geometry><capsule length="0.14" radius="0.04" /></geometry></collision></link>
+
+  <joint name="left_fr3_link5_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link5" />
+    <child link="left_fr3_link5_sc" />
+  </joint>
+  <link name="left_fr3_link5_accelerometer_top">
+      </link>
+  <joint name="left_fr3_link5_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 0.11 0" />
+    <parent link="left_fr3_link5" />
+    <child link="left_fr3_link5_accelerometer_top" />
+  </joint>
+  <link name="left_fr3_link5_accelerometer_bottom">
+      </link>
+  <joint name="left_fr3_link5_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 0.1 0" />
+    <parent link="left_fr3_link5" />
+    <child link="left_fr3_link5_accelerometer_bottom" />
+  </joint>
+  <joint name="left_fr3_joint5" type="revolute">
+    <origin rpy="-1.570796326794897 0 0" xyz="-0.0825 0.384 0" />
+    <parent link="left_fr3_link4" />
+    <child link="left_fr3_link5" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="-2.8763" upper="2.8763" velocity="5.26" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.8763" soft_upper_limit="2.8763" />
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.5738" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link6">
+    <visual name="left_fr3_link6_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link6.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link6_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link6.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0597131221 -0.0410294666 -0.0101692726" />
+      <mass value="1.8170376524" />
+      <inertia ixx="0.005412333594383447" ixy="0.006193456360285834" ixz="0.0014219289306117652" iyy="0.014058329545509979" iyz="-0.0013140753741120031" izz="0.016080817924212554" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link6_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.03" /><geometry><capsule length="0.08" radius="0.065" /></geometry></collision></link>
+
+  <joint name="left_fr3_link6_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_link6" />
+    <child link="left_fr3_link6_sc" />
+  </joint>
+  <joint name="left_fr3_joint6" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0 0 0" />
+    <parent link="left_fr3_link5" />
+    <child link="left_fr3_link6" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="0.4398" upper="4.6216" velocity="4.18" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="0.4398" soft_upper_limit="4.6216" />
+    <position_based_velocity_limits deceleration_limit="5.5" velocity_offset="0.4885" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="left_fr3_link7">
+    <visual name="left_fr3_link7_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link7.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_link7_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link7.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0045225817 0.0086261921 -0.0161633251" />
+      <mass value="0.6271432862" />
+      <inertia ixx="0.00021092389150104718" ixy="-2.433299114461931e-05" ixz="4.564480393778983e-05" iyy="0.00017718568002411474" iyz="8.744070223226438e-05" izz="5.993190599659971e-05" />
+    </inertial>
+  </link>
+  <link name="left_fr3_link7_sc"><collision><origin rpy="0 0 0" xyz="0 0 0.01" /><geometry><capsule length="0.14" radius="0.055" /></geometry></collision><collision><origin rpy="0 1.5707963267948966 0" xyz="0.06 0 0.082" /><geometry><capsule length="0.01" radius="0.045" /></geometry></collision></link>
+
+  <joint name="left_fr3_link7_sc_joint" type="fixed">
+    <origin rpy="0 0 0.7853981633974483" />
+    <parent link="left_fr3_link7" />
+    <child link="left_fr3_link7_sc" />
+  </joint>
+  <joint name="left_fr3_joint7" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0.088 0 0" />
+    <parent link="left_fr3_link6" />
+    <child link="left_fr3_link7" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="-3.0508" upper="3.0508" velocity="5.26" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.0508" soft_upper_limit="3.0508" />
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.4592" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+  <link name="left_fr3_link8" />
+  <joint name="left_fr3_joint8" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.107" />
+    <parent link="left_fr3_link7" />
+    <child link="left_fr3_link8" />
+  </joint>
+  <joint name="left_fr3_tmp_base_joint" type="fixed">
+    <origin rpy="0 0 0.523598776" xyz="0.345 0.215 0.26" />
+    <parent link="tmp_base" />
+    <child link="left_fr3_link0" />
+  </joint>
+  <joint name="left_fr3_hand_joint" type="fixed">
+    <parent link="left_fr3_link8" />
+    <child link="left_fr3_hand" />
+    <origin rpy="0 0 -0.7853981633974483" xyz="0 0 0" />
+  </joint>
+
+  <link name="left_fr3_hand">
+    <visual name="left_fr3_hand_visual">
+      <geometry>
+        <mesh filename="assets/fr3/hand.dae" />
+      </geometry>
+    </visual>
+    <collision name="left_fr3_hand_collision">
+      <geometry>
+        <mesh filename="assets/fr3/hand.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.01 0.0 0.03" />
+      <mass value="0.73" />
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.0025" iyz="0.0" izz="0.0017" />
+    </inertial>
+  </link>
+  <link name="left_fr3_hand_sc"><collision><origin rpy="0 0 0" xyz="0 -0.0015 0.02" /><geometry><box size="0.064 0.205 0.092" /></geometry></collision><collision><origin rpy="1.5707963267948966 0 0" xyz="0 0 0.10" /><geometry><capsule length="0.1" radius="0.035" /></geometry></collision></link>
+
+  <joint name="left_fr3_hand_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="left_fr3_hand" />
+    <child link="left_fr3_hand_sc" />
+  </joint>
+
+  <link name="left_fr3_hand_tcp" />
+  <joint name="left_fr3_hand_tcp_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.1034" />
+    <parent link="left_fr3_hand" />
+    <child link="left_fr3_hand_tcp" />
+  </joint>
+  <link name="left_fr3_leftfinger">
+    <visual name="left_fr3_leftfinger_visual">
+      <geometry>
+        <mesh filename="assets/fr3/finger.dae" />
+      </geometry>
+    </visual>
+
+
+
+
+
+
+
+
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
+      <mass value="0.015" />
+      <inertia ixx="2.3749999999999997e-06" ixy="0.0" ixz="0.0" iyy="2.3749999999999997e-06" iyz="0" izz="7.5e-07" />
+    </inertial>
+  </link>
+  <link name="left_fr3_rightfinger">
+    <visual name="left_fr3_rightfinger_visual">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/fr3/finger.dae" />
+      </geometry>
+    </visual>
+
+
+
+
+
+
+
+
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
+      <mass value="0.015" />
+      <inertia ixx="2.3749999999999997e-06" ixy="0.0" ixz="0.0" iyy="2.3749999999999997e-06" iyz="0" izz="7.5e-07" />
+    </inertial>
+  </link>
+  <joint name="left_fr3_finger_joint1" type="fixed">
+    <parent link="left_fr3_hand" />
+    <child link="left_fr3_leftfinger" />
+    <origin rpy="0 0 0" xyz="0 0 0.0584" />
+  </joint>
+  <joint name="left_fr3_finger_joint2" type="fixed">
+    <parent link="left_fr3_hand" />
+    <child link="left_fr3_rightfinger" />
+    <origin rpy="0 0 3.141592653589793" xyz="0 0 0.0584" />
+  </joint>
+
+  <link name="right_fr3_link0">
+    <visual name="right_fr3_link0_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link0.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link0_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link0.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0172 0.0004 0.0745" />
+      <mass value="2.3966" />
+      <inertia ixx="0.009" ixy="0.0" ixz="0.002" iyy="0.0115" iyz="0.0" izz="0.0085" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link0_sc">
+    <collision><origin rpy="0 1.5707963267948966 0" xyz="-0.075 0 0.06" /><geometry><capsule length="0.03" radius="0.075" /></geometry></collision></link>
+
+  <joint name="right_fr3_link0_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link0" />
+    <child link="right_fr3_link0_sc" />
+  </joint>
+  <link name="right_fr3_link0_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link0_accelerometer_top_joint" type="fixed">
+    <origin rpy="3.14159 0 0" xyz="0 0 0.05" />
+    <parent link="right_fr3_link0" />
+    <child link="right_fr3_link0_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link0_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link0_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.06" />
+    <parent link="right_fr3_link0" />
+    <child link="right_fr3_link0_accelerometer_bottom" />
+  </joint>
+
+  <link name="right_fr3_link1">
+    <visual name="right_fr3_link1_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link1.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link1_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link1.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0000004128 -0.0181251324 -0.0386035970" />
+      <mass value="2.9274653454" />
+      <inertia ixx="0.023927316485107913" ixy="1.3317903455714081e-05" ixz="-0.00011404774918616684" iyy="0.0224821613275756" iyz="-0.0019950320628240115" izz="0.006350098258530016" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link1_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.1915" /><geometry><capsule length="0.283" radius="0.075" /></geometry></collision></link>
+
+  <joint name="right_fr3_link1_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link1" />
+    <child link="right_fr3_link1_sc" />
+  </joint>
+  <link name="right_fr3_link1_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link1_accelerometer_top_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 -0.1 0.0" />
+    <parent link="right_fr3_link1" />
+    <child link="right_fr3_link1_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link1_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link1_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 -0.09 0.0" />
+    <parent link="right_fr3_link1" />
+    <child link="right_fr3_link1_accelerometer_bottom" />
+  </joint>
+  <joint name="right_fr3_joint1" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0 0.333" />
+    <parent link="right_fr3_link0" />
+    <child link="right_fr3_link1" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007" />
+    <position_based_velocity_limits deceleration_limit="6.0" velocity_offset="0.652" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link2">
+    <visual name="right_fr3_link2_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link2.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link2_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link2.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0031828864 -0.0743221644 0.0088146084" />
+      <mass value="2.9355370338" />
+      <inertia ixx="0.041938946257609425" ixy="0.00020257331521090626" ixz="0.004077784227179924" iyy="0.02514514885014724" iyz="-0.0042252158006570156" izz="0.06170214472888839" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link2_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 0" /><geometry><capsule length="0.12" radius="0.075" /></geometry></collision></link>
+
+  <joint name="right_fr3_link2_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link2" />
+    <child link="right_fr3_link2_sc" />
+  </joint>
+  <link name="right_fr3_link2_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link2_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 -0.13 0" />
+    <parent link="right_fr3_link2" />
+    <child link="right_fr3_link2_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link2_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link2_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 -0.14 0" />
+    <parent link="right_fr3_link2" />
+    <child link="right_fr3_link2_accelerometer_bottom" />
+  </joint>
+  <joint name="right_fr3_joint2" type="revolute">
+    <origin rpy="-1.570796326794897 0 0" xyz="0 0 0" />
+    <parent link="right_fr3_link1" />
+    <child link="right_fr3_link2" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-1.8361" upper="1.8361" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-1.8361" soft_upper_limit="1.8361" />
+    <position_based_velocity_limits deceleration_limit="2.585" velocity_offset="0.25" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link3">
+    <visual name="right_fr3_link3_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link3.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link3_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link3.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0407015686 -0.0048200565 -0.0289730823" />
+      <mass value="2.2449013699" />
+      <inertia ixx="0.02410142547240885" ixy="0.002404694559042109" ixz="-0.002856269270114313" iyy="0.01974053266708178" iyz="-0.002104212683891874" izz="0.019044494482244823" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link3_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.145" /><geometry><capsule length="0.15" radius="0.075" /></geometry></collision></link>
+
+  <joint name="right_fr3_link3_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link3" />
+    <child link="right_fr3_link3_sc" />
+  </joint>
+  <link name="right_fr3_link3_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link3_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0.0825 0.05 0" />
+    <parent link="right_fr3_link3" />
+    <child link="right_fr3_link3_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link3_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link3_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0.0825 0.04 0" />
+    <parent link="right_fr3_link3" />
+    <child link="right_fr3_link3_accelerometer_bottom" />
+  </joint>
+  <joint name="right_fr3_joint3" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0 -0.316 0" />
+    <parent link="right_fr3_link2" />
+    <child link="right_fr3_link3" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-2.9007" upper="2.9007" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.9007" soft_upper_limit="2.9007" />
+    <position_based_velocity_limits deceleration_limit="3.5" velocity_offset="0.2005" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link4">
+    <visual name="right_fr3_link4_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link4.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link4_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link4.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0459100965 0.0630492960 -0.0085187868" />
+      <mass value="2.6155955791" />
+      <inertia ixx="0.03452998321913202" ixy="0.01322552265982813" ixz="0.01015142998484113" iyy="0.028881621933049058" iyz="-0.0009762833870704552" izz="0.04125471171146641" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link4_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 0" /><geometry><capsule length="0.12" radius="0.075" /></geometry></collision></link>
+
+  <joint name="right_fr3_link4_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link4" />
+    <child link="right_fr3_link4_sc" />
+  </joint>
+  <link name="right_fr3_link4_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link4_accelerometer_top_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="-0.0825 0.05 0" />
+    <parent link="right_fr3_link4" />
+    <child link="right_fr3_link4_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link4_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link4_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="-0.0825 0.06 0" />
+    <parent link="right_fr3_link4" />
+    <child link="right_fr3_link4_accelerometer_bottom" />
+  </joint>
+  <joint name="right_fr3_joint4" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0.0825 0 0" />
+    <parent link="right_fr3_link3" />
+    <child link="right_fr3_link4" />
+    <axis xyz="0 0 1" />
+    <limit effort="87.0" lower="-3.077" upper="-0.1169" velocity="2.62" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.077" soft_upper_limit="-0.1169" />
+    <position_based_velocity_limits deceleration_limit="4.0" velocity_offset="0.3542" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link5">
+    <visual name="right_fr3_link5_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link5.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link5_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link5.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0016039605 0.0292536262 -0.0972965990" />
+      <mass value="2.3271207594" />
+      <inertia ixx="0.051610278463662895" ixy="-0.005715173387783472" ixz="-0.0035673167625872135" iyy="0.04787729713371481" iyz="0.010673985108535986" izz="0.016423625579357254" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link5_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.26" /><geometry><capsule length="0.1" radius="0.075" /></geometry></collision><collision><origin rpy="0 0 0" xyz="0 0.08 -0.13" /><geometry><capsule length="0.14" radius="0.04" /></geometry></collision></link>
+
+  <joint name="right_fr3_link5_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link5" />
+    <child link="right_fr3_link5_sc" />
+  </joint>
+  <link name="right_fr3_link5_accelerometer_top">
+      </link>
+  <joint name="right_fr3_link5_accelerometer_top_joint" type="fixed">
+    <origin rpy="-1.5708 0 0" xyz="0 0.11 0" />
+    <parent link="right_fr3_link5" />
+    <child link="right_fr3_link5_accelerometer_top" />
+  </joint>
+  <link name="right_fr3_link5_accelerometer_bottom">
+      </link>
+  <joint name="right_fr3_link5_accelerometer_bottom_joint" type="fixed">
+    <origin rpy="1.5708 0 0" xyz="0 0.1 0" />
+    <parent link="right_fr3_link5" />
+    <child link="right_fr3_link5_accelerometer_bottom" />
+  </joint>
+  <joint name="right_fr3_joint5" type="revolute">
+    <origin rpy="-1.570796326794897 0 0" xyz="-0.0825 0.384 0" />
+    <parent link="right_fr3_link4" />
+    <child link="right_fr3_link5" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="-2.8763" upper="2.8763" velocity="5.26" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-2.8763" soft_upper_limit="2.8763" />
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.5738" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link6">
+    <visual name="right_fr3_link6_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link6.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link6_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link6.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0597131221 -0.0410294666 -0.0101692726" />
+      <mass value="1.8170376524" />
+      <inertia ixx="0.005412333594383447" ixy="0.006193456360285834" ixz="0.0014219289306117652" iyy="0.014058329545509979" iyz="-0.0013140753741120031" izz="0.016080817924212554" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link6_sc">
+    <collision><origin rpy="0 0 0" xyz="0 0 -0.03" /><geometry><capsule length="0.08" radius="0.065" /></geometry></collision></link>
+
+  <joint name="right_fr3_link6_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_link6" />
+    <child link="right_fr3_link6_sc" />
+  </joint>
+  <joint name="right_fr3_joint6" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0 0 0" />
+    <parent link="right_fr3_link5" />
+    <child link="right_fr3_link6" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="0.4398" upper="4.6216" velocity="4.18" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="0.4398" soft_upper_limit="4.6216" />
+    <position_based_velocity_limits deceleration_limit="5.5" velocity_offset="0.4885" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+
+  <link name="right_fr3_link7">
+    <visual name="right_fr3_link7_visual">
+      <geometry>
+        <mesh filename="assets/fr3/link7.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_link7_collision">
+      <geometry>
+        <mesh filename="assets/fr3/link7.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0045225817 0.0086261921 -0.0161633251" />
+      <mass value="0.6271432862" />
+      <inertia ixx="0.00021092389150104718" ixy="-2.433299114461931e-05" ixz="4.564480393778983e-05" iyy="0.00017718568002411474" iyz="8.744070223226438e-05" izz="5.993190599659971e-05" />
+    </inertial>
+  </link>
+  <link name="right_fr3_link7_sc"><collision><origin rpy="0 0 0" xyz="0 0 0.01" /><geometry><capsule length="0.14" radius="0.055" /></geometry></collision><collision><origin rpy="0 1.5707963267948966 0" xyz="0.06 0 0.082" /><geometry><capsule length="0.01" radius="0.045" /></geometry></collision></link>
+
+  <joint name="right_fr3_link7_sc_joint" type="fixed">
+    <origin rpy="0 0 0.7853981633974483" />
+    <parent link="right_fr3_link7" />
+    <child link="right_fr3_link7_sc" />
+  </joint>
+  <joint name="right_fr3_joint7" type="revolute">
+    <origin rpy="1.570796326794897 0 0" xyz="0.088 0 0" />
+    <parent link="right_fr3_link6" />
+    <child link="right_fr3_link7" />
+    <axis xyz="0 0 1" />
+    <limit effort="12.0" lower="-3.0508" upper="3.0508" velocity="5.26" acceleration="10.0" />
+    <safety_controller k_position="100.0" k_velocity="40.0" soft_lower_limit="-3.0508" soft_upper_limit="3.0508" />
+    <position_based_velocity_limits deceleration_limit="17.0" velocity_offset="0.4592" />
+    <dynamics D="1" K="7000" damping="0.003" friction="0.2" mu_coulomb="0" mu_viscous="16" />
+  </joint>
+  <link name="right_fr3_link8" />
+  <joint name="right_fr3_joint8" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.107" />
+    <parent link="right_fr3_link7" />
+    <child link="right_fr3_link8" />
+  </joint>
+  <joint name="right_fr3_tmp_base_joint" type="fixed">
+    <origin rpy="0 0 -0.523598776" xyz="0.345 -0.215 0.26" />
+    <parent link="tmp_base" />
+    <child link="right_fr3_link0" />
+  </joint>
+  <joint name="right_fr3_hand_joint" type="fixed">
+    <parent link="right_fr3_link8" />
+    <child link="right_fr3_hand" />
+    <origin rpy="0 0 -0.7853981633974483" xyz="0 0 0" />
+  </joint>
+
+  <link name="right_fr3_hand">
+    <visual name="right_fr3_hand_visual">
+      <geometry>
+        <mesh filename="assets/fr3/hand.dae" />
+      </geometry>
+    </visual>
+    <collision name="right_fr3_hand_collision">
+      <geometry>
+        <mesh filename="assets/fr3/hand.stl" />
+      </geometry>
+    </collision>
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.01 0.0 0.03" />
+      <mass value="0.73" />
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.0025" iyz="0.0" izz="0.0017" />
+    </inertial>
+  </link>
+  <link name="right_fr3_hand_sc"><collision><origin rpy="0 0 0" xyz="0 -0.0015 0.02" /><geometry><box size="0.064 0.205 0.092" /></geometry></collision><collision><origin rpy="1.5707963267948966 0 0" xyz="0 0 0.10" /><geometry><capsule length="0.1" radius="0.035" /></geometry></collision></link>
+
+  <joint name="right_fr3_hand_sc_joint" type="fixed">
+    <origin rpy="0 0 0" />
+    <parent link="right_fr3_hand" />
+    <child link="right_fr3_hand_sc" />
+  </joint>
+
+  <link name="right_fr3_hand_tcp" />
+  <joint name="right_fr3_hand_tcp_joint" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.1034" />
+    <parent link="right_fr3_hand" />
+    <child link="right_fr3_hand_tcp" />
+  </joint>
+  <link name="right_fr3_leftfinger">
+    <visual name="right_fr3_leftfinger_visual">
+      <geometry>
+        <mesh filename="assets/fr3/finger.dae" />
+      </geometry>
+    </visual>
+
+
+
+
+
+
+
+
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
+      <mass value="0.015" />
+      <inertia ixx="2.3749999999999997e-06" ixy="0.0" ixz="0.0" iyy="2.3749999999999997e-06" iyz="0" izz="7.5e-07" />
+    </inertial>
+  </link>
+  <link name="right_fr3_rightfinger">
+    <visual name="right_fr3_rightfinger_visual">
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="assets/fr3/finger.dae" />
+      </geometry>
+    </visual>
+
+
+
+
+
+
+
+
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
+      <mass value="0.015" />
+      <inertia ixx="2.3749999999999997e-06" ixy="0.0" ixz="0.0" iyy="2.3749999999999997e-06" iyz="0" izz="7.5e-07" />
+    </inertial>
+  </link>
+  <joint name="right_fr3_finger_joint1" type="fixed">
+    <parent link="right_fr3_hand" />
+    <child link="right_fr3_leftfinger" />
+    <origin rpy="0 0 0" xyz="0 0 0.0584" />
+  </joint>
+  <joint name="right_fr3_finger_joint2" type="fixed">
+    <parent link="right_fr3_hand" />
+    <child link="right_fr3_rightfinger" />
+    <origin rpy="0 0 3.141592653589793" xyz="0 0 0.0584" />
+  </joint>
+</robot>

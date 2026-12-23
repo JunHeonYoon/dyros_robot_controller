@@ -50,6 +50,8 @@ nav:
       - Overview: examples/overview.md
       - Franka FR3: examples/fr3.md
       - FR3 on Summit XLS: examples/fr3-xls.md
+      - FR3 on DYROS PCV: examples/fr3-pcv.md
+      - Dual FR3 on Husky: examples/dual-fr3-husky.md
   - Contributing:
       - Documentation Workflow: contributing/docs-workflow.md
 

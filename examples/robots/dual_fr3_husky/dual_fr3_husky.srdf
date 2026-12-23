@@ -1,0 +1,1181 @@
+<robot name="fr3">
+
+
+
+
+
+
+  <group name="left_fr3_arm">
+    <chain base_link="left_fr3_link0" tip_link="left_fr3_hand_tcp" />
+  </group>
+  <group_state group="left_fr3_arm" name="ready">
+    <joint name="left_fr3_joint1" value="0" />
+    <joint name="left_fr3_joint2" value="-0.7853981633974483" />
+    <joint name="left_fr3_joint3" value="0" />
+    <joint name="left_fr3_joint4" value="-2.356194490192345" />
+    <joint name="left_fr3_joint5" value="0" />
+    <joint name="left_fr3_joint6" value="1.5707963267948966" />
+    <joint name="left_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+  <group_state group="left_fr3_arm" name="extended">
+    <joint name="left_fr3_joint1" value="0" />
+    <joint name="left_fr3_joint2" value="0" />
+    <joint name="left_fr3_joint3" value="0" />
+    <joint name="left_fr3_joint4" value="-0.1" />
+    <joint name="left_fr3_joint5" value="0" />
+    <joint name="left_fr3_joint6" value="1.5707963267948966" />
+    <joint name="left_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+  <virtual_joint child_link="base" name="virtual_joint" parent_frame="world" type="fixed" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link1" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link2" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link3" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link4" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link2" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link3" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link4" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link3" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link4" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link6" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link4" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link5" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link6" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link7" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link5" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link6" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link7" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link8" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link6" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link7" reason="Never" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link7" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link8" reason="Default" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link8" reason="Adjacent" />
+  <group name="left_fr3_hand">
+    <link name="left_fr3_hand" />
+    <link name="left_fr3_leftfinger" />
+    <link name="left_fr3_rightfinger" />
+    <joint name="left_fr3_finger_joint1" />
+    <passive_joint name="left_fr3_finger_joint2" />
+  </group>
+  <group_state group="left_fr3_hand" name="open">
+    <joint name="left_fr3_finger_joint1" value="0.035" />
+    <joint name="left_fr3_finger_joint2" value="0.035" />
+  </group_state>
+  <group_state group="left_fr3_hand" name="close">
+    <joint name="left_fr3_finger_joint1" value="0" />
+    <joint name="left_fr3_finger_joint2" value="0" />
+  </group_state>
+  <end_effector group="left_fr3_hand" name="left_fr3_hand" parent_group="left_fr3_arm" parent_link="left_fr3_hand_tcp" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_leftfinger" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_rightfinger" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_rightfinger" reason="Default" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link3" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link4" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link6" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link7" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link8" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link3" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link4" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link6" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link7" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link8" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="left_fr3_link8" link2="left_fr3_rightfinger" reason="Never" />
+
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link0" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link1" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link2" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link3" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link0" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link1" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link2" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link0" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link1" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link2" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link0" reason="Never" />
+
+  <disable_collisions link1="left_fr3_link0" link2="base_link" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link0" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="top_structure_link" reason="Default" />
+  <disable_collisions link1="left_fr3_link1" link2="base_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="base_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="base_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="base_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="rear_right_wheel_dummy" reason="User" />
+  <group name="right_fr3_arm">
+    <chain base_link="right_fr3_link0" tip_link="right_fr3_hand_tcp" />
+  </group>
+  <group_state group="right_fr3_arm" name="ready">
+    <joint name="right_fr3_joint1" value="0" />
+    <joint name="right_fr3_joint2" value="-0.7853981633974483" />
+    <joint name="right_fr3_joint3" value="0" />
+    <joint name="right_fr3_joint4" value="-2.356194490192345" />
+    <joint name="right_fr3_joint5" value="0" />
+    <joint name="right_fr3_joint6" value="1.5707963267948966" />
+    <joint name="right_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+  <group_state group="right_fr3_arm" name="extended">
+    <joint name="right_fr3_joint1" value="0" />
+    <joint name="right_fr3_joint2" value="0" />
+    <joint name="right_fr3_joint3" value="0" />
+    <joint name="right_fr3_joint4" value="-0.1" />
+    <joint name="right_fr3_joint5" value="0" />
+    <joint name="right_fr3_joint6" value="1.5707963267948966" />
+    <joint name="right_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+  <virtual_joint child_link="base" name="virtual_joint" parent_frame="world" type="fixed" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link1" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link2" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link3" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link4" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link2" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link3" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link4" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link3" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link4" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link6" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link4" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link5" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link6" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link7" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link5" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link6" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link7" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link8" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link6" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link7" reason="Never" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link7" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link8" reason="Default" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link8" reason="Adjacent" />
+  <group name="right_fr3_hand">
+    <link name="right_fr3_hand" />
+    <link name="right_fr3_leftfinger" />
+    <link name="right_fr3_rightfinger" />
+    <joint name="right_fr3_finger_joint1" />
+    <passive_joint name="right_fr3_finger_joint2" />
+  </group>
+  <group_state group="right_fr3_hand" name="open">
+    <joint name="right_fr3_finger_joint1" value="0.035" />
+    <joint name="right_fr3_finger_joint2" value="0.035" />
+  </group_state>
+  <group_state group="right_fr3_hand" name="close">
+    <joint name="right_fr3_finger_joint1" value="0" />
+    <joint name="right_fr3_finger_joint2" value="0" />
+  </group_state>
+  <end_effector group="right_fr3_hand" name="right_fr3_hand" parent_group="right_fr3_arm" parent_link="right_fr3_hand_tcp" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_leftfinger" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_rightfinger" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_rightfinger" reason="Default" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link3" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link4" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link6" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link7" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link8" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link3" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link4" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link6" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link7" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link8" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_rightfinger" reason="Never" />
+  <disable_collisions link1="right_fr3_link8" link2="right_fr3_rightfinger" reason="Never" />
+
+  <disable_collisions link1="right_fr3_link0" link2="base_link" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link0" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="top_structure_link" reason="Default" />
+  <disable_collisions link1="right_fr3_link1" link2="base_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="base_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="base_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="base_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="base_wheel_collision_box_link" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="front_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="base_link" link2="base_wheel_collision_box_link" reason="Adjacent" />
+  <disable_collisions link1="base_link" link2="front_left_wheel_dummy" reason="Adjacent" />
+  <disable_collisions link1="base_link" link2="front_right_wheel_dummy" reason="Adjacent" />
+  <disable_collisions link1="base_link" link2="rear_left_wheel_dummy" reason="Adjacent" />
+  <disable_collisions link1="base_link" link2="rear_right_wheel_dummy" reason="Adjacent" />
+  <disable_collisions link1="base_link" link2="top_structure_link" reason="Adjacent" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="front_left_wheel_dummy" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="front_right_wheel_dummy" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="rear_left_wheel_dummy" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="rear_right_wheel_dummy" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="front_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="rear_left_wheel_dummy" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="rear_right_wheel_dummy" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="top_structure_link" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="top_structure_link" reason="Never" />
+
+
+
+
+
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link5" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link5" reason="Never" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link5" reason="Never" />
+
+
+
+
+
+
+
+
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link5" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link5" reason="Never" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link5" reason="Never" />
+
+
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link7" reason="User" />
+
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link7" reason="User" />
+
+  <disable_collisions link1="left_fr3_link4" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="top_structure_link" reason="User" />
+
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link0_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link1_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link2_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link2_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link3_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link4_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link4_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link5_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link6_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link6_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_link7_sc" reason="Adjacent" />
+
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_link7_sc" reason="User" />
+
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link7" reason="User" />
+
+  <disable_collisions link1="right_fr3_link4" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="top_structure_link" reason="User" />
+
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_link7_sc" reason="User" />
+
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link0_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link1_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link2_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link2_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link3_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link4_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link4_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link5_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link6_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link6_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_link7_sc" reason="Adjacent" />
+
+
+  <disable_collisions link1="base_link" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="base_link" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="base_link" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="base_link" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="left_fr3_link0_sc" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="top_structure_link" link2="left_fr3_link0_sc" reason="Default" />
+  <disable_collisions link1="top_structure_link" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="top_structure_link" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="top_structure_link" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="top_structure_link" link2="left_fr3_link4_sc" reason="Never" />
+
+  <disable_collisions link1="base_link" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="base_link" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="base_link" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="base_link" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="base_link" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="right_fr3_link0_sc" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="base_wheel_collision_box_link" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="top_structure_link" link2="right_fr3_link0_sc" reason="Default" />
+  <disable_collisions link1="top_structure_link" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="top_structure_link" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="top_structure_link" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="top_structure_link" link2="right_fr3_link4_sc" reason="Never" />
+
+  <disable_collisions link1="left_fr3_link0_sc" link2="left_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="left_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="left_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="left_fr3_link2_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="left_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2_sc" link2="left_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link2_sc" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="left_fr3_link4_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4_sc" link2="left_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link4_sc" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4_sc" link2="left_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link5_sc" link2="left_fr3_link6_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_link5_sc" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6_sc" link2="left_fr3_link7_sc" reason="Default" />
+
+  <disable_collisions link1="left_fr3_link0_sc" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link0_sc" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link1_sc" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2_sc" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2_sc" link2="right_fr3_link1_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link2_sc" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="right_fr3_link0_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link3_sc" link2="right_fr3_link1_sc" reason="Never" />
+
+  <disable_collisions link1="right_fr3_link0_sc" link2="right_fr3_link1_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link0_sc" link2="right_fr3_link2_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0_sc" link2="right_fr3_link3_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link0_sc" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link1_sc" link2="right_fr3_link2_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link1_sc" link2="right_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link1_sc" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link2_sc" link2="right_fr3_link3_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link2_sc" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3_sc" link2="right_fr3_link4_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link3_sc" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3_sc" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link3_sc" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4_sc" link2="right_fr3_link5_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link4_sc" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4_sc" link2="right_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link5_sc" link2="right_fr3_link6_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_link5_sc" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6_sc" link2="right_fr3_link7_sc" reason="Default" />
+
+
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link2" reason="User" />
+
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_rightfinger" reason="User" />
+
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link7" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link3" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link4" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link5" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link6" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link7" reason="User" />
+
+  <disable_collisions link1="left_fr3_hand" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="base_link" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="top_structure_link" reason="User" />
+
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_hand_sc" reason="Adjacent" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_hand_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_hand_sc" reason="Default" />
+
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand" link2="left_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="left_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="left_fr3_link7_sc" reason="Never" />
+
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_hand_sc" reason="User" />
+
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_leftfinger" link2="right_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="left_fr3_rightfinger" link2="right_fr3_link7_sc" reason="User" />
+
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_rightfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_hand" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_leftfinger" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_rightfinger" reason="User" />
+
+  <disable_collisions link1="left_fr3_link0" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="left_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link4" link2="left_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link5" link2="left_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link6" link2="left_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_link7" link2="left_fr3_hand_sc" reason="Default" />
+
+  <disable_collisions link1="left_fr3_link0" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link1" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link2" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link3" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link4" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link5" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link6" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="left_fr3_link7" link2="right_fr3_hand_sc" reason="User" />
+
+
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link2" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link0" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link1" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link2" reason="User" />
+
+  <disable_collisions link1="right_fr3_hand" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="top_structure_link" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="base_link" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="base_wheel_collision_box_link" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="front_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="front_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="rear_left_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="rear_right_wheel_dummy" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="top_structure_link" reason="User" />
+
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_hand_sc" reason="User" />
+
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="left_fr3_link7_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link4_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link5_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link6_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="left_fr3_link7_sc" reason="User" />
+
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_hand_sc" reason="Adjacent" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_hand_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_hand_sc" reason="Default" />
+
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand" link2="right_fr3_link7_sc" reason="Default" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_leftfinger" link2="right_fr3_link7_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link0_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link1_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link2_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_rightfinger" link2="right_fr3_link7_sc" reason="Never" />
+
+  <disable_collisions link1="right_fr3_link0" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link4" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link5" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link6" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link7" link2="left_fr3_hand_sc" reason="User" />
+
+  <disable_collisions link1="right_fr3_link0" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link1" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link2" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="right_fr3_link3" link2="right_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link4" link2="right_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link5" link2="right_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link6" link2="right_fr3_hand_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_link7" link2="right_fr3_hand_sc" reason="Default" />
+
+  <disable_collisions link1="base_link" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="left_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="left_fr3_hand_sc" reason="User" />
+
+  <disable_collisions link1="base_link" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="front_left_wheel_dummy" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="front_right_wheel_dummy" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="rear_left_wheel_dummy" link2="right_fr3_hand_sc" reason="User" />
+  <disable_collisions link1="rear_right_wheel_dummy" link2="right_fr3_hand_sc" reason="User" />
+
+
+  <disable_collisions link1="left_fr3_hand_sc" link2="left_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="left_fr3_hand_sc" link2="left_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand_sc" link2="left_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand_sc" link2="left_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="left_fr3_hand_sc" link2="left_fr3_link7_sc" reason="Default" />
+
+
+
+
+
+  <disable_collisions link1="right_fr3_hand_sc" link2="right_fr3_link3_sc" reason="User" />
+  <disable_collisions link1="right_fr3_hand_sc" link2="right_fr3_link4_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand_sc" link2="right_fr3_link5_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand_sc" link2="right_fr3_link6_sc" reason="Never" />
+  <disable_collisions link1="right_fr3_hand_sc" link2="right_fr3_link7_sc" reason="Default" />
+  <group name="dual_fr3_arm">
+    <joint name="left_fr3_joint1" />
+    <joint name="left_fr3_joint2" />
+    <joint name="left_fr3_joint3" />
+    <joint name="left_fr3_joint4" />
+    <joint name="left_fr3_joint5" />
+    <joint name="left_fr3_joint6" />
+    <joint name="left_fr3_joint7" />
+    <joint name="right_fr3_joint1" />
+    <joint name="right_fr3_joint2" />
+    <joint name="right_fr3_joint3" />
+    <joint name="right_fr3_joint4" />
+    <joint name="right_fr3_joint5" />
+    <joint name="right_fr3_joint6" />
+    <joint name="right_fr3_joint7" />
+  </group>
+  <group_state group="dual_fr3_arm" name="ready">
+    <joint name="left_fr3_joint1" value="0" />
+    <joint name="left_fr3_joint2" value="-0.7853981633974483" />
+    <joint name="left_fr3_joint3" value="0" />
+    <joint name="left_fr3_joint4" value="-2.356194490192345" />
+    <joint name="left_fr3_joint5" value="0" />
+    <joint name="left_fr3_joint6" value="1.5707963267948966" />
+    <joint name="left_fr3_joint7" value="0.7853981633974483" />
+    <joint name="right_fr3_joint1" value="0" />
+    <joint name="right_fr3_joint2" value="-0.7853981633974483" />
+    <joint name="right_fr3_joint3" value="0" />
+    <joint name="right_fr3_joint4" value="-2.356194490192345" />
+    <joint name="right_fr3_joint5" value="0" />
+    <joint name="right_fr3_joint6" value="1.5707963267948966" />
+    <joint name="right_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+  <group_state group="dual_fr3_arm" name="extended">
+    <joint name="left_fr3_joint1" value="0" />
+    <joint name="left_fr3_joint2" value="0" />
+    <joint name="left_fr3_joint3" value="0" />
+    <joint name="left_fr3_joint4" value="-0.1" />
+    <joint name="left_fr3_joint5" value="0" />
+    <joint name="left_fr3_joint6" value="1.5707963267948966" />
+    <joint name="left_fr3_joint7" value="0.7853981633974483" />
+    <joint name="right_fr3_joint1" value="0" />
+    <joint name="right_fr3_joint2" value="0" />
+    <joint name="right_fr3_joint3" value="0" />
+    <joint name="right_fr3_joint4" value="-0.1" />
+    <joint name="right_fr3_joint5" value="0" />
+    <joint name="right_fr3_joint6" value="1.5707963267948966" />
+    <joint name="right_fr3_joint7" value="0.7853981633974483" />
+  </group_state>
+</robot>
