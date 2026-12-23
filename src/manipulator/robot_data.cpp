@@ -17,6 +17,7 @@
 
 #include "dyros_robot_controller/manipulator/robot_data.h"
 #include "pinocchio_impl.h"
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 #include <stdexcept>
@@ -25,6 +26,36 @@ namespace drc
 {
     namespace Manipulator
     {
+        // A cylinder with a sphere of the same radius centred on each end disc, all on one link, is one capsule.
+        static void mergeCapsules(pinocchio::GeometryModel& geom_model)
+        {
+            constexpr double tol = 1e-6;  // [m]
+            std::vector<std::string> merged_spheres;
+            for (auto& cyl_obj : geom_model.geometryObjects)
+            {
+                const auto* cyl = dynamic_cast<const coal::Cylinder*>(cyl_obj.geometry.get());
+                if (!cyl) continue;
+
+                const Vector3d end[2] = {cyl_obj.placement.act(Vector3d(0, 0, -cyl->halfLength)),
+                                         cyl_obj.placement.act(Vector3d(0, 0,  cyl->halfLength))};
+                std::string found[2];
+                for (const auto& sph_obj : geom_model.geometryObjects)
+                {
+                    const auto* sph = dynamic_cast<const coal::Sphere*>(sph_obj.geometry.get());
+                    if (!sph || sph_obj.parentFrame != cyl_obj.parentFrame) continue;
+                    if (std::abs(sph->radius - cyl->radius) > tol) continue;
+                    if (std::find(merged_spheres.begin(), merged_spheres.end(), sph_obj.name) != merged_spheres.end()) continue;  // a sphere belongs to one capsule only
+                    for (int i = 0; i < 2; ++i)
+                        if (found[i].empty() && sph_obj.name != found[1 - i] && (sph_obj.placement.translation() - end[i]).norm() < tol) found[i] = sph_obj.name;
+                }
+                if (found[0].empty() || found[1].empty()) continue;
+
+                cyl_obj.geometry = std::make_shared<coal::Capsule>(cyl->radius, 2.0 * cyl->halfLength);
+                merged_spheres.insert(merged_spheres.end(), {found[0], found[1]});
+            }
+            for (const auto& name : merged_spheres) geom_model.removeGeometryObject(name);
+        }
+
         // Out-of-line on purpose: PinocchioData is incomplete in the public header,
         // so unique_ptr<PinocchioData> can only be created and destroyed here.
         RobotData::RobotData()
@@ -98,6 +129,7 @@ namespace drc
                 }
             }
 
+            mergeCapsules(pin().geom_model);
             pin().geom_model.addAllCollisionPairs();
 
             if (use_xml)
