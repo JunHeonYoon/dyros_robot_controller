@@ -99,7 +99,7 @@ namespace drc
                  */
                 bool getOptJoint(Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque, QP::TimeDuration &time_status);
 
-            private:
+            protected:
                 /**
                  * @brief Struct to hold the indices of the QP variables and constraints.
                  */
@@ -147,7 +147,7 @@ namespace drc
                 VectorXd torque_prev_;        // torque of the last call
 
                 /** @brief Update the number of singularity rows and the self collision distances with their rows. */
-                void updateSelfCollision();
+                virtual void updateSelfCollision();
                 
                 /**
                  * @brief Set the cost function which minimizes task space acceleration error.

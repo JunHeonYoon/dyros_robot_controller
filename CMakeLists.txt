@@ -259,6 +259,7 @@ target_sources(${PROJECT_NAME} PRIVATE
   src/manipulator/HQP_IK.cpp
   src/manipulator/HQP_ID.cpp
   src/manipulator/NRIC.cpp
+  src/manipulator/backup_cbf.cpp
   src/mobile_manipulator/QP_ID.cpp
   src/mobile_manipulator/QP_IK.cpp
   src/mobile_manipulator/HQP_IK.cpp

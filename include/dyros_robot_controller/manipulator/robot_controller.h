@@ -25,6 +25,7 @@
 #include "dyros_robot_controller/manipulator/QP_ID.h"
 #include "dyros_robot_controller/manipulator/HQP_IK.h"
 #include "dyros_robot_controller/manipulator/HQP_ID.h"
+#include "dyros_robot_controller/manipulator/backup_cbf.h"
 
 namespace drc
 {
@@ -754,6 +755,89 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_torque,
                                         const bool time_verbose=false);
 
+                // ================================ Backup CBF ================================
+                /**
+                 * @brief Load the backup CBF parameter file and build the backup CBF. If the file has no calibrated
+                 *        coefficients, or they were calibrated for another robot or parameter, the coefficients are
+                 *        calibrated (minutes) and written to the file.
+                 * @param yaml_path (std::string) Path to the parameter file.
+                 */
+                void loadBackupCBFParam(const std::string& yaml_path);
+                /**
+                 * @brief Set the weights of the backup CBF's QP.
+                 * @param w_tracking    (Vector6d) Weight for task space acceleration tracking for all the links in the URDF.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for joint velocity damping; its size must same as dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for joint acceleration damping; its size must same as dof.
+                 */
+                void setBackupCBFGain(const Vector6d& w_tracking,
+                                      const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                      const Eigen::Ref<const VectorXd>& w_acc_damping);
+                /**
+                 * @brief Set the weights of the backup CBF's QP, the tracking weight per link.
+                 */
+                void setBackupCBFGain(const std::map<std::string, Vector6d>& link_w_tracking,
+                                      const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                      const Eigen::Ref<const VectorXd>& w_acc_damping);
+                /**
+                 * @brief Set the CPU and the scheduling of the backup CBF's thread (the rollout loop of MULTI_RATE, the
+                 *        control update of SINGLE_RATE).
+                 * @param cpu      (int) CPU to which the thread is pinned, not pinned if negative.
+                 * @param realtime (bool) If true, SCHED_FIFO with priority 60 is used.
+                 */
+                void setBackupCBFThread(const int cpu, const bool realtime);
+                /**
+                 * @brief Filtered joint torques for the desired task accelerations (xddot_desired), by the backup CBF.
+                 *        The time of the update is the tasks' current_time. If the backup policy was applied, the
+                 *        output is its torque and false is returned.
+                 * @param link_task_data (std::map<std::string, TaskSpaceData>) Task space data per links; it must include xddot_desired and current_time.
+                 * @param type           (BackupCBFType) MULTI_RATE or SINGLE_RATE; a change of the type discards the rollout data.
+                 * @param opt_torque     (Eigen::VectorXd) Output desired joint torques.
+                 * @param time_verbose   (std::string&) Output computation time of the control update.
+                 * @return (bool) True if the QP's solution was applied.
+                 */
+                virtual bool BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                       const BackupCBFType type,
+                                       Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                       std::string& time_verbose);
+                virtual bool BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                       const BackupCBFType type,
+                                       Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                       const bool time_verbose=false);
+                /**
+                 * @brief BackupCBF for the desired pose (x_desired) and velocity (xdot_desired) of a link, through the
+                 *        task-space PD of setIDGain, as QPIDStep.
+                 */
+                virtual bool BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                           const BackupCBFType type,
+                                           Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                           std::string& time_verbose);
+                virtual bool BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                           const BackupCBFType type,
+                                           Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                           const bool time_verbose=false);
+                /**
+                 * @brief BackupCBFStep along a cubic between the initial and the desired pose over the duration, as
+                 *        QPIDCubic.
+                 */
+                virtual bool BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const double& duration,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                            std::string& time_verbose);
+                virtual bool BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const double& duration,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                            const bool time_verbose=false);
+                /**
+                 * @brief The status of the backup CBF and the record of its last control update.
+                 */
+                BackupCBFInfo getBackupCBFInfo() const;
+                /**
+                 * @brief Clear the counters of the backup CBF (after a preparation call whose input is not applied).
+                 */
+                void resetBackupCBFInfo();
+
                 int getDof() const { return dof_; }
 
             protected:
@@ -779,6 +863,13 @@ namespace drc
 
                 // QP backend shared by all four solvers above
                 QP::SolverType qp_solver_ = QP::SolverType::DAQP;
+
+                // Backup CBF
+                std::unique_ptr<Manipulator::BackupCBF> backup_cbf_;
+                std::map<std::string, Vector6d> backup_cbf_w_tracking_;
+                VectorXd backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_;
+                int backup_cbf_cpu_ = -1;
+                bool backup_cbf_realtime_ = false;
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

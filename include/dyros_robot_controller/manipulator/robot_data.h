@@ -338,6 +338,11 @@ namespace drc
                  */
                 virtual void setEffortLimitWithoutGravity(const bool without_gravity) {effort_limit_without_gravity_ = without_gravity;}
                 /**
+                 * @brief Get whether the joint effort limit is applied to the torque without gravity.
+                 * @return (bool) True if the limit is applied to the torque without gravity.
+                 */
+                virtual bool getEffortLimitWithoutGravity() const {return effort_limit_without_gravity_;}
+                /**
                  * @brief Set the acceleration limits of joints by name. A joint that is not given keeps the limits read from the URDF.
                  * @note Temporary: a URDF carries acceleration limits only from version 1.2, which the URDF tools of ROS 2 Humble
                  *       do not read. To be removed once they do. Call it before the robot controller is created.

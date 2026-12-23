@@ -43,12 +43,14 @@ namespace drc
         static constexpr double MANIPULATOR_SLACK_WEIGHT        = 100.0;  // weight of the slack variables, manipulator
         static constexpr double MOBILE_MANIPULATOR_SLACK_WEIGHT = 1000.0; // weight of the slack variables, mobile manipulator
 
-        // Parameters of the QPID and the HQPID, whose constraints have no slack variables.
+        // Parameters of the QPID, the HQPID and the backup CBF, whose constraints have no slack variables.
         static constexpr double HOCBF_ALPHA                     = 15.0;   // decay rate of the CBF constraints of the QPID and the HQPID
         static constexpr double MIN_DISTANCE                    = 0.005;  // minimum distance between the links [m]
         static constexpr double MIN_MANIPULABILITY              = 0.03;   // minimum manipulability
         static constexpr double MIN_JOINT_LIMIT_DISTANCE        = 0.01;   // minimum distance to the joint position limits [rad]
         static constexpr double INPUT_CHANGE_WEIGHT             = 10.0;   // weight of the change of the input from the last call
+        static constexpr double BACKUP_CBF_KAPPA                = 15.0;   // class K function of the backup CBF, alpha(h) = kappa * h
+        static constexpr double BACKUP_POLICY_GAIN              = 3.0;    // gain of the backup policy, pi_b: eta_dot = Sat(-k_b * eta)
 
         /**
          * @brief Base class for QP solver.

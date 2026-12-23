@@ -18,6 +18,7 @@
 #include "dyros_robot_controller/manipulator/robot_controller.h"
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 namespace
 {
@@ -1049,6 +1050,150 @@ namespace drc
             const bool qp_success = HQPIDCubic(task_hierarchy, duration, opt_torque, time_verbose_str);
             printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
             return qp_success;
+        }
+
+        // ================================ Backup CBF ================================
+        void RobotController::loadBackupCBFParam(const std::string& yaml_path)
+        {
+            auto backup_cbf = std::make_unique<Manipulator::BackupCBF>(robot_data_, dt_);
+            backup_cbf->loadParam(yaml_path);
+            if(backup_cbf_w_vel_damping_.size() > 0) backup_cbf->setWeight(backup_cbf_w_tracking_, backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_);
+            backup_cbf->setThread(backup_cbf_cpu_, backup_cbf_realtime_);
+            backup_cbf_ = std::move(backup_cbf); // the previous one stays if the parameters cannot be loaded
+        }
+
+        void RobotController::setBackupCBFGain(const Vector6d& w_tracking,
+                                               const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                               const Eigen::Ref<const VectorXd>& w_acc_damping)
+        {
+            std::map<std::string, Vector6d> link_w_tracking;
+            for(const auto& link_name : robot_data_->getLinkFrameVector()) link_w_tracking[link_name] = w_tracking;
+            setBackupCBFGain(link_w_tracking, w_vel_damping, w_acc_damping);
+        }
+
+        void RobotController::setBackupCBFGain(const std::map<std::string, Vector6d>& link_w_tracking,
+                                               const Eigen::Ref<const VectorXd>& w_vel_damping,
+                                               const Eigen::Ref<const VectorXd>& w_acc_damping)
+        {
+            backup_cbf_w_tracking_ = link_w_tracking;
+            backup_cbf_w_vel_damping_ = w_vel_damping;
+            backup_cbf_w_acc_damping_ = w_acc_damping;
+            if(backup_cbf_) backup_cbf_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
+        }
+
+        void RobotController::setBackupCBFThread(const int cpu, const bool realtime)
+        {
+            backup_cbf_cpu_ = cpu;
+            backup_cbf_realtime_ = realtime;
+            if(backup_cbf_) backup_cbf_->setThread(cpu, realtime);
+        }
+
+        bool RobotController::BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                        const BackupCBFType type,
+                                        Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                        std::string& time_verbose)
+        {
+            time_verbose.clear();
+            if(opt_torque.size() != dof_)
+            {
+                std::cerr << "Size of opt_torque(" << opt_torque.size() << ") is not same as dof_(" << dof_ << ")" << std::endl;
+                return false;
+            }
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+
+            std::map<std::string, Vector6d> link_xddot_target;
+            for (auto &[link_name, task_data] : link_task_data) link_xddot_target[link_name] = task_data.xddot_desired;
+
+            VectorXd opt_qddot = VectorXd::Zero(dof_);
+            backup_cbf_->setDesiredTaskAcc(link_xddot_target);
+            const bool qp_success = backup_cbf_->getOptJoint(type, link_task_data.empty() ? 0.0 : link_task_data.begin()->second.current_time, opt_qddot, opt_torque);
+
+            const BackupCBFInfo info = backup_cbf_->getInfo();
+            std::ostringstream oss;
+            oss << "============ BackupCBF Time Information ==============\n";
+            oss << "Duration for the control update [ms]: " << info.C_c * 1000 << "\n";
+            oss << "Duration for the last rollout [ms]  : " << info.C_r * 1000 << "\n";
+            oss << "=================================================";
+            time_verbose = oss.str();
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBF(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                        const BackupCBFType type,
+                                        Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                        const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBF(link_task_data, type, opt_torque, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                            std::string& time_verbose)
+        {
+            std::map<std::string, TaskSpaceData> link_task_data_result;
+            for (auto &[link_name, task_data] : link_task_data)
+            {
+                Vector6d x_error, xdot_error;
+                DyrosMath::getTaskSpaceError(task_data.x_desired, task_data.xdot_desired, robot_data_->getPose(link_name), robot_data_->getVelocity(link_name), x_error, xdot_error);
+
+                Vector6d Kp_task; Kp_task.setOnes();
+                Vector6d Kv_task; Kv_task.setOnes();
+                auto iter_kp = link_ID_Kp_task_.find(link_name);
+                if(iter_kp != link_ID_Kp_task_.end()) Kp_task = iter_kp->second;
+                auto iter_kv = link_ID_Kv_task_.find(link_name);
+                if(iter_kv != link_ID_Kv_task_.end()) Kv_task = iter_kv->second;
+
+                link_task_data_result[link_name].xddot_desired = Kp_task.asDiagonal() * x_error + Kv_task.asDiagonal() * xdot_error + task_data.xddot_desired;
+                link_task_data_result[link_name].current_time = task_data.current_time;
+            }
+            return BackupCBF(link_task_data_result, type, opt_torque, time_verbose);
+        }
+
+        bool RobotController::BackupCBFStep(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                            const BackupCBFType type,
+                                            Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                            const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBFStep(link_task_data, type, opt_torque, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        bool RobotController::BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                             const double& duration,
+                                             const BackupCBFType type,
+                                             Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                             std::string& time_verbose)
+        {
+            return BackupCBFStep(DyrosMath::getTaskSpaceCubic(link_task_data, duration), type, opt_torque, time_verbose);
+        }
+
+        bool RobotController::BackupCBFCubic(const std::map<std::string, TaskSpaceData>& link_task_data,
+                                             const double& duration,
+                                             const BackupCBFType type,
+                                             Eigen::Ref<Eigen::VectorXd> opt_torque,
+                                             const bool time_verbose)
+        {
+            std::string time_verbose_str;
+            const bool qp_success = BackupCBFCubic(link_task_data, duration, type, opt_torque, time_verbose_str);
+            printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
+            return qp_success;
+        }
+
+        BackupCBFInfo RobotController::getBackupCBFInfo() const
+        {
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+            return backup_cbf_->getInfo();
+        }
+
+        void RobotController::resetBackupCBFInfo()
+        {
+            if(backup_cbf_) backup_cbf_->resetInfo();
         }
 
     } // namespace Manipulator

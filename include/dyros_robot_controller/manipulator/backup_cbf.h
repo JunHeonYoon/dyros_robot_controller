@@ -1,0 +1,319 @@
+// Copyright 2026 Electronics and Telecommunications Research Institute (ETRI)
+//
+// Developed by Yoon Junheon at the Dynamic Robotic Systems Laboratory (DYROS),
+// Seoul National University, under a research agreement with ETRI.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#pragma once
+#include <condition_variable>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+#include "dyros_robot_controller/manipulator/QP_ID.h"
+#include "dyros_robot_controller/manipulator/robot_data.h"
+#include "math_type_define.h"
+
+namespace drc
+{
+    namespace Manipulator
+    {
+        /**
+         * @brief Type of the backup CBF.
+         */
+        enum class BackupCBFType
+        {
+            MULTI_RATE,  // rollout loop and control loop run in parallel (Algorithm 1)
+            SINGLE_RATE  // every control update computes its own rollout (Ko & Chung)
+        };
+
+        /**
+         * @brief Parameters of the backup CBF (parameter file).
+         */
+        struct BackupCBFParam
+        {
+            int N = 0;                           // number of backup time instances: N_max of MULTI_RATE, N of SINGLE_RATE
+            double rho = 0.0;                    // radius of the reuse region R(x_r) of MULTI_RATE
+            std::vector<std::string> task_links; // links whose manipulability is constrained
+
+            // calibrated coefficients of the margins, each with one value for the
+            // [joint position, velocity, manipulability, self collision, base position] constraints
+            VectorXd c_disc;                     // eps_disc  = c_disc * Delta_s_max
+            VectorXd c_reuse_1;                  // eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2
+            VectorXd c_reuse_2;
+            VectorXd L_w;                        // |G * w| <= L_w * ||w||_2: a condition with h > 1.1 * L_w * w_bar * T_c is omitted
+            double eta_ddot_max = 0.0;           // largest rate of the manipulator acceleration under a held torque
+        };
+
+        /**
+         * @brief Status of the backup CBF and its last control update.
+         */
+        struct BackupCBFInfo
+        {
+            long updates = 0;         // number of control updates
+            long backup_updates = 0;  // number of control updates which applied the backup policy
+            long rollouts = 0;        // number of rollouts computed by the rollout loop
+            double C_c = 0.0;         // computation time of the last control update [s]
+            double C_r = 0.0;         // computation time of the last rollout [s]
+            double T_c = 0.0;         // control period [s]
+
+            bool qp_success = false;  // true: QP solution, false: backup policy
+            double t = 0.0;           // time of the control update
+            VectorXd x;               // state x(t)
+            VectorXd eta_dot;         // applied acceleration
+            VectorXd torque;          // applied torque (opt_torque of getOptJoint)
+            double t_r = 0.0;         // reference time of the active data
+            VectorXd x_r;             // reference state of the active data
+            int N = 0;                // number of backup time instances of the active data
+            double delta_x = 0.0;     // ||delta_x|| = ||x - x_b||
+        };
+
+        /**
+         * @brief Class for solving the QP of the backup CBF for manipulators.
+         *
+         * This class inherits from QPID and replaces its inequality constraints by the conditions of the backup CBF:
+         *
+         *   ```
+         *        min         cost of QPID
+         *   [qddot,tau,s]
+         *   subject to  bounds and dynamics of QPID
+         *               A*qddot - c*(s_1 + ... + s_n) >= b,   -s <= qddot - qddot_b <= s
+         *   ```
+         */
+        class QPBackupCBF : public QPID
+        {
+            public:
+                using QPID::QPID;
+                /** @brief Set the conditions A*qddot - c*||qddot - qddot_b||_1 >= b. */
+                void setCondition(const Eigen::Ref<const MatrixXd>& A, const Eigen::Ref<const VectorXd>& b,
+                                  const Eigen::Ref<const VectorXd>& c, const Eigen::Ref<const VectorXd>& qddot_b);
+                /** @brief Set the robot data used by the QP. */
+                void setRobotData(std::shared_ptr<Manipulator::RobotData> robot_data) { robot_data_ = robot_data; }
+                /** @brief Get the joint acceleration and torque of the joint acceleration qddot. */
+                void getJoint(const Eigen::Ref<const VectorXd>& qddot, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque);
+
+            protected:
+                void updateSelfCollision() override {} // in the conditions of the backup CBF
+                void setCost() override;
+                void setBoundConstraint() override;
+                void setIneqConstraint() override;
+
+                MatrixXd A_;
+                VectorXd b_, c_, qddot_b_;
+                int s_start_ = 0, s_size_ = 0;
+        };
+
+        /**
+         * @brief Class for the backup CBF safety filter for manipulators.
+         *
+         * The state is x = (q, eta) with the configuration q and the velocity eta; here q = q_mani and eta = qdot_mani. The QP
+         * is the one of QPID with the conditions of the backup CBF.
+         * MobileManipulator::BackupCBF inherits this class and adds the mobile base.
+         */
+        class BackupCBF
+        {
+            public:
+                EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+                static constexpr double k_b = QP::BACKUP_POLICY_GAIN; // gain of the backup policy, pi_b: eta_dot = Sat(-k_b * eta)
+                static constexpr double kappa = QP::BACKUP_CBF_KAPPA; // class K function, alpha(h) = kappa * h
+
+                /**
+                 * @brief Constructor.
+                 * @param robot_data (std::shared_ptr<Manipulator::RobotData>) Shared pointer to the RobotData class.
+                 * @param dt (double) Control loop time step in seconds.
+                 */
+                BackupCBF(std::shared_ptr<Manipulator::RobotData> robot_data, const double dt);
+                virtual ~BackupCBF() { stopThread(); }
+
+                /**
+                 * @brief Set the weight vectors for the cost terms of the QP.
+                 * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task space acceleration tracking per links.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for joint velocity damping; its size must same as dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for joint acceleration damping; its size must same as dof.
+                 */
+                void setWeight(const std::map<std::string, Vector6d>& link_w_tracking,
+                               const Eigen::Ref<const VectorXd>& w_vel_damping,
+                               const Eigen::Ref<const VectorXd>& w_acc_damping)
+                {
+                    std::unique_lock<std::mutex> lock(mutex_);
+                    cv_.wait(lock, [this] { return type_ != BackupCBFType::SINGLE_RATE || !busy_; });   // its thread solves the QP
+                    QP_mani_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
+                }
+
+                /**
+                 * @brief Load the parameter file. If it has no calibrated coefficients, or they were calibrated for another
+                 *        robot or parameter, the coefficients are calibrated (minutes) and written to the file.
+                 * @param yaml_path (std::string) Path to the parameter file.
+                 */
+                void loadParam(const std::string& yaml_path);
+                /**
+                 * @brief Set the desired task space acceleration for each link.
+                 * @param link_xddot_desired (std::map<std::string, Vector6d>) Desired task space acceleration (6D twist) per links.
+                 */
+                void setDesiredTaskAcc(const std::map<std::string, Vector6d>& link_xddot_desired) { link_xddot_desired_ = link_xddot_desired; }
+                /**
+                 * @brief Get the joint acceleration and torque at the current state of the robot data. SINGLE_RATE computes each
+                 *        control update in its own thread; its input is held until the next update is completed.
+                 * @param type       (BackupCBFType) Type of the backup CBF.
+                 * @param t          (double) Current time in seconds.
+                 * @param opt_etadot (Eigen::VectorXd) Optimal joint acceleration.
+                 * @param opt_torque (Eigen::VectorXd) Optimal joint torque.
+                 * @return (bool) True if it is the solution of the QP, false if it is the backup policy.
+                 */
+                bool getOptJoint(const BackupCBFType type, const double t, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                /**
+                 * @brief Set the CPU and the scheduling of the thread of the backup CBF.
+                 * @param cpu      (int) CPU to which the thread is pinned, not pinned if negative (Linux only).
+                 * @param realtime (bool) If true, SCHED_FIFO with priority 60 is used (Linux only).
+                 */
+                void setThread(const int cpu, const bool realtime);
+                /** @brief Get the status and the last control update. */
+                BackupCBFInfo getInfo() const;
+                /** @brief Clear the status and the input held by SINGLE_RATE. The rollout data are kept. */
+                void resetInfo();
+
+            protected:
+                /**
+                 * @brief Constructor for MobileManipulator::BackupCBF, which has its own QP.
+                 * @param thread_robot_data (std::shared_ptr<Manipulator::RobotData>) RobotData of the same robot for the thread.
+                 */
+                BackupCBF(std::shared_ptr<Manipulator::RobotData> robot_data, std::shared_ptr<Manipulator::RobotData> thread_robot_data, const double dt);
+
+                /**
+                 * @brief Rollout data D computed from the reference state x_r at time t_r.
+                 */
+                struct RolloutData
+                {
+                    double t_r = 0.0;
+                    VectorXd x_r;
+                    int N = 0;               // number of backup time instances, 0 if there are no data
+                    VectorXd tau;            // tau_j - t_r
+                    std::vector<VectorXd> h; // h[j](i) = h_{i,j}(t_r, x_r)
+                    std::vector<MatrixXd> G; // G[j].row(i) = G_{i,j}(t_r, x_r)
+                };
+
+                /** @brief Update x_ and the model used by the next control update from the robot data. */
+                virtual void updateState();
+                /** @brief Create another instance of the robot data. */
+                virtual std::shared_ptr<Manipulator::RobotData> createRobotData() const;
+                /** @brief Solve the QP with the conditions A_ * eta_dot - c_ * ||eta_dot - pi_b||_1 >= b_. */
+                virtual bool solveQP(VectorXd& eta_dot, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                /** @brief Compute the joint acceleration and torque of the backup policy. */
+                virtual void applyBackupPolicy(Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+
+                /** @brief Backup policy pi_b as the acceleration eta_dot = Sat(-k_b * eta). */
+                VectorXd backupPolicy(const VectorXd& eta) const { return (-k_b * eta).cwiseMax(-etadot_lim_).cwiseMin(etadot_lim_); }
+                /**
+                 * @brief Compute the state x(t + dt) under the acceleration eta_dot held over one time step.
+                 */
+                virtual VectorXd predictState(const VectorXd& x, const VectorXd& eta_dot) const;
+                /**
+                 * @brief Compute the time at which the deceleration of the i-th velocity leaves its limit along the backup
+                 *        flow: negative if the deceleration is already below its limit.
+                 */
+                double computeSaturationTime(const int i, const double eta_i) const;
+                /**
+                 * @brief Compute the backup flow of the i-th velocity in closed form.
+                 * @param i     (int) Index of the velocity.
+                 * @param eta_i (double) Velocity at time 0.
+                 * @param t     (double) Time, negative for the flow backward in time.
+                 * @return (Eigen::Vector4d) Displacement and velocity at time t, and their derivatives with respect to eta_i.
+                 */
+                Vector4d computeVelocityFlow(const int i, const double eta_i, const double t) const;
+                /**
+                 * @brief Compute the backup flow and its sensitivity in closed form.
+                 * @param x   (Eigen::VectorXd) State at time 0.
+                 * @param t   (double) Time, negative for the flow backward in time.
+                 * @param Phi (Eigen::VectorXd) Output Phi(t; 0, x).
+                 * @param Q   (Eigen::MatrixXd) Output Q(t; 0, x) = dPhi/dx.
+                 */
+                virtual void computeBackupFlow(const VectorXd& x, const double t, VectorXd& Phi, MatrixXd& Q) const;
+                /**
+                 * @brief Compute the constraints h_i(x) and their gradients.
+                 * @param robot_data (Manipulator::RobotData) Robot data used for the computation.
+                 * @param x     (Eigen::VectorXd) State.
+                 * @param with_grad (bool) If true, compute the gradients of the manipulability and the distances.
+                 * @param h     (Eigen::VectorXd) Output constraints: x - x_lb, x_ub - x, manipulability, self collision distances: with the
+                 *                                gradients of every pair of vertices, without them of every link pair.
+                 * @param dh_dx (Eigen::MatrixXd) Output gradients.
+                 */
+                void computeConstraint(Manipulator::RobotData& robot_data, const VectorXd& x, const bool with_grad, VectorXd& h, MatrixXd& dh_dx) const;
+                /**
+                 * @brief Compute the distance bound s_R over [0, T] for the initial speeds |eta| <= sigma, at 129 uniform times.
+                 */
+                VectorXd computeDistanceBound(const VectorXd& sigma) const;
+                /** @brief Compute the backup time set {tau_j - t_r} of the reference state x_r. */
+                VectorXd computeBackupTimeSet(const VectorXd& x_r) const;
+                /** @brief Compute the rollout data D from the reference state x_r on the backup time set tau. */
+                void computeRolloutData(Manipulator::RobotData& robot_data, const VectorXd& x_r, const VectorXd& tau, RolloutData& D) const;
+                /**
+                 * @brief Compute the conditions imposed on the QP (A_, b_, c_) at time t and state x_ from the rollout data D.
+                 * @return (bool) False if D cannot be used: t >= tau_N, or Phi(t_r; t, x) is not in R(x_r).
+                 */
+                bool computeConditions(const RolloutData& D, const double t);
+                /** @brief Control update of Algorithm 1 at time t and state x_. */
+                bool controlUpdate(const double t, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                /** @brief Calibrate c_disc, c_reuse_1, c_reuse_2, L_w and eta_ddot_max on random states. */
+                void calibrate();
+
+                /** @brief Set the type and its margins, which discards the rollout data. */
+                void setType(const BackupCBFType type);
+                /** @brief Thread of the backup CBF: the rollout loop of MULTI_RATE, or the control updates of SINGLE_RATE. */
+                void runThread();
+                void stopThread();
+
+                std::shared_ptr<Manipulator::RobotData> robot_data_;        // robot data updated by the user
+                std::shared_ptr<Manipulator::RobotData> thread_robot_data_; // robot data of the thread
+                std::unique_ptr<QPBackupCBF> QP_mani_;                      // QP with the conditions of the backup CBF
+                double dt_;                                                 // control time step size
+                int mani_dof_;                                              // number of joints in the manipulator
+                int q_dof_;                                                 // size of q
+                int eta_dof_;                                               // size of eta
+                VectorXd x_lb_, x_ub_;                                      // limits of the state
+                VectorXd etadot_lim_;                                       // limits of the acceleration
+
+                BackupCBFParam param_;
+                BackupCBFType type_ = BackupCBFType::MULTI_RATE;
+                double T_ = 0.0;                            // backup horizon
+                double T_c_ = 0.0;                          // control period, measured in SINGLE_RATE
+                double Delta_s_max_ = 0.0;                  // largest distance between two backup time instances
+                VectorXi con_type_;                         // constraint i before the self collision -> index in c_disc, c_reuse_1 and c_reuse_2
+                int getConType(const int i) const { return i < con_type_.size() ? con_type_(i) : 3; }
+                VectorXd eps_disc_;                         // discretization margins, one value for each type of constraints
+
+                std::map<std::string, Vector6d> link_xddot_desired_; // desired task acceleration per links
+                VectorXd x_;                                         // state of the control update
+                RolloutData active_, candidate_;                     // active data D_a and candidate data D_c
+                VectorXd delta_x_;                                   // delta_x = x - x_b
+                bool qp_feasible_ = true;                            // the QP of the previous update was feasible
+                int num_con_ = 0;                                    // number of conditions imposed on the QP
+                MatrixXd A_;                                         // A_ * eta_dot - c_ * ||eta_dot - pi_b||_1 >= b_
+                VectorXd b_, c_;
+                double h_min_ = 0.0;                                 // smallest h - eps_disc - c_reuse_2 * ||delta_x||^2
+
+                std::thread thread_;
+                int cpu_ = -1;
+                bool realtime_ = false;
+                mutable std::mutex mutex_;
+                std::condition_variable cv_;
+                bool busy_ = false, stop_ = false;                   // the thread is computing, the thread has to stop
+                double t_ = 0.0;                                     // SINGLE_RATE: time of the last control update
+                VectorXd opt_etadot_, opt_torque_;                   // SINGLE_RATE: input held until the next control update
+                bool qp_success_ = false;
+                BackupCBFInfo info_;
+        };
+    } // namespace Manipulator
+} // namespace drc
