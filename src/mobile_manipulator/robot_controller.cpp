@@ -216,13 +216,13 @@ namespace drc
 
         void RobotController::setQPIKJointVelGain(const Eigen::Ref<const VectorXd>& w_vel_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
             QP_moma_IK_->setJointVelWeight(w_vel_damping);
         }
 
         void RobotController::setQPIKJointAccGain(const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             QP_moma_IK_->setJointAccWeight(w_acc_damping);
         }
 
@@ -230,8 +230,8 @@ namespace drc
                                          const Eigen::Ref<const VectorXd>& w_vel_damping,
                                          const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             QP_moma_IK_->setWeight(w_tracking, w_vel_damping, w_acc_damping);
         }
 
@@ -239,8 +239,8 @@ namespace drc
                                          const Eigen::Ref<const VectorXd>& w_vel_damping,
                                          const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             QP_moma_IK_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
         }
 
@@ -916,13 +916,13 @@ namespace drc
 
         void RobotController::setHQPIKJointVelGain(const Eigen::Ref<const VectorXd>& w_vel_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
             HQP_moma_IK_->setJointVelWeight(w_vel_damping);
         }
 
         void RobotController::setHQPIKJointAccGain(const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             HQP_moma_IK_->setJointAccWeight(w_acc_damping);
         }
 
@@ -930,8 +930,8 @@ namespace drc
                                             const Eigen::Ref<const VectorXd>& w_vel_damping,
                                             const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             HQP_moma_IK_->setWeight(w_tracking, w_vel_damping, w_acc_damping);
         }
 
@@ -939,8 +939,8 @@ namespace drc
                                             const Eigen::Ref<const VectorXd>& w_vel_damping,
                                             const Eigen::Ref<const VectorXd>& w_acc_damping)
         {
-            assert(w_vel_damping.size() == actuator_dof_);
-            assert(w_acc_damping.size() == actuator_dof_);
+            assert(w_vel_damping.size() == mani_dof_ + 3);
+            assert(w_acc_damping.size() == mani_dof_ + 3);
             HQP_moma_IK_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
         }
 

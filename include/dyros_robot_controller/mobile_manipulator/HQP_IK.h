@@ -22,6 +22,7 @@
 #include <map>
 #include <vector>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace drc
@@ -34,24 +35,25 @@ namespace drc
          * Computed once per HQP cycle in HQPIK::computeSharedConstraints() and shared
          * across all priority levels.
          *
-         * A has (nshared × actuator_dof) columns covering only the eta decision variables.
+         * A has (nshared × eta_dof) columns covering only the eta decision variables,
+         * eta = [qdot_mani; v_x, v_y, w] without v_y for the differential drive.
          * The slack columns are added per-level inside HQP_IK_base::setIneqConstraint()
          * using the embedded row-range fields. Inactive rows have l = -QP::DRC_QP_INFTY, u = +QP::DRC_QP_INFTY, A.row = 0.
          * The base_vel rows have no slack (hard constraint, bounded on both sides).
          *
-         * Row layout (nshared = 2*mani_dof + 2 + 3):
+         * Row layout (nshared = 2*mani_dof + c + 1 + b, c: number of vertex pairs of the collision pairs, b: number of base velocities of the drive):
          *
          *   ```
          *   [0,         mani_dof)  : q_mani_min CBF — qdot_mani + s >= -alpha*(q_mani - q_mani_min)
          *   [mani_dof, 2*mani_dof) : q_mani_max CBF — -qdot_mani + s >= -alpha*(q_mani_max - q_mani)
-         *   [2*mani_dof]           : self-collision CBF
-         *   [2*mani_dof+1]         : singularity CBF (reserved – trivial until enabled)
-         *   [2*mani_dof+2, 2*mani_dof+5) : mobile base velocity limit (no slack)
+         *   [2*mani_dof, 2*mani_dof+c) : self-collision CBF
+         *   [2*mani_dof+c]         : singularity CBF (reserved – trivial until enabled)
+         *   [2*mani_dof+c+1, 2*mani_dof+c+1+b) : mobile base velocity limit (no slack)
          *   ```
          */
         struct SharedIneqData
         {
-            MatrixXd A;  // (nshared x actuator_dof): eta columns only
+            MatrixXd A;  // (nshared x eta_dof): eta columns only
             VectorXd l;  // (nshared): lower bounds
             VectorXd u;  // (nshared): upper bounds
             // Row ranges so HQP_IK_base::setIneqConstraint() can add the correct slack columns
@@ -60,6 +62,7 @@ namespace drc
             int sel_col_start,    sel_col_size;
             int sing_start,       sing_size;
             int base_vel_start,   base_vel_size;  // no slack — hard velocity limit
+            MatrixXd S_eta;  // qdot_actuated = S_eta * eta
         };
 
         /**
@@ -73,9 +76,9 @@ namespace drc
          *
          *
          *   ```
-         *   Decision variables: [eta(actuator_dof), slack_q_mani_min(mani_dof), slack_q_mani_max(mani_dof),
+         *   Decision variables: [eta(eta_dof), slack_q_mani_min(mani_dof), slack_q_mani_max(mani_dof),
          *                        slack_sing(1), slack_sel_col(1)]
-         *     → nx = actuator_dof + 2*mani_dof + 2
+         *     → nx = eta_dof + 2*mani_dof + 2
          *   ```
          */
         class HQP_IK_base : public QP::QPBase
@@ -90,13 +93,15 @@ namespace drc
                  * @param neqc (int) Total equality constraint rows from all higher-priority levels
                  *                   (= sum of 6 * tasks_per_level for levels 0..k-1).
                  * @param nshared_ineq (int) Number of shared inequality constraint rows supplied by HQPIK.
+                 * @param eta_dof (int) Size of eta supplied by HQPIK.
                  * @param solver (QP::SolverType) QP backend to use. Defaults to
-                 *               QP::SolverType::OSQP; pass QP::SolverType::QPOASES for qpOASES.
+                 *               QP::SolverType::DAQP; pass QP::SolverType::OSQP or QP::SolverType::QPOASES for the others.
                  */
                 HQP_IK_base(std::shared_ptr<MobileManipulator::RobotData> robot_data,
                              const double dt,
                              const int neqc,
                              const int nshared_ineq,
+                             const int eta_dof,
                              QP::SolverType solver = QP::SolverType::DAQP);
 
                 /**
@@ -108,8 +113,8 @@ namespace drc
                 /**
                  * @brief Set the accumulated equality constraints from all higher-priority levels.
                  *        Must be called before getOptJointVel() for every level with neqc > 0.
-                 * @param J_eq (Eigen::MatrixXd) Stacked Jacobian rows (neqc x actuator_dof).
-                 * @param eta_ref (Eigen::VectorXd) Optimal actuator velocity from the most-recently solved level (actuator_dof).
+                 * @param J_eq (Eigen::MatrixXd) Stacked Jacobian rows (neqc x eta_dof).
+                 * @param eta_ref (Eigen::VectorXd) Optimal eta from the most-recently solved level (eta_dof).
                  *                 The achieved task velocities are computed internally as J_eq * eta_ref.
                  */
                 void setHigherPriorityConstraints(const MatrixXd& J_eq, const VectorXd& eta_ref);
@@ -134,25 +139,25 @@ namespace drc
 
                 /**
                  * @brief Set actuator velocity damping weights only.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as eta_dof.
                  */
                 void setJointVelWeight(const Eigen::Ref<const VectorXd>& w_vel_damping) { w_vel_damping_ = w_vel_damping; }
 
                 /**
                  * @brief Set actuator acceleration damping weights only.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as eta_dof.
                  */
                 void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping) { w_acc_damping_ = w_acc_damping; }
 
                 /**
-                 * @brief Set previous optimal actuator velocity used for the acceleration damping term.
-                 * @param eta_prev (Eigen::VectorXd) Previous actuator velocity of size actuator_dof.
+                 * @brief Set previous optimal eta used for the acceleration damping term.
+                 * @param eta_prev (Eigen::VectorXd) Previous eta of size eta_dof.
                  */
                 void setPrevJointVel(const Eigen::Ref<const VectorXd>& eta_prev) { eta_prev_ = eta_prev; }
 
                 /**
-                 * @brief Get the optimal actuator velocity by solving QP.
-                 * @param opt_eta (Eigen::VectorXd) Optimal actuator velocity.
+                 * @brief Get the optimal eta by solving QP.
+                 * @param opt_eta (Eigen::VectorXd) Optimal eta.
                  * @param time_status (TimeDuration) Time durations structure for the QP solving process.
                  * @return (bool) True if the problem was solved successfully.
                  */
@@ -176,14 +181,14 @@ namespace drc
 
                 std::shared_ptr<MobileManipulator::RobotData> robot_data_;  // Shared pointer to the robot data class.
                 double dt_;                                                  // control time step size
-                int actuator_dof_;                                           // Number of actuators in the mobile manipulator
+                int eta_dof_;                                                // Size of eta
                 int mani_dof_;                                               // Number of joints in the manipulator
                 int mobi_dof_;                                               // Number of degrees of freedom in the mobile base
                 int nshared_ineq_;
 
                 std::map<std::string, Vector6d> link_xdot_desired_;  // Desired task velocity per links
 
-                MatrixXd J_eq_;    // accumulated higher-priority Jacobians  (neqc_ x actuator_dof)
+                MatrixXd J_eq_;    // accumulated higher-priority Jacobians  (neqc_ x eta_dof)
                 VectorXd v_eq_;    // accumulated achieved task velocities    (neqc_)
 
                 SharedIneqData shared_ineq_;
@@ -252,7 +257,7 @@ namespace drc
                  *  4. Mobile base velocity limit (no slack):
                  *
                  *   ```
-                 *   => subject to [ J_mobile ] * [ eta ] in [-vel_limit, +vel_limit]
+                 *   => subject to base velocity of eta in [-vel_limit, +vel_limit]
                  *   ```
                  */
                 void setIneqConstraint() override;
@@ -291,7 +296,7 @@ namespace drc
                  * @param robot_data (std::shared_ptr<MobileManipulator::RobotData>) Shared pointer to the RobotData class.
                  * @param dt (double) Control loop time step in seconds.
                  * @param solver (QP::SolverType) QP backend used by every priority
-                 *               level. Defaults to QP::SolverType::OSQP.
+                 *               level. Defaults to QP::SolverType::DAQP.
                  */
                 HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
                       QP::SolverType solver = QP::SolverType::DAQP);
@@ -337,21 +342,29 @@ namespace drc
 
                 /**
                  * @brief Set actuator velocity damping weights only.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
-                void setJointVelWeight(const Eigen::Ref<const VectorXd>& w_vel_damping) { w_vel_damping_ = w_vel_damping; }
+                void setJointVelWeight(const Eigen::Ref<const VectorXd>& w_vel_damping)
+                {
+                    if(w_vel_damping.size() != mani_dof_+3) throw std::invalid_argument("HQPIK: w_vel_damping must have mani_dof + 3 entries, [manipulator; v_x, v_y, w]");
+                    w_vel_damping_ = w_vel_damping;
+                }
 
                 /**
                  * @brief Set actuator acceleration damping weights only.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
-                void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping) { w_acc_damping_ = w_acc_damping; }
+                void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping)
+                {
+                    if(w_acc_damping.size() != mani_dof_+3) throw std::invalid_argument("HQPIK: w_acc_damping must have mani_dof + 3 entries, [manipulator; v_x, v_y, w]");
+                    w_acc_damping_ = w_acc_damping;
+                }
 
                 /**
                  * @brief Set the weight vector for the cost terms.
                  * @param w_tracking (Eigen::Vector6d) Weight for task space velocity tracking for all the links in the URDF.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const Vector6d& w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -359,8 +372,8 @@ namespace drc
                 /**
                  * @brief Set the weight vector for the cost terms.
                  * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task velocity tracking per links.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const std::map<std::string, Vector6d>& link_w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -408,10 +421,12 @@ namespace drc
                 int    actuator_dof_;                                        // Number of actuators in the mobile manipulator
                 int    mani_dof_;                                            // Number of joints in the manipulator
                 int    mobi_dof_;                                            // Number of degrees of freedom in the mobile base
+                int    eta_dof_;                                             // Size of eta
+                std::vector<int> eta_idx_;                                   // eta = [qdot_mani; v_x, v_y, w](eta_idx_), without v_y for the differential drive
                 int    nshared_ineq_;  // total shared inequality rows = sum of si_index_ sizes
 
                 std::vector<std::unique_ptr<HQP_IK_base>> qp_levels_;
-                QP::SolverType qp_solver_ = QP::SolverType::OSQP; // backend handed to every level
+                QP::SolverType qp_solver_ = QP::SolverType::DAQP; // backend handed to every level
                 std::vector<int> task_structure_;  // task count per level; change detection
                 std::vector<std::map<std::string, Vector6d>> tasks_;  // stored by setDesiredTaskVel()
 
@@ -423,11 +438,7 @@ namespace drc
                 VectorXd w_acc_damping_;  // weight for actuator acceleration damping; || (eta - eta_now) / dt ||
                 VectorXd eta_prev_;
 
-                // self-collision CBF gradient exponential filter
-                // smooths discontinuous jumps when the closest collision pair changes
-                VectorXd col_grad_filtered_;
-                bool     col_grad_initialized_  = false;
-                double   col_grad_filter_alpha_ = 0.2;  // filter coefficient (0~1): larger = faster tracking, less smoothing
+                Manipulator::AllPairDistResult dist_data_; // self collision distances of every pair of vertices
 
                 /**
                  * @brief Compute SharedIneqData once per cycle.

@@ -18,7 +18,9 @@
 #pragma once
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <vector>
 #include "dyros_robot_controller/qp/QP_base.h"
 #include "dyros_robot_controller/mobile_manipulator/robot_data.h"
 #include "math_type_define.h"
@@ -42,8 +44,8 @@ namespace drc
                  * @param robot_data (std::shared_ptr<MobileManipulator::RobotData>) Shared pointer to the RobotData class.
                  * @param dt (double) Control loop time step in seconds.
                  * @param solver (QP::SolverType) QP backend to use.
-                 *               Defaults to QP::SolverType::OSQP; pass
-                 *               QP::SolverType::QPOASES to solve with qpOASES.
+                 *               Defaults to QP::SolverType::DAQP; pass
+                 *               QP::SolverType::OSQP or QP::SolverType::QPOASES for the others.
                  */
                 QPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const double dt,
                      QP::SolverType solver = QP::SolverType::DAQP);
@@ -62,21 +64,29 @@ namespace drc
 
                 /**
                  * @brief Set actuator-space velocity damping weights only.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
-                void setJointVelWeight(const Eigen::Ref<const VectorXd>& w_vel_damping) { w_vel_damping_ = w_vel_damping; }
+                void setJointVelWeight(const Eigen::Ref<const VectorXd>& w_vel_damping)
+                {
+                    if(w_vel_damping.size() != mani_dof_+3) throw std::invalid_argument("QPIK: w_vel_damping must have mani_dof + 3 entries, [manipulator; v_x, v_y, w]");
+                    w_vel_damping_ = w_vel_damping;
+                }
 
                 /**
                  * @brief Set actuator-space acceleration damping weights only.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as actuator_dof.
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
-                void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping) { w_acc_damping_ = w_acc_damping; }
+                void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping)
+                {
+                    if(w_acc_damping.size() != mani_dof_+3) throw std::invalid_argument("QPIK: w_acc_damping must have mani_dof + 3 entries, [manipulator; v_x, v_y, w]");
+                    w_acc_damping_ = w_acc_damping;
+                }
 
                 /**
                  * @brief Set the weight vector for the cost terms.
                  * @param w_tracking (Eigen::Vector6d) Weight for task space velocity tracking for all the links in the URDF.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const Vector6d& w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -85,8 +95,8 @@ namespace drc
                 /**
                  * @brief Set the weight vector for the cost terms.
                  * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task velocity tracking per links.
-                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as actuator_dof.
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as actuator_dof.
+                 * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const std::map<std::string, Vector6d>& link_w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -113,7 +123,7 @@ namespace drc
                 struct QPIndex
                 {
                     // decision variables
-                    int eta_start; // qdot_actuated
+                    int eta_start; // (qdot_manipulator, base velocity)
                     int slack_q_mani_min_start;
                     int slack_q_mani_max_start;
                     int slack_sing_start;
@@ -146,17 +156,16 @@ namespace drc
                 int actuator_dof_;                                           // Number of actuators in the mobile manipulator
                 int mani_dof_;                                               // Number of joints in the manipulator
                 int mobi_dof_;                                               // Number of degrees of freedom in the mobile base
+                int eta_dof_;                                                // Size of eta
+                std::vector<int> eta_idx_;                                   // eta = [qdot_mani; v_x, v_y, w](eta_idx_), without v_y for the differential drive
+                MatrixXd S_eta_;                                             // qdot_actuated = S_eta * eta
 
                 std::map<std::string, Vector6d> link_xdot_desired_; // Desired task velocity per links
                 std::map<std::string, Vector6d> link_w_tracking_;   // weight for task velocity tracking per links; || x_i_dot_des - J_i_tilda*eta ||
                 VectorXd w_vel_damping_;                            // weight for actuator velocity damping; || eta ||
                 VectorXd w_acc_damping_;                            // weight for actuator acceleration damping; || (eta - eta_now) / dt ||
 
-                // self-collision CBF gradient exponential filter
-                // smooths discontinuous jumps when the closest collision pair changes
-                VectorXd col_grad_filtered_;
-                bool     col_grad_initialized_  = false;
-                double   col_grad_filter_alpha_ = 0.2;  // filter coefficient (0~1): larger = faster tracking, less smoothing
+                Manipulator::AllPairDistResult dist_data_; // self collision distances of every pair of vertices
 
                 /**
                  * @brief Set the cost function which minimizes task space velocity error.
