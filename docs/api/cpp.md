@@ -230,8 +230,8 @@ Same pattern as CLIKStep / CLIKCubic but at torque level.
 For detailed mathematics see [QPIK](../concepts/qp-and-hqp.md#qpik-objective).
 
 !!! warning "Self-collision: use primitive `<collision>` geometries, not meshes"
-    Every call to `QPIK`, `QPID`, and all HQP variants invokes Pinocchio + FCL
-    `computeMinimumDistance()` to evaluate self-collision CBF constraints.
+    Every call to `QPIK`, `QPID`, and all HQP variants computes the distances of the collision pairs
+    with Pinocchio + FCL to evaluate self-collision CBF constraints.
     When `<collision>` elements in the URDF reference **mesh files** (STL / OBJ / DAE),
     FCL must run GJK/EPA over every triangle — easily **several milliseconds per link pair**,
     which breaks any sub-millisecond control loop.

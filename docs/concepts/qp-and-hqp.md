@@ -15,8 +15,10 @@ QPIK computes joint velocities \(\dot{q}\) from desired task-space velocities.
 \underbrace{\sum_i \left\| \dot{x}^d_i - J_i\dot{q} \right\|^2_{W_{1,i}}}_{\text{task tracking}}
 + \underbrace{\left\| \dot{q} \right\|^2_{W_2}}_{\text{velocity damping}}
 + \underbrace{\left\| \frac{\dot{q} - \dot{q}_{\text{now}}}{\Delta t} \right\|^2_{W_3}}_{\text{accel. damping}}
-+ 1000\,\mathbf{1}^T s
++ w_s\,\mathbf{1}^T s
 \]
+
+The weight of the slack variables is \(w_s = 100\) for manipulators and \(w_s = 1000\) for mobile manipulators.
 
 Rewritten in standard QP form \(\min \tfrac{1}{2}z^TPz + q^Tz\) with \(z = [\dot{q};\, s]\):
 
@@ -30,7 +32,7 @@ P = \begin{bmatrix}
 \[
 q = \begin{bmatrix}
 -2\sum_i J_i^T W_{1,i}\dot{x}^d_i - \dfrac{2}{\Delta t^2}W_3\dot{q}_{\text{now}} \\
-1000
+w_s\,\mathbf{1}
 \end{bmatrix}
 \]
 
@@ -82,19 +84,27 @@ Define \(h_{\text{sing}}(q) = w(q) - w_{\min} \geq 0\) where \(w(q) = \sqrt{\det
 
 The gradient \(\nabla_q w\) is computed analytically by Pinocchio.
 
+!!! note "Singularity CBF in QPIK"
+    A singularity CBF row is allocated but **currently inactive** in the QPIK and HQPIK implementations.
+
 #### 3. Self-collision avoidance (1st-order CBF)
 
-Define \(h_{\text{col}}(q) = d_{\min}(q) - d_{\min}^{\text{safe}} \geq 0\) where \(d_{\min}\) is the minimum pairwise link distance.
+Every collision pair is separated by a plane with the normal vector \(n\) between its closest points. For a vertex \(p_1\) of the first and a vertex \(p_2\) of the second geometry (sphere: its center, capsule and cylinder: the ends of the axis, box: its corners, mesh: its closest point) with the radii \(r_1\) and \(r_2\),
 
 \[
-\nabla_q d_{\min}^T\dot{q} + s \geq -\alpha\bigl(d_{\min}(q) - d_{\min}^{\text{safe}}\bigr)
+d(q) = n^T(p_2 - p_1) - r_1 - r_2 ,
 \]
 
-!!! note "Exponential filter on collision gradient"
-    The self-collision gradient \(\nabla_q d_{\min}\) is filtered with a first-order exponential filter (\(\alpha_{\text{filter}} = 0.2\) hard-coded) to smooth discontinuous jumps when the closest collision pair changes between control steps.
+and the smallest \(d\) of a pair is its distance. Define \(h_{\text{col}}(q) = d(q) - d^{\text{safe}} \geq 0\) with \(d^{\text{safe}} = 0.01\) m. There is one row per pair of vertices, and all rows share one slack variable:
+
+\[
+\nabla_q d^T\dot{q} + s \geq -\alpha\bigl(d(q) - d^{\text{safe}}\bigr)
+\]
+
+Vertices more than 0.3 m apart along \(n\) are left out.
 
 !!! warning "Use primitive collision geometries — mesh shapes cause real-time deadline misses"
-    Self-collision distance \(d_{\min}\) is computed every control step via **Pinocchio + FCL** `computeMinimumDistance()`.
+    The self-collision distances are computed every control step via **Pinocchio + FCL**.
     When the URDF `<collision>` elements reference **mesh files** (STL / OBJ / DAE), FCL must perform full GJK/EPA on every triangle — this can take **several milliseconds per link pair**, easily exceeding a 1 ms control budget.
 
     **Strongly recommended**: replace every `<collision>` mesh with a **primitive shape** in the URDF/SRDF:
