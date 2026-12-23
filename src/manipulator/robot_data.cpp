@@ -19,6 +19,7 @@
 #include "pinocchio_impl.h"
 #include <cmath>
 #include <sstream>
+#include <stdexcept>
 
 namespace drc
 {
@@ -45,8 +46,7 @@ namespace drc
             {
                 if (urdf_source.empty())
                 {
-                    std::cerr << "\033[31m" << "[dyros_robot_controller] URDF XML is empty!" << "\033[0m" << std::endl;
-                    std::exit(EXIT_FAILURE);
+                    throw std::runtime_error("[dyros_robot_controller] URDF XML is empty!");
                 }
 
                 std::cout << "[dyros_robot_controller] URDF XML loaded successfully!" << std::endl;
@@ -60,8 +60,7 @@ namespace drc
                 }
                 else
                 {
-                    std::cerr << "\033[31m" << "[dyros_robot_controller] URDF file does not exist! : " << "\033[0m" << urdf_source << "\033[0m" << std::endl;
-                    std::exit(EXIT_FAILURE);
+                    throw std::runtime_error("[dyros_robot_controller] URDF file does not exist! : " + urdf_source);
                 }
 
                 pinocchio::urdf::buildModel(urdf_source, pin().model, /*verbose=*/false);
