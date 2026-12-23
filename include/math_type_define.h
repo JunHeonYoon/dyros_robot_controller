@@ -25,6 +25,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <map>
+#include <string>
 #include <vector>
 #include <Eigen/Dense>
 #include <unsupported/Eigen/MatrixFunctions>
@@ -815,6 +817,27 @@ namespace DyrosMath
 												Eigen::Vector3d::Zero(),
 												x_init.rotation(),
 												x_target.rotation());
+	}
+
+	/**
+	 * @brief Desired pose/velocity of each link on the cubic trajectory from its initial to its desired state at the current time.
+	 *
+	 * @tparam TaskSpaceData   (drc::TaskSpaceData) Defined in type_define.h, which includes this file.
+	 * @param link_task_data   (std::map<std::string, TaskSpaceData>) Task space data per link.
+	 * @param duration         (double) Trajectory duration.
+	 * @return (std::map<std::string, TaskSpaceData>) Task space data per link with x_desired and xdot_desired on the trajectory.
+	 */
+	template <typename TaskSpaceData>
+	std::map<std::string, TaskSpaceData> getTaskSpaceCubic(const std::map<std::string, TaskSpaceData>& link_task_data, const double& duration)
+	{
+		std::map<std::string, TaskSpaceData> link_task_data_result;
+		for (const auto& [link_name, task_data] : link_task_data)
+		{
+			TaskSpaceData task_data_result = task_data;
+			getTaskSpaceCubic(task_data.x_desired, task_data.xdot_desired, task_data.x_init, task_data.xdot_init, task_data.current_time, task_data.control_start_time, duration, task_data_result.x_desired, task_data_result.xdot_desired);
+			link_task_data_result[link_name] = task_data_result;
+		}
+		return link_task_data_result;
 	}
 
 }
