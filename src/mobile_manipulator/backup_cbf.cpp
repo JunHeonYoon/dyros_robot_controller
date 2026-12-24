@@ -136,6 +136,25 @@ namespace drc
             v_dot_lim_ = QP_moma_->getVDotLimit();
         }
 
+        void BackupCBF::setParam(const BackupCBFParam& param)
+        {
+            Manipulator::BackupCBF::setParam(param, {param.joint_position, param.joint_velocity, param.manipulability, param.self_collision,
+                                                     param.base_position, param.base_velocity});
+        }
+
+        BackupCBFParam BackupCBF::calibrate(const BackupCBFParam& param)
+        {
+            const std::vector<BackupCBFCoeff> coeff = Manipulator::BackupCBF::calibrate(param, NUM_CON_TYPE);
+            BackupCBFParam result = param;
+            result.joint_position = coeff[JOINT_POSITION];
+            result.joint_velocity = coeff[JOINT_VELOCITY];
+            result.manipulability = coeff[MANIPULABILITY];
+            result.self_collision = coeff[SELF_COLLISION];
+            result.base_position  = coeff[BASE_POSITION];
+            result.base_velocity  = coeff[BASE_VELOCITY];
+            return result;
+        }
+
         std::shared_ptr<Manipulator::RobotData> BackupCBF::createRobotData() const
         {
             const auto robot_data = createSameRobotData(*moma_robot_data_);

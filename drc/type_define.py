@@ -60,6 +60,124 @@ def qp_solver_available(solver: QPSolverType) -> bool:
     return bool(drc_cpp.qp_solver_available(drc_cpp.QPSolverType(int(solver))))
 
 
+class BackupCBFCoeff:
+    """
+    Coefficients of the margins of the backup CBF for one type of constraints.
+
+    They are calibrated by RobotController.calibrate_backup_CBF_param. They are valid if they are finite,
+    c_disc, c_reuse_1 and c_reuse_2 are not negative and L_w is positive; a type of constraints whose
+    coefficients are not valid, such as the initial zeros, is not applied.
+    """
+
+    def __init__(self, c_disc: float = 0.0, c_reuse_1: float = 0.0, c_reuse_2: float = 0.0, L_w: float = 0.0) -> None:
+        """
+        Parameters:
+            c_disc    : (float) eps_disc = c_disc * Delta_s_max.
+            c_reuse_1 : (float) eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2.
+            c_reuse_2 : (float) See c_reuse_1.
+            L_w       : (float) |G * w| <= L_w * ||w||_2: a condition with h > 1.1 * L_w * w_bar * T_c is omitted.
+        """
+        self.c_disc    = c_disc
+        self.c_reuse_1 = c_reuse_1
+        self.c_reuse_2 = c_reuse_2
+        self.L_w       = L_w
+
+    def cpp(self) -> drc_cpp.BackupCBFCoeff:
+        """
+        Return:
+            (drc_cpp.BackupCBFCoeff) C++ coefficients with the values of this object.
+        """
+        c = drc_cpp.BackupCBFCoeff()
+        c.c_disc    = float(self.c_disc)
+        c.c_reuse_1 = float(self.c_reuse_1)
+        c.c_reuse_2 = float(self.c_reuse_2)
+        c.L_w       = float(self.L_w)
+        return c
+
+    def __repr__(self) -> str:
+        return f"BackupCBFCoeff(c_disc={self.c_disc!r}, c_reuse_1={self.c_reuse_1!r}, c_reuse_2={self.c_reuse_2!r}, L_w={self.L_w!r})"
+
+
+class BackupCBFParam:
+    """
+    Parameters of the backup CBF.
+
+    base_position and base_velocity are the coefficients of the mobile base; a manipulator does not use them.
+    """
+
+    _CON_TYPES = ("joint_position", "joint_velocity", "manipulability", "self_collision", "base_position", "base_velocity")
+
+    def __init__(self,
+                 N: int = 0,
+                 rho: float = 0.0,
+                 task_links: List[str] | None = None,
+                 joint_position: BackupCBFCoeff | None = None,
+                 joint_velocity: BackupCBFCoeff | None = None,
+                 manipulability: BackupCBFCoeff | None = None,
+                 self_collision: BackupCBFCoeff | None = None,
+                 base_position: BackupCBFCoeff | None = None,
+                 base_velocity: BackupCBFCoeff | None = None,
+                 ) -> None:
+        """
+        Parameters:
+            N              : (int) Number of backup time instances: N_max of MULTI_RATE, N of SINGLE_RATE.
+            rho            : (float) Radius of the reuse region R(x_r) of MULTI_RATE.
+            task_links     : (List[str]) Links whose manipulability is constrained.
+            joint_position : (BackupCBFCoeff) Calibrated coefficients of the joint position limits.
+            joint_velocity : (BackupCBFCoeff) Calibrated coefficients of the joint velocity limits.
+            manipulability : (BackupCBFCoeff) Calibrated coefficients of the manipulability of the task links.
+            self_collision : (BackupCBFCoeff) Calibrated coefficients of the self collision.
+            base_position  : (BackupCBFCoeff) Calibrated coefficients of the base position limits (mobile manipulator).
+            base_velocity  : (BackupCBFCoeff) Calibrated coefficients of the base velocity limits (mobile manipulator).
+        """
+        self.N              = N
+        self.rho            = rho
+        self.task_links     = list(task_links) if task_links is not None else []
+        self.joint_position = joint_position if joint_position is not None else BackupCBFCoeff()
+        self.joint_velocity = joint_velocity if joint_velocity is not None else BackupCBFCoeff()
+        self.manipulability = manipulability if manipulability is not None else BackupCBFCoeff()
+        self.self_collision = self_collision if self_collision is not None else BackupCBFCoeff()
+        self.base_position  = base_position if base_position is not None else BackupCBFCoeff()
+        self.base_velocity  = base_velocity if base_velocity is not None else BackupCBFCoeff()
+
+    def cpp(self, mobile_manipulator: bool = False):
+        """
+        Parameters:
+            mobile_manipulator : (bool) If true, the parameters of a mobile manipulator, with base_position and base_velocity.
+
+        Return:
+            (drc_cpp.BackupCBFParam | drc_cpp.MobileManipulatorBackupCBFParam) C++ parameters with the values of this object.
+        """
+        p = drc_cpp.MobileManipulatorBackupCBFParam() if mobile_manipulator else drc_cpp.BackupCBFParam()
+        p.N          = int(self.N)
+        p.rho        = float(self.rho)
+        p.task_links = [str(link) for link in self.task_links]
+        for con_type in self._CON_TYPES:
+            if hasattr(p, con_type):
+                setattr(p, con_type, getattr(self, con_type).cpp())
+        return p
+
+    @classmethod
+    def from_cpp(cls, p) -> "BackupCBFParam":
+        """
+        Parameters:
+            p : (drc_cpp.BackupCBFParam | drc_cpp.MobileManipulatorBackupCBFParam) C++ parameters.
+
+        Return:
+            (BackupCBFParam) Parameters with the values of p.
+        """
+        param = cls(N=int(p.N), rho=float(p.rho), task_links=list(p.task_links))
+        for con_type in cls._CON_TYPES:
+            if hasattr(p, con_type):
+                c = getattr(p, con_type)
+                setattr(param, con_type, BackupCBFCoeff(c.c_disc, c.c_reuse_1, c.c_reuse_2, c.L_w))
+        return param
+
+    def __repr__(self) -> str:
+        coeff = ", ".join(f"{con_type}={getattr(self, con_type)!r}" for con_type in self._CON_TYPES)
+        return f"BackupCBFParam(N={self.N!r}, rho={self.rho!r}, task_links={self.task_links!r}, {coeff})"
+
+
 class KinematicParam:
     """
     Kinematic parameters for a mobile robot base.

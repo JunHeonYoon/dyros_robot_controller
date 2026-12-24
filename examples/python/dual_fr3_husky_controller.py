@@ -20,7 +20,7 @@ import os
 import numpy as np
 from typing import Dict
 from pynput import keyboard  # Non-blocking, global keyboard listener
-from drc import TaskSpaceData, BackupCBFType
+from drc import TaskSpaceData, BackupCBFType, BackupCBFParam, BackupCBFCoeff
 from drc.mobile_manipulator.robot_data import RobotData
 from drc.mobile_manipulator.robot_controller import RobotController
 from drc import KinematicParam, DriveType, JointIndex, ActuatorIndex
@@ -161,9 +161,16 @@ class DUALFR3HUSKYController:
                                             w_vel_damping=self.qpid_vel_damping,
                                             w_acc_damping=self.qpid_acc_damping)
 
-        # Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
-        # calibrated at the first load (minutes) and written to the file.
-        self.robot_controller.load_backup_CBF_param(os.path.join(packages_path, "backup_cbf_param.yaml"))
+        # Backup CBF: N, rho, the task links and the coefficients of its margins, which calibrate_backup_CBF_param printed
+        # for this robot with N, rho and the task links
+        self.robot_controller.set_backup_CBF_param(BackupCBFParam(
+            N=28, rho=0.858627, task_links=["left_fr3_hand_tcp", "right_fr3_hand_tcp"],
+            joint_position=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.007333151637, c_reuse_2=0.05499863728, L_w=0.525922453),
+            joint_velocity=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.0, c_reuse_2=0.0, L_w=1.0),
+            manipulability=BackupCBFCoeff(c_disc=0.0002037700569, c_reuse_1=0.04006461241, c_reuse_2=0.3004845931, L_w=0.05014887526),
+            self_collision=BackupCBFCoeff(c_disc=0.01584583107, c_reuse_1=0.1278739071, c_reuse_2=0.9590543031, L_w=0.5017344134),
+            base_position=BackupCBFCoeff(c_disc=0.0001607007779, c_reuse_1=0.08983601749, c_reuse_2=0.6737701312, L_w=0.9964489879),
+            base_velocity=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.0, c_reuse_2=0.0, L_w=1.0)))
         self.robot_controller.set_backup_CBF_gain(w_tracking=self.qpid_tracking,
                                                   w_vel_damping=self.qpid_vel_damping,
                                                   w_acc_damping=self.qpid_acc_damping)

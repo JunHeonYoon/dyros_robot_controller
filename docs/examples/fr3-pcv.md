@@ -48,4 +48,4 @@ cd examples/C++/build
 | `examples/C++/src/fr3_pcv_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/fr3_pcv_controller.hpp` | C++ controller declaration |
 | `examples/python/fr3_pcv_controller.py` | Python controller implementation |
-| `examples/robots/fr3_pcv` | Combined mobile manipulator assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |
+| `examples/robots/fr3_pcv` | Combined mobile manipulator assets |

@@ -38,4 +38,4 @@ cd examples/C++/build
 | `examples/C++/src/fr3_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/fr3_controller.hpp` | C++ controller declaration |
 | `examples/python/fr3_controller.py` | Python controller implementation |
-| `examples/robots/fr3` | FR3 model assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |
+| `examples/robots/fr3` | FR3 model assets |

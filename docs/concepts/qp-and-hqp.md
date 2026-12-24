@@ -329,17 +329,19 @@ where \(\dot{v}\) is the acceleration under the input (\(v = \dot{q}\) for a man
 | `BackupCBFType::MULTI_RATE` | The rollout loop runs in its own thread, in parallel with the control loop. |
 | `BackupCBFType::SINGLE_RATE` | Every control update computes its own rollout. |
 
-### Parameter file
+### Parameters
 
-`loadBackupCBFParam` reads a YAML file with the parameters
+`setBackupCBFParam` takes the structure `BackupCBFParam`:
 
-| Key | Meaning |
+| Member | Meaning |
 | --- | --- |
 | `N` | Number of backup time instances: \(N_{\max}\) of `MULTI_RATE`, \(N\) of `SINGLE_RATE` |
 | `rho` | Radius of the reuse region \(\mathcal{R}(x_r)\) of `MULTI_RATE` |
 | `task_links` | Links whose manipulability is constrained |
+| `joint_position`, `joint_velocity`, `manipulability`, `self_collision` | Coefficients of the margins of the conditions (`c_disc`, `c_reuse_1`, `c_reuse_2`, `L_w`) of each type of constraints |
+| `base_position`, `base_velocity` | The same for the mobile base of a mobile manipulator |
 
-The file also holds the coefficients of the margins of the conditions (`L_w`, `c_disc`, `c_reuse_1`, `c_reuse_2`, `v_ddot_max`, `calibrated_for`). If they are missing, or were calibrated for another robot or parameter, they are calibrated when the file is loaded, which takes minutes, and written to the file.
+The coefficients depend on the robot, `N`, `rho` and `task_links`. `calibrateBackupCBFParam` calibrates them on random states, which takes minutes, prints the calibrated parameters and returns them; it does not set them. All coefficients are zero at first. A type of constraints whose coefficients are not valid (not finite, a negative `c_disc`, `c_reuse_1` or `c_reuse_2`, or `L_w` not positive) is not applied, with a warning, and so is the manipulability if `task_links` is empty. `N < 3`, `rho <= 0`, an unknown task link or no type of constraints with valid coefficients is an error.
 
 See the [C++ API](../api/cpp.md#backup-cbf) and the [Python API](../api/python.md#backup-cbf) for the calls.
 

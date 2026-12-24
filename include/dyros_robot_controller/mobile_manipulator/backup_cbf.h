@@ -25,7 +25,6 @@ namespace drc
     namespace MobileManipulator
     {
         using Manipulator::BackupCBFInfo;
-        using Manipulator::BackupCBFParam;
         using Manipulator::BackupCBFType;
 
         /**
@@ -98,6 +97,21 @@ namespace drc
                     cv_.wait(lock, [this] { return type_ != BackupCBFType::SINGLE_RATE || !busy_; });   // its thread solves the QP
                     QP_moma_->setWeight(link_w_tracking, w_vel_damping, w_acc_damping);
                 }
+
+                /**
+                 * @brief Set the parameters. A type of constraints whose coefficients are not valid is not applied, with a
+                 *        warning; so is the manipulability if task_links is empty.
+                 * @param param (BackupCBFParam) Parameters. N < 3, rho <= 0, a task link which is not a link of the robot, or
+                 *                               no type of constraints with valid coefficients throws std::invalid_argument.
+                 */
+                void setParam(const BackupCBFParam& param);
+                /**
+                 * @brief Calibrate the coefficients of the margins on random states (minutes) and print the parameters.
+                 *        The parameters of this object are cleared: the returned ones are set with setParam.
+                 * @param param (BackupCBFParam) N, rho and task_links; its coefficients are not used.
+                 * @return (BackupCBFParam) param with the calibrated coefficients.
+                 */
+                BackupCBFParam calibrate(const BackupCBFParam& param);
 
             protected:
                 BackupCBF(std::shared_ptr<MobileManipulator::RobotData> robot_data, std::shared_ptr<MobileManipulator::RobotData> thread_robot_data, const double dt);

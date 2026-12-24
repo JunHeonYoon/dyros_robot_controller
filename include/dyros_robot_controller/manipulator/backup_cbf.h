@@ -41,24 +41,6 @@ namespace drc
         };
 
         /**
-         * @brief Parameters of the backup CBF (parameter file).
-         */
-        struct BackupCBFParam
-        {
-            int N = 0;                           // number of backup time instances: N_max of MULTI_RATE, N of SINGLE_RATE
-            double rho = 0.0;                    // radius of the reuse region R(x_r) of MULTI_RATE
-            std::vector<std::string> task_links; // links whose manipulability is constrained
-
-            // calibrated coefficients of the margins, each with one value for the
-            // [joint position, velocity, manipulability, self collision, base position] constraints
-            VectorXd c_disc;                     // eps_disc  = c_disc * Delta_s_max
-            VectorXd c_reuse_1;                  // eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2
-            VectorXd c_reuse_2;
-            VectorXd L_w;                        // |G * w| <= L_w * ||w||_2: a condition with h > 1.1 * L_w * w_bar * T_c is omitted
-            double v_ddot_max = 0.0;             // largest rate of the manipulator acceleration under a held torque
-        };
-
-        /**
          * @brief Status of the backup CBF and its last control update.
          */
         struct BackupCBFInfo
@@ -157,11 +139,19 @@ namespace drc
                 }
 
                 /**
-                 * @brief Load the parameter file. If it has no calibrated coefficients, or they were calibrated for another
-                 *        robot or parameter, the coefficients are calibrated (minutes) and written to the file.
-                 * @param yaml_path (std::string) Path to the parameter file.
+                 * @brief Set the parameters. A type of constraints whose coefficients are not valid is not applied, with a
+                 *        warning; so is the manipulability if task_links is empty.
+                 * @param param (BackupCBFParam) Parameters. N < 3, rho <= 0, a task link which is not a link of the robot, or
+                 *                               no type of constraints with valid coefficients throws std::invalid_argument.
                  */
-                void loadParam(const std::string& yaml_path);
+                void setParam(const BackupCBFParam& param);
+                /**
+                 * @brief Calibrate the coefficients of the margins on random states (minutes) and print the parameters.
+                 *        The parameters of this object are cleared: the returned ones are set with setParam.
+                 * @param param (BackupCBFParam) N, rho and task_links; its coefficients are not used.
+                 * @return (BackupCBFParam) param with the calibrated coefficients.
+                 */
+                BackupCBFParam calibrate(const BackupCBFParam& param);
                 /**
                  * @brief Set the desired task space acceleration for each link.
                  * @param link_xddot_desired (std::map<std::string, Vector6d>) Desired task space acceleration (6D twist) per links.
@@ -231,6 +221,33 @@ namespace drc
                     int v_base_size;
                 };
 
+                /**
+                 * @brief Types of constraints: the index of their coefficients.
+                 */
+                enum ConType
+                {
+                    JOINT_POSITION,
+                    JOINT_VELOCITY,
+                    MANIPULABILITY,
+                    SELF_COLLISION,
+                    BASE_POSITION,
+                    BASE_VELOCITY,
+                    NUM_CON_TYPE
+                };
+
+                /**
+                 * @brief Set N, rho and task_links of param and the coefficients of each type of constraints.
+                 * @param coeff (std::vector<BackupCBFCoeff>) Coefficients in the order of ConType, for the types of the robot.
+                 */
+                void setParam(const BackupCBFParam& param, const std::vector<BackupCBFCoeff>& coeff);
+                /**
+                 * @brief Calibrate the coefficients of each type of constraints and print the parameters.
+                 * @param num_con_type (int) Number of the types of constraints of the robot.
+                 * @return (std::vector<BackupCBFCoeff>) Coefficients in the order of ConType.
+                 */
+                std::vector<BackupCBFCoeff> calibrate(const BackupCBFParam& param, const int num_con_type);
+                /** @brief Compute the largest rate of the manipulator acceleration under a held torque on random states. */
+                double computeMaxAccelerationRate() const;
                 /** @brief Set the indices of the state for the sizes of the base pose and the base velocity. */
                 void setStateIndex(const int p_base_size, const int v_base_size);
                 /** @brief Update x_ and the model used by the next control update from the robot data. */
@@ -300,8 +317,6 @@ namespace drc
                 bool computeConditions(const RolloutData& D, const double t);
                 /** @brief Control update of Algorithm 1 at time t and state x_. */
                 bool controlUpdate(const double t, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
-                /** @brief Calibrate c_disc, c_reuse_1, c_reuse_2, L_w and v_ddot_max on random states. */
-                void calibrate();
 
                 /** @brief Set the type and its margins, which discards the rollout data. */
                 void setType(const BackupCBFType type);
@@ -315,15 +330,19 @@ namespace drc
                 double dt_;                                                 // control time step size
                 StateIndex x_index_;                                        // indices of the state x = (p, v)
                 VectorXd x_lb_, x_ub_;                                      // limits of the state
+                VectorXd con_lb_, con_ub_;                                  // x_lb_ and x_ub_, infinite for a type of constraints which is not applied
                 VectorXd v_dot_lim_;                                        // limits of the acceleration
 
-                BackupCBFParam param_;
+                BackupCBFParam param_;                      // N, rho and the task links of the applied manipulability constraint
+                VectorXd c_disc_, c_reuse_1_, c_reuse_2_, L_w_; // coefficients of each type of constraints (ConType)
+                bool self_collision_ = true;                // the self collision constraint is applied
+                double v_ddot_max_ = 0.0;                   // largest rate of the manipulator acceleration under a held torque
                 BackupCBFType type_ = BackupCBFType::MULTI_RATE;
                 double T_ = 0.0;                            // backup horizon
                 double T_c_ = 0.0;                          // control period, measured in SINGLE_RATE
                 double Delta_s_max_ = 0.0;                  // largest distance between two backup time instances
-                VectorXi con_type_;                         // constraint i before the self collision -> index in c_disc, c_reuse_1 and c_reuse_2
-                int getConType(const int i) const { return i < con_type_.size() ? con_type_(i) : 3; }
+                VectorXi con_type_;                         // constraint i before the self collision -> ConType
+                int getConType(const int i) const { return i < con_type_.size() ? con_type_(i) : static_cast<int>(SELF_COLLISION); }
                 VectorXd eps_disc_;                         // discretization margins, one value for each type of constraints
 
                 std::map<std::string, Vector6d> link_xddot_desired_; // desired task acceleration per links

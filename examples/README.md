@@ -112,7 +112,7 @@ The **FR3 XLS** (`fr3_xls`), **FR3 PCV** (`fr3_pcv`) and **Dual FR3 Husky** (`du
 | `3` | **Gravity Compensation W QPID** | Uses the whole-body QP-based inverse dynamics solver in the gravity compensation workflow. |
 | `4` | **Backup CBF** | Moves the end-effector to a target pose with the QP-based inverse dynamics solver filtered by the backup CBF. |
 
-The backup CBF reads `backup_cbf_param.yaml` in the directory of the robot (`robots/<robot_name>`). The file holds `N`, `rho`, the task links and the calibrated coefficients of its margins. If the coefficients are missing, or were calibrated for another robot or parameter, they are calibrated when the example starts, which takes minutes, and written to the file.
+The parameters of the backup CBF (`N`, `rho`, the task links and the calibrated coefficients of its margins) are set in the constructor of each example with `setBackupCBFParam`. For another robot, `N`, `rho` or task links, `calibrateBackupCBFParam` calibrates the coefficients, which takes minutes, and prints them.
 
 ---
 

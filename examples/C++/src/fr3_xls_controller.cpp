@@ -140,9 +140,20 @@ FR3XLSController::FR3XLSController(const double dt)
     robot_controller_->setQPIKGain(qpik_tracking_, qpik_vel_damping_, qpik_acc_damping_);
     robot_controller_->setQPIDGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
 
-    // Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
-    // calibrated at the first load (minutes) and written to the file.
-    robot_controller_->loadBackupCBFParam(packages + "/backup_cbf_param.yaml");
+    // Backup CBF: N, rho, the task links and the coefficients of its margins, which calibrateBackupCBFParam printed for
+    // this robot with N, rho and the task links
+    drc::MobileManipulator::BackupCBFParam backup_cbf_param;
+    backup_cbf_param.N              = 28;
+    backup_cbf_param.rho            = 0.858627;
+    backup_cbf_param.task_links     = {"fr3_hand_tcp"};
+    //                                 c_disc,          c_reuse_1,      c_reuse_2,     L_w
+    backup_cbf_param.joint_position = {0.0,             0.007333315494, 0.05499986621, 0.5258972109};
+    backup_cbf_param.joint_velocity = {0.0,             0.0,            0.0,           1.0};
+    backup_cbf_param.manipulability = {0.0001510248086, 0.03814133106,  0.286059983,   0.05180433572};
+    backup_cbf_param.self_collision = {0.003435605436,  0.1210235414,   0.9076765601,  0.3578208787};
+    backup_cbf_param.base_position  = {0.01160624862,   0.3408548039,   2.556411029,   2.629262762};
+    backup_cbf_param.base_velocity  = {0.0,             0.0,            0.0,           1.0};
+    robot_controller_->setBackupCBFParam(backup_cbf_param);
     robot_controller_->setBackupCBFGain(qpid_tracking_, qpid_vel_damping_, qpid_acc_damping_);
 
 

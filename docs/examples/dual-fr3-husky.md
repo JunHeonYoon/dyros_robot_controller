@@ -47,4 +47,4 @@ cd examples/C++/build
 | `examples/C++/src/dual_fr3_husky_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/dual_fr3_husky_controller.hpp` | C++ controller declaration |
 | `examples/python/dual_fr3_husky_controller.py` | Python controller implementation |
-| `examples/robots/dual_fr3_husky` | Combined mobile manipulator assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |
+| `examples/robots/dual_fr3_husky` | Combined mobile manipulator assets |

@@ -65,4 +65,4 @@ The wheels of the example are velocity-controlled: in the QPID mode the example 
 | `examples/C++/src/fr3_xls_controller.cpp` | C++ controller implementation |
 | `examples/C++/include/fr3_xls_controller.hpp` | C++ controller declaration |
 | `examples/python/fr3_xls_controller.py` | Python controller implementation |
-| `examples/robots/fr3_xls` | Combined mobile manipulator assets and the backup CBF parameter file (`backup_cbf_param.yaml`) |
+| `examples/robots/fr3_xls` | Combined mobile manipulator assets |

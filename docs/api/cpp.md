@@ -344,12 +344,21 @@ Same pattern as HQPIK but at torque level.
 
 ### Backup CBF
 
-For the formulation and the parameter file see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
+For the formulation and the parameters see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
 
 ```cpp
-// Once. The parameter file holds N, rho and the task links; the coefficients of the margins are
-// calibrated at the first load (minutes) and written to the file.
-robot_ctrl->loadBackupCBFParam("path/to/backup_cbf_param.yaml");
+// Once per robot, N, rho and the task links: calibrate the coefficients of the margins (minutes).
+// The calibrated parameters are printed and returned; they are not set.
+drc::Manipulator::BackupCBFParam param;
+param.N          = 28;
+param.rho        = 0.86;
+param.task_links = {"fr3_link8"};
+param = robot_ctrl->calibrateBackupCBFParam(param);
+
+// Once, with the calibrated parameters
+param.joint_position = {0.0, 0.0073, 0.055, 0.53};  // c_disc, c_reuse_1, c_reuse_2, L_w
+// ... joint_velocity, manipulability, self_collision
+robot_ctrl->setBackupCBFParam(param);
 robot_ctrl->setBackupCBFGain(w_tracking, w_vel, w_acc);  // weights of its QP, as setQPIDGain
 robot_ctrl->setBackupCBFThread(cpu, realtime);           // optional: CPU and SCHED_FIFO of its thread
 
@@ -619,7 +628,9 @@ The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain`, `setHQPIDGa
 Same calls as the [manipulator](#backup-cbf); the outputs are the wheel accelerations and the manipulator torques.
 
 ```cpp
-robot_ctrl->loadBackupCBFParam("path/to/backup_cbf_param.yaml");
+drc::MobileManipulator::BackupCBFParam param;            // with base_position and base_velocity
+// ... N, rho, task_links and the calibrated coefficients
+robot_ctrl->setBackupCBFParam(param);
 robot_ctrl->setBackupCBFGain(w_tracking, w_vel, w_acc);  // w_vel, w_acc: mani_dof + 3 entries
 
 bool ok = robot_ctrl->BackupCBFCubic(link_task_data, duration,

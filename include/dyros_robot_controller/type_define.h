@@ -16,6 +16,7 @@
 // limitations under the License.
 
 #pragma once
+#include <string>
 #include <vector>
 #include <Eigen/Dense>
 #include "math_type_define.h"
@@ -101,6 +102,37 @@ namespace drc
             double ki = 0.0;            // Integral gain on the position error
             double inertia_floor = 0.0; // Lower bound on the inertia that scales K_r
             double reset_error = 0.0;   // Position error [rad] beyond which the nominal state is reset (0: never)
+        };
+
+        /**
+         * @brief Coefficients of the margins of the backup CBF for one type of constraints.
+         *
+         * They are calibrated by RobotController::calibrateBackupCBFParam. They are valid if they are finite,
+         * c_disc, c_reuse_1 and c_reuse_2 are not negative and L_w is positive; a type of constraints whose
+         * coefficients are not valid, such as the initial zeros, is not applied.
+         */
+        struct BackupCBFCoeff
+        {
+            double c_disc = 0.0;    // eps_disc  = c_disc * Delta_s_max
+            double c_reuse_1 = 0.0; // eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2
+            double c_reuse_2 = 0.0;
+            double L_w = 0.0;       // |G * w| <= L_w * ||w||_2: a condition with h > 1.1 * L_w * w_bar * T_c is omitted
+        };
+
+        /**
+         * @brief Parameters of the backup CBF for manipulators.
+         */
+        struct BackupCBFParam
+        {
+            int N = 0;                           // Number of backup time instances: N_max of MULTI_RATE, N of SINGLE_RATE
+            double rho = 0.0;                    // Radius of the reuse region R(x_r) of MULTI_RATE
+            std::vector<std::string> task_links; // Links whose manipulability is constrained
+
+            // calibrated coefficients of the margins of each type of constraints
+            BackupCBFCoeff joint_position;       // Joint position limits
+            BackupCBFCoeff joint_velocity;       // Joint velocity limits
+            BackupCBFCoeff manipulability;       // Manipulability of the task links
+            BackupCBFCoeff self_collision;       // Self collision
         };
 
         /**
@@ -205,6 +237,16 @@ namespace drc
     namespace MobileManipulator
     {
         using Manipulator::NRICParam;
+        using Manipulator::BackupCBFCoeff;
+
+        /**
+         * @brief Parameters of the backup CBF for mobile manipulators.
+         */
+        struct BackupCBFParam : Manipulator::BackupCBFParam
+        {
+            BackupCBFCoeff base_position;        // Base position limits (virtual joints of the URDF)
+            BackupCBFCoeff base_velocity;        // Base velocity limits
+        };
 
         /**
          * @brief Index offsets used in unified joint state vectors.

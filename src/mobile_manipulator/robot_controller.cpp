@@ -1269,13 +1269,18 @@ namespace drc
         }
 
         // ================================ Backup CBF ================================
-        void RobotController::loadBackupCBFParam(const std::string& yaml_path)
+        void RobotController::setBackupCBFParam(const BackupCBFParam& param)
         {
             auto backup_cbf = std::make_unique<MobileManipulator::BackupCBF>(robot_data_, dt_);
-            backup_cbf->loadParam(yaml_path);
+            backup_cbf->setParam(param);
             if(backup_cbf_w_vel_damping_.size() > 0) backup_cbf->setWeight(backup_cbf_w_tracking_, backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_);
             backup_cbf->setThread(backup_cbf_cpu_, backup_cbf_realtime_);
-            backup_cbf_ = std::move(backup_cbf); // the previous one stays if the parameters cannot be loaded
+            backup_cbf_ = std::move(backup_cbf); // the previous one stays if the parameters cannot be set
+        }
+
+        BackupCBFParam RobotController::calibrateBackupCBFParam(const BackupCBFParam& param)
+        {
+            return MobileManipulator::BackupCBF(robot_data_, dt_).calibrate(param);
         }
 
         void RobotController::setBackupCBFGain(const Vector6d& w_tracking,
@@ -1317,7 +1322,7 @@ namespace drc
                           << ") are not same as mobi_dof_(" << mobi_dof_ << ") and mani_dof_(" << mani_dof_ << ")" << std::endl;
                 return false;
             }
-            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call setBackupCBFParam first");
 
             const auto actuator_idx = robot_data_->getActuatorIndex();
             std::map<std::string, Vector6d> link_xddot_target;
@@ -1431,7 +1436,7 @@ namespace drc
 
         BackupCBFInfo RobotController::getBackupCBFInfo() const
         {
-            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+            if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call setBackupCBFParam first");
             return backup_cbf_->getInfo();
         }
 

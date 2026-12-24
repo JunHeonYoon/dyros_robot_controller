@@ -20,7 +20,7 @@ import os
 import numpy as np
 from typing import Dict
 from pynput import keyboard  # Non-blocking, global keyboard listener
-from drc import TaskSpaceData, BackupCBFType
+from drc import TaskSpaceData, BackupCBFType, BackupCBFParam, BackupCBFCoeff
 from drc.mobile_manipulator.robot_data import RobotData
 from drc.mobile_manipulator.robot_controller import RobotController
 from drc import KinematicParam, DriveType, JointIndex, ActuatorIndex
@@ -173,9 +173,16 @@ class FR3XLSController:
                                             w_vel_damping=self.qpid_vel_damping,
                                             w_acc_damping=self.qpid_acc_damping)
 
-        # Backup CBF: the parameter file holds N, rho and the task links. The coefficients of its margins are
-        # calibrated at the first load (minutes) and written to the file.
-        self.robot_controller.load_backup_CBF_param(os.path.join(packages_path, "backup_cbf_param.yaml"))
+        # Backup CBF: N, rho, the task links and the coefficients of its margins, which calibrate_backup_CBF_param printed
+        # for this robot with N, rho and the task links
+        self.robot_controller.set_backup_CBF_param(BackupCBFParam(
+            N=28, rho=0.858627, task_links=["fr3_hand_tcp"],
+            joint_position=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.007333315494, c_reuse_2=0.05499986621, L_w=0.5258972109),
+            joint_velocity=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.0, c_reuse_2=0.0, L_w=1.0),
+            manipulability=BackupCBFCoeff(c_disc=0.0001510248086, c_reuse_1=0.03814133106, c_reuse_2=0.286059983, L_w=0.05180433572),
+            self_collision=BackupCBFCoeff(c_disc=0.003435605436, c_reuse_1=0.1210235414, c_reuse_2=0.9076765601, L_w=0.3578208787),
+            base_position=BackupCBFCoeff(c_disc=0.01160624862, c_reuse_1=0.3408548039, c_reuse_2=2.556411029, L_w=2.629262762),
+            base_velocity=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.0, c_reuse_2=0.0, L_w=1.0)))
         self.robot_controller.set_backup_CBF_gain(w_tracking=self.qpid_tracking,
                                                   w_vel_damping=self.qpid_vel_damping,
                                                   w_acc_damping=self.qpid_acc_damping)

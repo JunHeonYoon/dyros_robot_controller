@@ -255,14 +255,23 @@ A solver that is not built in is replaced by an available one; `get_qp_solver()`
 
 ### Backup CBF
 
-For the formulation and the parameter file see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
+For the formulation and the parameters see [Backup CBF](../concepts/qp-and-hqp.md#backup-cbf).
 
 ```python
-from drc.type_define import BackupCBFType
+from drc.type_define import BackupCBFType, BackupCBFParam, BackupCBFCoeff
 
-# Once. The coefficients of the margins are calibrated at the first load (minutes) and written to the file.
+# Once per robot, N, rho and the task links: calibrate the coefficients of the margins (minutes).
+# The calibrated parameters are printed and returned; they are not set.
+param = robot_ctrl.calibrate_backup_CBF_param(BackupCBFParam(N=28, rho=0.86, task_links=["fr3_link8"]))
+
+# Once, with the calibrated parameters
+param = BackupCBFParam(
+    N=28, rho=0.86, task_links=["fr3_link8"],
+    joint_position=BackupCBFCoeff(c_disc=0.0, c_reuse_1=0.0073, c_reuse_2=0.055, L_w=0.53),
+    # ... joint_velocity, manipulability, self_collision
+)
 dof = robot_data.get_dof()
-robot_ctrl.load_backup_CBF_param("path/to/backup_cbf_param.yaml")
+robot_ctrl.set_backup_CBF_param(param)
 robot_ctrl.set_backup_CBF_gain(
     w_tracking    = np.array([100.0] * 6),
     w_vel_damping = np.ones(dof) * 0.01,
@@ -563,7 +572,7 @@ ok, qddot_mobile, tau_mani = moma_ctrl.HQPID_cubic(hierarchy, duration=3.0)
 #### Backup CBF
 
 ```python
-moma_ctrl.load_backup_CBF_param("path/to/backup_cbf_param.yaml")
+moma_ctrl.set_backup_CBF_param(param)  # BackupCBFParam with base_position and base_velocity
 moma_ctrl.set_backup_CBF_gain(
     w_tracking    = np.array([100.0] * 6),
     w_vel_damping = np.ones(mani_dof + 3) * 0.01,

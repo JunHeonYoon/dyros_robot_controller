@@ -18,7 +18,7 @@
 import numpy as np
 import dyros_robot_controller_cpp_wrapper as drc_cpp
 from .robot_data import RobotData
-from drc import TaskSpaceData, QPSolverType, BackupCBFType
+from drc import TaskSpaceData, QPSolverType, BackupCBFType, BackupCBFParam
 
 
 def _as_vector(value, name: str, size: int) -> np.ndarray:
@@ -761,14 +761,26 @@ class RobotController(drc_cpp.ManipulatorRobotController):
         """
         return super().HQPIDCubic(_as_task_hierarchy(task_hierarchy), duration)
 
-    def load_backup_CBF_param(self, yaml_path: str):
+    def set_backup_CBF_param(self, param: BackupCBFParam):
         """
-        Load the backup CBF parameter file and build the backup CBF. If the file has no calibrated coefficients, or they were calibrated for another robot or parameter, the coefficients are calibrated (minutes) and written to the file.
+        Set the parameters of the backup CBF and build it. A type of constraints whose coefficients are not valid is not applied, with a warning; so is the manipulability if task_links is empty.
 
         Parameters:
-            yaml_path : (str) Path to the parameter file.
+            param : (BackupCBFParam) N, rho, task_links and the coefficients calibrated by calibrate_backup_CBF_param. N < 3, rho <= 0, a task link which is not a link of the robot, or no type of constraints with valid coefficients raises an error and the previous backup CBF stays.
         """
-        super().loadBackupCBFParam(str(yaml_path))
+        super().setBackupCBFParam(param.cpp(mobile_manipulator=False))
+
+    def calibrate_backup_CBF_param(self, param: BackupCBFParam) -> BackupCBFParam:
+        """
+        Calibrate the coefficients of the backup CBF on random states, which takes minutes. The calibrated parameters are printed and returned; they are not set.
+
+        Parameters:
+            param : (BackupCBFParam) N, rho and task_links; its coefficients are not used.
+
+        Returns:
+            (BackupCBFParam) param with the calibrated coefficients.
+        """
+        return BackupCBFParam.from_cpp(super().calibrateBackupCBFParam(param.cpp(mobile_manipulator=False)))
 
     def set_backup_CBF_gain(self,
                             *,

@@ -25,7 +25,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
+#include <iomanip>
+#include <iostream>
 #include <limits>
 #include <random>
 #include <sstream>
@@ -43,6 +44,23 @@ namespace drc
                 const std::string urdf_source = robot_data.getURDFPath();
                 const bool use_xml = urdf_source.find("<robot") != std::string::npos;
                 return std::make_shared<RobotData>(robot_data.getDt(), urdf_source, robot_data.getSRDFPath(), robot_data.getPackagePath(), use_xml);
+            }
+
+            // names of the types of constraints, in the order of BackupCBF::ConType
+            const char* const con_type_names[] = {"joint_position", "joint_velocity", "manipulability", "self_collision", "base_position", "base_velocity"};
+
+            // number as a text which is read as a floating-point number
+            std::string toText(const double value)
+            {
+                std::ostringstream text;
+                text << std::setprecision(10) << value;
+                return text.str().find_first_of(".en") == std::string::npos ? text.str() + ".0" : text.str();
+            }
+
+            std::string toText(const BackupCBFCoeff& coeff)
+            {
+                return "{c_disc: " + toText(coeff.c_disc) + ", c_reuse_1: " + toText(coeff.c_reuse_1) + ", c_reuse_2: " + toText(coeff.c_reuse_2)
+                       + ", L_w: " + toText(coeff.L_w) + "}";
             }
         } // namespace
 
@@ -168,50 +186,58 @@ namespace drc
         }
 
         // ================================ Parameters ================================
-        void BackupCBF::loadParam(const std::string& yaml_path)
+        void BackupCBF::setParam(const BackupCBFParam& param)
         {
-            // "key: value" and "key: [value, value]" lines
-            std::ifstream file_in(yaml_path);
-            if (!file_in) throw std::invalid_argument("BackupCBF: cannot open the parameter file " + yaml_path);
-            std::vector<std::string> lines;
-            std::map<std::string, std::vector<std::string>> values;
-            std::map<std::string, size_t> key_line;
-            for (std::string line; std::getline(file_in, line);)
-            {
-                lines.push_back(line);
-                line = line.substr(0, line.find('#'));
-                std::replace_if(line.begin(), line.end(), [](const char c) { return c == '[' || c == ']' || c == ',' || c == '"' || c == '\''; }, ' ');
-                std::istringstream words(line);
-                std::string key, value;
-                if (!(words >> key) || key.back() != ':') continue;
-                key.pop_back();
-                if (key_line.count(key)) throw std::invalid_argument("BackupCBF: " + key + " is given more than once in " + yaml_path);
-                key_line[key] = lines.size() - 1;
-                while (words >> value) values[key].push_back(value);
-            }
-            auto numbers = [&](const std::string& key)
-            {
-                VectorXd number(values[key].size());
-                for (int i = 0; i < number.size(); ++i) number(i) = std::stod(values[key][i]);
-                return number;
-            };
-            if (values["N"].empty() || values["rho"].empty() || values["task_links"].empty())
-                throw std::invalid_argument("BackupCBF: N, rho and task_links are required in " + yaml_path);
-            if (numbers("N")(0) < 3.0 || numbers("rho")(0) <= 0.0) throw std::invalid_argument("BackupCBF: N >= 3 and rho > 0 are required");
-            for (const std::string& link : values["task_links"])
+            setParam(param, {param.joint_position, param.joint_velocity, param.manipulability, param.self_collision});
+        }
+
+        void BackupCBF::setParam(const BackupCBFParam& param, const std::vector<BackupCBFCoeff>& coeff)
+        {
+            if (param.N < 3)
+                throw std::invalid_argument("BackupCBF: N is " + std::to_string(param.N) + ", but the number of backup time instances must be 3 or more");
+            if (!(param.rho > 0.0) || !std::isfinite(param.rho))
+                throw std::invalid_argument("BackupCBF: rho is " + toText(param.rho) + ", but the radius of the reuse region must be positive and finite");
+            for (const std::string& link : param.task_links)
                 if (!robot_data_->hasLinkFrame(link)) throw std::invalid_argument("BackupCBF: task link " + link + " is not a link of the robot");
             if (!x_ub_.segment(x_index_.v_start, x_index_.v_size).allFinite() || !v_dot_lim_.allFinite() || v_dot_lim_.minCoeff() <= 0.0)
                 throw std::invalid_argument("BackupCBF: finite velocity limits and finite positive acceleration limits are required");
+
+            // a type of constraints is applied if its coefficients are valid
+            const std::string valid = "they must be finite, c_disc, c_reuse_1 and c_reuse_2 not negative and L_w positive";
+            std::vector<bool> applied(NUM_CON_TYPE, false);
+            std::string not_valid;
+            for (size_t type = 0; type < coeff.size(); ++type)
+            {
+                if (type == MANIPULABILITY && param.task_links.empty())
+                {
+                    std::cerr << "[BackupCBF] Warning: task_links is empty: the manipulability constraint is not applied." << std::endl;
+                    continue;
+                }
+                const BackupCBFCoeff& c = coeff[type];
+                applied[type] = std::isfinite(c.c_disc) && std::isfinite(c.c_reuse_1) && std::isfinite(c.c_reuse_2) && std::isfinite(c.L_w)
+                                && c.c_disc >= 0.0 && c.c_reuse_1 >= 0.0 && c.c_reuse_2 >= 0.0 && c.L_w > 0.0;
+                if (applied[type]) continue;
+                not_valid += std::string(not_valid.empty() ? "" : ", ") + con_type_names[type] + " " + toText(c);
+                std::cerr << "[BackupCBF] Warning: the coefficients of " << con_type_names[type] << " are " << toText(c) << ", but " << valid
+                          << ": the " << con_type_names[type] << " constraint is not applied. Calibrate them with calibrateBackupCBFParam." << std::endl;
+            }
+            if (std::find(applied.begin(), applied.end(), true) == applied.end())
+                throw std::invalid_argument("BackupCBF: no type of constraints has valid coefficients (" + not_valid + "), but " + valid
+                                            + ". Calibrate them with calibrateBackupCBFParam.");
+
             stopThread();
-            param_.N = static_cast<int>(numbers("N")(0));
-            param_.rho = numbers("rho")(0);
-            param_.task_links = values["task_links"];
-            param_.c_disc = numbers("c_disc");
-            param_.c_reuse_1 = numbers("c_reuse_1");
-            param_.c_reuse_2 = numbers("c_reuse_2");
-            param_.L_w = numbers("L_w");
-            const VectorXd v_ddot_max = numbers("v_ddot_max");
-            if (v_ddot_max.size() == 1) param_.v_ddot_max = v_ddot_max(0);
+            param_ = param;
+            if (!applied[MANIPULABILITY]) param_.task_links.clear();
+            self_collision_ = applied[SELF_COLLISION];
+            c_disc_ = c_reuse_1_ = c_reuse_2_ = L_w_ = VectorXd::Zero(NUM_CON_TYPE);
+            for (size_t type = 0; type < coeff.size(); ++type)
+            {
+                if (!applied[type]) continue;
+                c_disc_(type)    = coeff[type].c_disc;
+                c_reuse_1_(type) = coeff[type].c_reuse_1;
+                c_reuse_2_(type) = coeff[type].c_reuse_2;
+                L_w_(type)       = coeff[type].L_w;
+            }
 
             // T = 1.1 * T_min: at T_min the backup flow from every velocity within the limits is in the backup set, ||v|| <= 1e-3
             auto in_backup_set = [&](const double t)
@@ -225,46 +251,55 @@ namespace drc
             for (int k = 0; k < 60; ++k) (in_backup_set(0.5 * (T_lb + T_min)) ? T_min : T_lb) = 0.5 * (T_lb + T_min);
             T_ = 1.1 * T_min;
 
-            // constraint i -> joint position 0, velocity 1, manipulability 2, self collision 3, base position 4
+            // type of the constraint i before the self collision; the limits of a type which is not applied are infinite
             const int n_x = x_index_.x_size, n_links = static_cast<int>(param_.task_links.size());
-            const VectorXd x_mid = (x_lb_ + x_ub_).unaryExpr([](const double x) { return std::isfinite(x) ? 0.5 * x : 0.0; });
-            con_type_.setConstant(2 * n_x + n_links, 2);
+            con_type_.setConstant(2 * n_x + n_links, MANIPULABILITY);
+            con_lb_ = x_lb_;
+            con_ub_ = x_ub_;
             for (int i = 0; i < 2 * n_x; ++i)
             {
                 const int k = i % n_x;   // index in x
-                con_type_(i) = k >= x_index_.v_start ? 1 : (k >= x_index_.p_start + x_index_.p_base_start ? 4 : 0);
+                const bool velocity = k >= x_index_.v_start;
+                const int k_part = k - (velocity ? x_index_.v_start : x_index_.p_start);   // index in p or in v
+                const int base_start = velocity ? x_index_.v_base_start : x_index_.p_base_start;
+                const int base_size = velocity ? x_index_.v_base_size : x_index_.p_base_size;
+                const bool base = k_part >= base_start && k_part < base_start + base_size;
+                con_type_(i) = velocity ? (base ? BASE_VELOCITY : JOINT_VELOCITY) : (base ? BASE_POSITION : JOINT_POSITION);
+                if (applied[con_type_(i)]) continue;
+                con_lb_(k) = -std::numeric_limits<double>::infinity();
+                con_ub_(k) = std::numeric_limits<double>::infinity();
             }
             x_.setZero(n_x);
-
-            // what the coefficients are calibrated for: rho, T, kappa, s_bar_R and the sum of the constraints at the middle of the limits
-            VectorXd h, calibrated_for(5);
-            MatrixXd dh_dx;
-            computeConstraint(*robot_data_, x_mid, true, h, dh_dx);
-            calibrated_for << param_.rho, T_, kappa, computeDistanceBound(x_ub_.segment(x_index_.v_start, x_index_.v_size)).tail(1), h.array().isFinite().select(h, 0.0).sum();
-            const VectorXd previous = numbers("calibrated_for");
-            if (param_.c_disc.size() != 5 || param_.c_reuse_1.size() != 5 || param_.c_reuse_2.size() != 5 || param_.L_w.size() != 5
-                || v_ddot_max.size() != 1 || previous.size() != 5 || ((previous - calibrated_for).array().abs() > 1e-6 * calibrated_for.array().abs()).any())
-            {
-                if (!std::ofstream(yaml_path, std::ios::app)) throw std::runtime_error("BackupCBF: cannot write the parameter file " + yaml_path);
-                std::cout << "[BackupCBF] calibrating c_disc, c_reuse_1, c_reuse_2, L_w and v_ddot_max (minutes) ..." << std::endl;
-                calibrate();
-                const std::map<std::string, VectorXd> result = {{"c_disc", param_.c_disc}, {"c_reuse_1", param_.c_reuse_1},
-                                                                {"c_reuse_2", param_.c_reuse_2}, {"L_w", param_.L_w},
-                                                                {"v_ddot_max", VectorXd::Constant(1, param_.v_ddot_max)},
-                                                                {"calibrated_for", calibrated_for}};
-                for (const auto& [key, value] : result)
-                {
-                    std::ostringstream text;
-                    text << key << ": " << value.transpose().format(Eigen::IOFormat(10, Eigen::DontAlignCols, ", ", "", "", "", "[", "]"));
-                    if (key_line.count(key)) lines[key_line[key]] = text.str();
-                    else lines.push_back(text.str());
-                }
-                std::ofstream file_out(yaml_path);
-                for (const std::string& line : lines) file_out << line << "\n";
-                if (!file_out) throw std::runtime_error("BackupCBF: cannot write the parameter file " + yaml_path);
-                std::cout << "[BackupCBF] calibrated coefficients written to " << yaml_path << std::endl;
-            }
+            v_ddot_max_ = computeMaxAccelerationRate();
             setType(BackupCBFType::MULTI_RATE);
+        }
+
+        double BackupCBF::computeMaxAccelerationRate() const
+        {
+            // the change of the manipulator acceleration over one time step under the held torque, for the acceleration of the
+            // backup policy and for an acceleration at its limits
+            const int p_mani = x_index_.p_start + x_index_.mani_start, v_mani = x_index_.v_start + x_index_.mani_start, mani_size = x_index_.mani_size;
+            std::mt19937 generator(1209001);
+            std::uniform_real_distribution<double> uniform(0.0, 1.0);
+            double v_ddot_max = 0.0;
+            for (int sample = 0; sample < 24000; ++sample)
+            {
+                VectorXd x(x_index_.x_size);
+                for (int i = 0; i < x.size(); ++i)
+                {
+                    const double lb = std::isfinite(x_lb_(i)) ? x_lb_(i) : -M_PI, ub = std::isfinite(x_ub_(i)) ? x_ub_(i) : M_PI;
+                    x(i) = lb + uniform(generator) * (ub - lb);
+                }
+                const VectorXd q = x.segment(p_mani, mani_size), qdot = x.segment(v_mani, mani_size);
+                VectorXd qddot = backupAcceleration(x.segment(x_index_.v_start, x_index_.v_size)).segment(x_index_.mani_start, mani_size);
+                if (sample % 2 == 1)
+                    for (int i = 0; i < mani_size; ++i) qddot(i) = (uniform(generator) < 0.5 ? -1.0 : 1.0) * v_dot_lim_(x_index_.mani_start + i);
+                const VectorXd torque = thread_robot_data_->computeMassMatrix(q) * qddot + thread_robot_data_->computeNonlinearEffects(q, qdot);
+                const VectorXd qdot_next = qdot + dt_ * qddot, q_next = q + dt_ * qdot_next;
+                const VectorXd qddot_next = thread_robot_data_->computeMassMatrix(q_next).ldlt().solve(torque - thread_robot_data_->computeNonlinearEffects(q_next, qdot_next));
+                v_ddot_max = std::max(v_ddot_max, (qddot_next - qddot).norm() / dt_);
+            }
+            return v_ddot_max;
         }
 
         void BackupCBF::setType(const BackupCBFType type)
@@ -277,7 +312,7 @@ namespace drc
             const VectorXd s_bar_R = computeDistanceBound(x_ub_.segment(x_index_.v_start, x_index_.v_size));
             const int S = static_cast<int>(s_bar_R.size()) - 1;
             Delta_s_max_ = (type_ == BackupCBFType::MULTI_RATE ? s_bar_R(S) : S * s_bar_R(1)) / (param_.N - 1);
-            eps_disc_ = param_.c_disc * Delta_s_max_;
+            eps_disc_ = c_disc_ * Delta_s_max_;
             active_.N = candidate_.N = 0;
             qp_feasible_ = true;
             qp_success_ = false;
@@ -357,7 +392,7 @@ namespace drc
         // ================================ Control update ================================
         bool BackupCBF::getOptJoint(const BackupCBFType type, const double t, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque)
         {
-            if (param_.N == 0) throw std::logic_error("BackupCBF: loadParam must be called first");
+            if (param_.N == 0) throw std::logic_error("BackupCBF: setParam must be called first");
             const bool start = type != type_ || !thread_.joinable();
             if (start)
             {
@@ -452,7 +487,7 @@ namespace drc
             const VectorXd v_dot_b = backupAcceleration(x_.segment(x_index_.v_start, x_index_.v_size));
             // A condition is omitted if h exceeds 1.1 * L_w * w_bar * T_c, the largest change of h over the control period: w_bar bounds
             // ||w||_2 by the largest ||v_dot - v_dot_b|| which the QP admits plus the change of the acceleration under the held input
-            const double w_bar = 2.0 * v_dot_lim_.norm() + param_.v_ddot_max * T_c_;
+            const double w_bar = 2.0 * v_dot_lim_.norm() + v_ddot_max_ * T_c_;
             VectorXd Phi, x_b, h;
             MatrixXd Q, Q_inv, dh_dx;
             num_con_ = 0;
@@ -489,7 +524,7 @@ namespace drc
                 {
                     h = D.h[j] + D.G[j] * Q_inv_delta_x;
                     dh_dv = D.G[j].middleCols(x_index_.v_start, x_index_.v_size);
-                    margin += delta_x_.squaredNorm() * param_.c_reuse_2;
+                    margin += delta_x_.squaredNorm() * c_reuse_2_;
                 }
                 for (int i = 0; i < h.size(); ++i) h(i) -= margin(getConType(i));
                 if (j > j_bar && j_bar >= 0)
@@ -500,8 +535,8 @@ namespace drc
                         const int k = x_index_.v_start + i;   // index in x
                         const Vector4d flow = computeVelocityFlow(i, x_(k), D.tau(j) - age);
                         const int lb = k, ub = x_index_.x_size + k;
-                        h(lb) = flow(1) - x_lb_(k);
-                        h(ub) = x_ub_(k) - flow(1);
+                        h(lb) = flow(1) - con_lb_(k);
+                        h(ub) = con_ub_(k) - flow(1);
                         dh_dv(lb, i) = flow(3);
                         dh_dv(ub, i) = -flow(3);
                     }
@@ -518,12 +553,13 @@ namespace drc
                 for (int i = 0; i < h.size(); ++i)
                 {
                     // L_w is calibrated at the backup time instances after t; at tau_{j_bar} <= t the norm of the row can be larger
-                    const double L_w = j == j_bar ? std::max(param_.L_w(getConType(i)), dh_dv.row(i).norm()) : param_.L_w(getConType(i));
+                    const int type = getConType(i);
+                    const double L_w = j == j_bar ? std::max(L_w_(type), dh_dv.row(i).norm()) : L_w_(type);
                     if (h(i) > 1.1 * L_w * w_bar * T_c_) continue;
-                    const bool at_current_state = j == j_bar || (j_bar >= 0 && getConType(i) == 1);
+                    const bool at_current_state = j == j_bar || (j_bar >= 0 && (type == JOINT_VELOCITY || type == BASE_VELOCITY));
                     if (at_current_state) A_.row(num_con_) = dh_dv.row(i);
                     else A_.row(num_con_) = D.G[j].row(i) * Q_inv.middleCols(x_index_.v_start, x_index_.v_size);
-                    c_(num_con_) = at_current_state ? 0.0 : kappa * param_.c_reuse_1(getConType(i)) * delta_x_.norm();
+                    c_(num_con_) = at_current_state ? 0.0 : kappa * c_reuse_1_(type) * delta_x_.norm();
                     b_(num_con_) = A_.row(num_con_).dot(v_dot_b) - kappa * h(i);
                     ++num_con_;
                 }
@@ -599,13 +635,14 @@ namespace drc
         {
             const int n_x = x_index_.x_size, p_mani = x_index_.p_start + x_index_.mani_start, v_mani = x_index_.v_start + x_index_.mani_start;
             const VectorXd q = x.segment(p_mani, x_index_.mani_size), qdot = x.segment(v_mani, x_index_.mani_size);
-            const std::vector<PairDistResult> pairs = robot_data.computeAllPairDistances(q, qdot, with_grad, false, !with_grad).results;
+            std::vector<PairDistResult> pairs;
+            if (self_collision_) pairs = robot_data.computeAllPairDistances(q, qdot, with_grad, false, !with_grad).results;
             h.resize(con_type_.size() + pairs.size());
             dh_dx.setZero(h.size(), n_x);
 
             // limits of the joint position, base position and velocity
-            h.head(n_x) = x - x_lb_;
-            h.segment(n_x, n_x) = x_ub_ - x;
+            h.head(n_x) = x - con_lb_;
+            h.segment(n_x, n_x) = con_ub_ - x;
             dh_dx.topRows(n_x).setIdentity();
             dh_dx.middleRows(n_x, n_x) = -MatrixXd::Identity(n_x, n_x);
             int i = 2 * n_x;
@@ -721,15 +758,25 @@ namespace drc
         }
 
         // ================================ Calibration ================================
-        void BackupCBF::calibrate()
+        BackupCBFParam BackupCBF::calibrate(const BackupCBFParam& param)
         {
-            param_.c_disc = param_.c_reuse_1 = param_.c_reuse_2 = param_.L_w = VectorXd::Zero(5);
-            param_.v_ddot_max = 0.0;
-            setType(BackupCBFType::MULTI_RATE);
+            const std::vector<BackupCBFCoeff> coeff = calibrate(param, SELF_COLLISION + 1);
+            BackupCBFParam result = param;
+            result.joint_position = coeff[JOINT_POSITION];
+            result.joint_velocity = coeff[JOINT_VELOCITY];
+            result.manipulability = coeff[MANIPULABILITY];
+            result.self_collision = coeff[SELF_COLLISION];
+            return result;
+        }
+
+        std::vector<BackupCBFCoeff> BackupCBF::calibrate(const BackupCBFParam& param, const int num_con_type)
+        {
+            // every type of constraints is applied, with no margins
+            setParam(param, std::vector<BackupCBFCoeff>(num_con_type, BackupCBFCoeff{0.0, 0.0, 0.0, 1.0}));
+            std::cout << "[BackupCBF] calibrating the coefficients (minutes) ..." << std::endl;
             const int n_x = x_index_.x_size, n_seeds = 16;
             const int p_mani = x_index_.p_start + x_index_.mani_start, v_mani = x_index_.v_start + x_index_.mani_start, mani_size = x_index_.mani_size;
-            std::vector<VectorXd> c_disc(n_seeds, VectorXd::Zero(5)), L_G(n_seeds, VectorXd::Zero(5)), L_w(n_seeds, VectorXd::Zero(5));
-            VectorXd v_ddot_max = VectorXd::Zero(n_seeds);
+            std::vector<VectorXd> c_disc(n_seeds, VectorXd::Zero(NUM_CON_TYPE)), L_G(n_seeds, VectorXd::Zero(NUM_CON_TYPE)), L_w(n_seeds, VectorXd::Zero(NUM_CON_TYPE));
 
             auto measure = [&](const int seed, const std::shared_ptr<Manipulator::RobotData> robot_data)
             {
@@ -746,17 +793,6 @@ namespace drc
                     }
                     const VectorXd tau = computeBackupTimeSet(x_r);
                     const int N = static_cast<int>(tau.size());
-
-                    // v_ddot_max: the change of the manipulator acceleration over one time step under the held torque, for the
-                    // acceleration of the backup policy and for an acceleration at its limits
-                    const VectorXd q = x_r.segment(p_mani, mani_size), qdot = x_r.segment(v_mani, mani_size);
-                    VectorXd qddot = backupAcceleration(x_r.segment(x_index_.v_start, x_index_.v_size)).segment(x_index_.mani_start, mani_size);
-                    if (sample % 2 == 1)
-                        for (int i = 0; i < mani_size; ++i) qddot(i) = (uniform(generator) < 0.5 ? -1.0 : 1.0) * v_dot_lim_(x_index_.mani_start + i);
-                    const VectorXd torque = robot_data->computeMassMatrix(q) * qddot + robot_data->computeNonlinearEffects(q, qdot);
-                    const VectorXd qdot_next = qdot + dt_ * qddot, q_next = q + dt_ * qdot_next;
-                    const VectorXd qddot_next = robot_data->computeMassMatrix(q_next).ldlt().solve(torque - robot_data->computeNonlinearEffects(q_next, qdot_next));
-                    v_ddot_max(seed) = std::max(v_ddot_max(seed), (qddot_next - qddot).norm() / dt_);
 
                     // c_disc: the largest decrease of h between two backup time instances after a random time, per distance
                     const VectorXd s_R = computeDistanceBound((x_r.segment(x_index_.v_start, x_index_.v_size).cwiseAbs().array() + param_.rho).matrix().cwiseMin(x_ub_.segment(x_index_.v_start, x_index_.v_size)));
@@ -813,8 +849,9 @@ namespace drc
                         for (int i = 0; i < h.size(); ++i)
                         {
                             if (!std::isfinite(h(i)) || h(i) < 0.0) continue;
-                            L_w[seed](getConType(i)) = std::max(L_w[seed](getConType(i)), G_v.row(i).norm());
-                            if (getConType(i) == 1) continue;
+                            const int type = getConType(i);
+                            L_w[seed](type) = std::max(L_w[seed](type), G_v.row(i).norm());
+                            if (type == JOINT_VELOCITY || type == BASE_VELOCITY) continue;
                             MatrixXd dG;
                             if (i < n_con) dG = dG_dx[i];
                             else
@@ -824,7 +861,7 @@ namespace drc
                                 dG = dq_dx.transpose() * d2h_dq2 * dq_dx;
                                 dG.diagonal().segment(v_mani, mani_size) += dh_dx.row(i).segment(p_mani, mani_size).transpose().cwiseProduct(dQ_dv);
                             }
-                            double& L = L_G[seed](getConType(i));
+                            double& L = L_G[seed](type);
                             if (dG.norm() <= L) continue;   // ||dG||_2 <= ||dG||_F
                             const Eigen::SelfAdjointEigenSolver<MatrixXd> solver(dG * dG.transpose(), Eigen::EigenvaluesOnly);
                             L = std::max(L, std::sqrt(solver.eigenvalues().maxCoeff()));
@@ -838,17 +875,29 @@ namespace drc
 
             // c_disc, c_reuse_1 and c_reuse_2 are from 1.1 times the largest values. The joint position and the velocity need no
             // discretization margin, and the velocity no reuse margin.
-            VectorXd L_G_max = VectorXd::Zero(5);
+            VectorXd c_disc_max = VectorXd::Zero(NUM_CON_TYPE), L_G_max = VectorXd::Zero(NUM_CON_TYPE), L_w_max = VectorXd::Zero(NUM_CON_TYPE);
             for (int seed = 0; seed < n_seeds; ++seed)
             {
-                param_.c_disc = param_.c_disc.cwiseMax(1.1 * c_disc[seed]);
+                c_disc_max = c_disc_max.cwiseMax(1.1 * c_disc[seed]);
                 L_G_max = L_G_max.cwiseMax(1.1 * L_G[seed]);
-                param_.L_w = param_.L_w.cwiseMax(L_w[seed]);
+                L_w_max = L_w_max.cwiseMax(L_w[seed]);
             }
-            param_.v_ddot_max = v_ddot_max.maxCoeff();
-            param_.c_disc.head(2).setZero();
-            param_.c_reuse_1 = L_G_max / kappa;
-            param_.c_reuse_2 = L_G_max / 2.0;
+            c_disc_max(JOINT_POSITION) = c_disc_max(JOINT_VELOCITY) = c_disc_max(BASE_VELOCITY) = 0.0;
+            std::vector<BackupCBFCoeff> coeff(num_con_type);
+            for (int type = 0; type < num_con_type; ++type)
+                coeff[type] = BackupCBFCoeff{c_disc_max(type), L_G_max(type) / kappa, L_G_max(type) / 2.0, L_w_max(type)};
+
+            std::ostringstream text;
+            text << "backup_cbf:\n  N: " << param.N << "\n  rho: " << toText(param.rho) << "\n  task_links: [";
+            for (size_t i = 0; i < param.task_links.size(); ++i) text << (i > 0 ? ", " : "") << param.task_links[i];
+            text << "]\n";
+            for (int type = 0; type < num_con_type; ++type)
+                text << "  " << con_type_names[type] << ":\n    c_disc: " << toText(coeff[type].c_disc) << "\n    c_reuse_1: " << toText(coeff[type].c_reuse_1)
+                     << "\n    c_reuse_2: " << toText(coeff[type].c_reuse_2) << "\n    L_w: " << toText(coeff[type].L_w) << "\n";
+            std::cout << "[BackupCBF] calibrated parameters:\n" << text.str() << std::flush;
+
+            param_ = BackupCBFParam();   // the calibrated coefficients are not set
+            return coeff;
         }
     } // namespace Manipulator
 } // namespace drc
