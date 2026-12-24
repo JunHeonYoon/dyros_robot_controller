@@ -996,14 +996,10 @@ namespace drc
                 // ================================ NRIC ================================
                 /**
                  * @brief Set up the nonlinear robust internal-loop compensator of the arms (NRIC.h).
-                 * @param kr            (double) Gain of the auxiliary torque, per unit of the arm's inertia.
-                 * @param kp            (double) Proportional gain on the position error.
-                 * @param ki            (double) Integral gain on the position error.
-                 * @param inertia_floor (double) Lower bound on the inertia that scales K_r.
-                 * @param reset_error   (double) Position error [rad] beyond which the nominal state is reset.
+                 * @param param (NRICParam) Parameters; an invalid value throws std::invalid_argument and the previous
+                 *                          compensator stays.
                  */
-                void loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
-                                   const double reset_error);
+                void setNRICParam(const NRICParam& param);
                 /**
                  * @brief Reset the compensator's nominal state to the measured state of this control cycle.
                  */

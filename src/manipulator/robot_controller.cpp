@@ -1214,17 +1214,16 @@ namespace drc
             control_qdot_ = robot_data_->getJointVelocity();
         }
 
-        void RobotController::loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
-                                            const double reset_error)
+        void RobotController::setNRICParam(const NRICParam& param)
         {
-            nric_ = std::make_unique<Manipulator::NRIC>(robot_data_, dt_, kr, kp, ki, inertia_floor, reset_error);
+            nric_ = std::make_unique<Manipulator::NRIC>(robot_data_, dt_, param);
             nric_stepped_ = false;
             control_q_ = control_qdot_ = VectorXd::Constant(dof_, std::nan("")); // none yet
         }
 
         void RobotController::resetNRIC()
         {
-            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call setNRICParam first");
             prepareControlState();
             nric_->reset(measured_q_, measured_qdot_);
             // this cycle acts on the measured state, which the reset made the nominal state
@@ -1235,7 +1234,7 @@ namespace drc
 
         void RobotController::NRIC(const Eigen::Ref<const VectorXd>& tau_n, Eigen::Ref<Eigen::VectorXd> tau_out)
         {
-            if(!nric_) throw std::logic_error("RobotController::NRIC: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController::NRIC: call setNRICParam first");
             if(tau_n.size() != dof_ || tau_out.size() != dof_)
                 throw std::invalid_argument("RobotController::NRIC: sizes differ from dof");
             prepareControlState();
@@ -1247,13 +1246,13 @@ namespace drc
 
         const VectorXd& RobotController::getNRICNominalPosition() const
         {
-            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
             return nric_->nominalPosition();
         }
 
         const VectorXd& RobotController::getNRICNominalVelocity() const
         {
-            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
             return nric_->nominalVelocity();
         }
 

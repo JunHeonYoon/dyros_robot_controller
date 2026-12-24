@@ -634,7 +634,8 @@ bool ok = robot_ctrl->BackupCBFCubic(link_task_data, duration,
 The nonlinear robust internal-loop compensator of the arms is applied to the control input of each control cycle.
 
 ```cpp
-robot_ctrl->loadNRICParam(kr, kp, ki, inertia_floor, reset_error);  // once
+drc::MobileManipulator::NRICParam nric_param;  // kr, kp, ki, inertia_floor, reset_error; all zero until set
+robot_ctrl->setNRICParam(nric_param);          // once; an invalid value throws
 robot_ctrl->resetNRIC();  // nominal state = measured state of this control cycle
 
 // Every control cycle, after the control input is computed

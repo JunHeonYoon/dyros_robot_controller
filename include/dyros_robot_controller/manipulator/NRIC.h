@@ -38,14 +38,9 @@ namespace drc
                  * @brief Constructor.
                  * @param robot_data    (std::shared_ptr<RobotData>) The arm; its mass matrix sets the gain K_r.
                  * @param dt            (double) Control period [s].
-                 * @param kr            (double) Gain of the auxiliary torque, per unit of the arm's inertia.
-                 * @param kp            (double) Proportional gain on the position error.
-                 * @param ki            (double) Integral gain on the position error.
-                 * @param inertia_floor (double) Lower bound on the inertia that scales K_r.
-                 * @param reset_error   (double) Position error [rad] beyond which the nominal state is reset to the robot's.
+                 * @param param         (NRICParam) Parameters; an invalid value throws std::invalid_argument.
                  */
-                NRIC(std::shared_ptr<RobotData> robot_data, double dt, double kr, double kp, double ki,
-                     double inertia_floor, double reset_error = 0.05);
+                NRIC(std::shared_ptr<RobotData> robot_data, double dt, const NRICParam& param);
                 ~NRIC();
 
                 /** @brief Reset the nominal state to the robot's state, and K_r to the inertia there. */

@@ -1463,18 +1463,16 @@ namespace drc
             robot_data_->initBasePose(base_pose.translation()(0), base_pose.translation()(1), atan2(base_pose.linear()(1,0), base_pose.linear()(0,0)));
         }
 
-        void RobotController::loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
-                                            const double reset_error)
+        void RobotController::setNRICParam(const NRICParam& param)
         {
-            nric_ = std::make_unique<Manipulator::NRIC>(std::shared_ptr<Manipulator::RobotData>(robot_data_, &robot_data_->mani), dt_,
-                                                        kr, kp, ki, inertia_floor, reset_error);
+            nric_ = std::make_unique<Manipulator::NRIC>(std::shared_ptr<Manipulator::RobotData>(robot_data_, &robot_data_->mani), dt_, param);
             nric_stepped_ = false;
             control_q_mani_ = control_qdot_mani_ = VectorXd::Constant(mani_dof_, std::nan("")); // none yet
         }
 
         void RobotController::resetNRIC()
         {
-            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call setNRICParam first");
             prepareControlState();
             nric_->reset(measured_q_mani_, measured_qdot_mani_);
             // this cycle acts on the measured state, which the reset made the nominal state
@@ -1486,7 +1484,7 @@ namespace drc
         void RobotController::NRIC(const Eigen::Ref<const VectorXd>& tau_n, const Eigen::Ref<const VectorXd>& qddot_mobile,
                                    Eigen::Ref<Eigen::VectorXd> tau_out)
         {
-            if(!nric_) throw std::logic_error("RobotController::NRIC: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController::NRIC: call setNRICParam first");
             if(tau_n.size() != mani_dof_ || tau_out.size() != mani_dof_ || qddot_mobile.size() != mobi_dof_)
                 throw std::invalid_argument("RobotController::NRIC: sizes differ from mani_dof and mobi_dof");
             prepareControlState();
@@ -1509,13 +1507,13 @@ namespace drc
 
         const VectorXd& RobotController::getNRICNominalPosition() const
         {
-            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
             return nric_->nominalPosition();
         }
 
         const VectorXd& RobotController::getNRICNominalVelocity() const
         {
-            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
             return nric_->nominalVelocity();
         }
 

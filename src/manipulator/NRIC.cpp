@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <sstream>
 #include "dyros_robot_controller/manipulator/NRIC.h"
 #include <algorithm>
 #include <cmath>
@@ -25,11 +26,23 @@ namespace drc
 {
     namespace Manipulator
     {
-        NRIC::NRIC(std::shared_ptr<RobotData> robot_data, double dt, double kr, double kp,
-                   double ki, double inertia_floor, double reset_error)
-        : robot_data_(std::move(robot_data)), dt_(dt), kr_(kr), kp_(kp), ki_(ki),
-          inertia_floor_(inertia_floor), reset_error_(reset_error)
+        NRIC::NRIC(std::shared_ptr<RobotData> robot_data, double dt, const NRICParam& param)
+        : robot_data_(std::move(robot_data)), dt_(dt), kr_(param.kr), kp_(param.kp), ki_(param.ki),
+          inertia_floor_(param.inertia_floor), reset_error_(param.reset_error)
         {
+            std::ostringstream invalid;
+            auto check = [&](const char* name, const double value, const bool positive, const char* meaning)
+            {
+                if (std::isfinite(value) && (positive ? value > 0.0 : value >= 0.0)) return;
+                invalid << "\n  " << name << " = " << value << ": must be " << (positive ? "positive" : "zero or positive") << " (" << meaning << ")";
+            };
+            check("kr", param.kr, true, "gain of the auxiliary torque, per unit of the arm's inertia");
+            check("kp", param.kp, false, "proportional gain on the position error");
+            check("ki", param.ki, false, "integral gain on the position error");
+            check("inertia_floor", param.inertia_floor, false, "lower bound on the inertia that scales K_r");
+            check("reset_error", param.reset_error, false, "position error [rad] beyond which the nominal state is reset, 0: never");
+            if (!invalid.str().empty()) throw std::invalid_argument("NRIC: invalid parameters" + invalid.str());
+
             dof_ = robot_data_->getDof();
             Kr_ = Eigen::VectorXd::Zero(dof_);
             q_n_ = Eigen::VectorXd::Zero(dof_);

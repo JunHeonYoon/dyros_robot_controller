@@ -92,6 +92,18 @@ namespace drc
     namespace Manipulator
     {
         /**
+         * @brief Parameters of the nonlinear robust internal-loop compensator (NRIC).
+         */
+        struct NRICParam
+        {
+            double kr = 0.0;            // Gain of the auxiliary torque, per unit of the arm's inertia
+            double kp = 0.0;            // Proportional gain on the position error
+            double ki = 0.0;            // Integral gain on the position error
+            double inertia_floor = 0.0; // Lower bound on the inertia that scales K_r
+            double reset_error = 0.0;   // Position error [rad] beyond which the nominal state is reset (0: never)
+        };
+
+        /**
          * @brief Result of minimum distance computation between links.
          *
          * Used for self-collision avoidance or proximity monitoring.
@@ -192,6 +204,8 @@ namespace drc
 
     namespace MobileManipulator
     {
+        using Manipulator::NRICParam;
+
         /**
          * @brief Index offsets used in unified joint state vectors.
          *
