@@ -132,7 +132,7 @@ Vertices more than 0.3 m apart along \(n\) are left out, and so are the collisio
 
 ### Mobile manipulator
 
-For a mobile manipulator the variables are \([\eta;\, s]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base in the base frame. A component of the base velocity that the drive does not have, \(v_y\) of a differential drive, is not a variable. In addition to the constraints above, each component of the base velocity is limited: \(|v_x| \leq\) `max_lin_speed`, \(|v_y| \leq\) `max_lin_speed` and \(|\omega| \leq\) `max_ang_speed` of `KinematicParam`. The joint limits and the self-collision rows are those of the manipulator joints.
+For a mobile manipulator the variables are \([v;\, s]\) with \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base in the base frame. A component of the base velocity that the drive does not have, \(v_y\) of a differential drive, is not a variable. In addition to the constraints above, each component of the base velocity is limited: \(|v_x| \leq\) `max_lin_speed`, \(|v_y| \leq\) `max_lin_speed` and \(|\omega| \leq\) `max_ang_speed` of `KinematicParam`. The joint limits and the self-collision rows are those of the manipulator joints.
 
 The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries for every drive type, ordered \([\text{manipulator};\, v_x;\, v_y;\, \omega]\); the entry of a component that is not a variable is not used. The outputs are the wheel velocities, from the inverse kinematics of the base, and the manipulator joint velocities.
 
@@ -261,7 +261,7 @@ The constraints of QPID have no slack variables. When they cannot all be met, fo
 
 ### Mobile manipulator
 
-For a mobile manipulator the variables are \([\dot{\eta};\, \tau]\) with \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base (without the component that the drive does not have, as in QPIK), and the manipulator torques \(\tau\). The equality constraint holds the rows of the manipulator joints of the whole-body dynamics. The cost of the input change is on the base acceleration as well. In addition to the constraints above:
+For a mobile manipulator the variables are \([\dot{v};\, \tau]\) with \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base (without the component that the drive does not have, as in QPIK), and the manipulator torques \(\tau\). The equality constraint holds the rows of the manipulator joints of the whole-body dynamics. The cost of the input change is on the base acceleration as well. In addition to the constraints above:
 
 - the bounds limit the base acceleration by `max_lin_acc` and `max_ang_acc` of `KinematicParam`;
 - each component of the base velocity is limited by `max_lin_speed` (\(v_x\), \(v_y\)) and `max_ang_speed` (\(\omega\)) of `KinematicParam` (1st-order CBF);
