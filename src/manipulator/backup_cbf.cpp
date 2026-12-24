@@ -63,11 +63,17 @@ namespace drc
             if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, 0);
         }
 
-        void QPBackupCBF::getJoint(const Eigen::Ref<const VectorXd>& qddot, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque)
+        VectorXd QPBackupCBF::getInput(const Eigen::Ref<const VectorXd>& qddot)
         {
-            opt_qddot = qddot;
-            opt_torque = robot_data_->getMassMatrix() * qddot + robot_data_->getNonlinearEffects();
-            torque_prev_ = opt_torque;
+            return robot_data_->getMassMatrix() * qddot + robot_data_->getNonlinearEffects();
+        }
+
+        void QPBackupCBF::setOutput(const Eigen::Ref<const VectorXd>& tau, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque)
+        {
+            updateModel();
+            opt_qddot = f_ + g_ * tau;
+            opt_torque = tau;
+            torque_prev_ = tau;
         }
 
         void QPBackupCBF::setCost()
@@ -132,16 +138,33 @@ namespace drc
             }
             thread_robot_data_->setJointAccelerationLimit(joint_limits);
 
+            // x = (p, v) with p = q_mani and v = qdot_mani
             const auto q_lim = robot_data_->getJointPositionLimit();
             const auto qdot_lim = robot_data_->getJointVelocityLimit();
-            mani_dof_ = static_cast<int>(q_lim.first.size());
-            p_dof_ = mani_dof_;
-            v_dof_ = mani_dof_;
-            x_lb_.resize(2 * mani_dof_);
-            x_ub_.resize(2 * mani_dof_);
-            x_lb_ << q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE, qdot_lim.first;
-            x_ub_ << q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE, qdot_lim.second;
+            x_index_.mani_size = static_cast<int>(q_lim.first.size());
+            setStateIndex(0, 0);
+            x_lb_.resize(x_index_.x_size);
+            x_ub_.resize(x_index_.x_size);
+            x_lb_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
+            x_ub_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
+            x_lb_.segment(x_index_.v_start + x_index_.mani_start, x_index_.mani_size) = qdot_lim.first;
+            x_ub_.segment(x_index_.v_start + x_index_.mani_start, x_index_.mani_size) = qdot_lim.second;
             v_dot_lim_ = robot_data_->getJointAccelerationLimit().second;
+        }
+
+        void BackupCBF::setStateIndex(const int p_base_size, const int v_base_size)
+        {
+            x_index_.p_base_size  = p_base_size;
+            x_index_.v_base_size  = v_base_size;
+            x_index_.p_size       = x_index_.mani_size + x_index_.p_base_size;
+            x_index_.v_size       = x_index_.mani_size + x_index_.v_base_size;
+            x_index_.x_size       = x_index_.p_size + x_index_.v_size;
+
+            x_index_.p_start      = 0;
+            x_index_.v_start      = x_index_.p_start + x_index_.p_size;
+            x_index_.mani_start   = 0;
+            x_index_.p_base_start = x_index_.mani_start + x_index_.mani_size;
+            x_index_.v_base_start = x_index_.mani_start + x_index_.mani_size;
         }
 
         // ================================ Parameters ================================
@@ -177,7 +200,7 @@ namespace drc
             if (numbers("N")(0) < 3.0 || numbers("rho")(0) <= 0.0) throw std::invalid_argument("BackupCBF: N >= 3 and rho > 0 are required");
             for (const std::string& link : values["task_links"])
                 if (!robot_data_->hasLinkFrame(link)) throw std::invalid_argument("BackupCBF: task link " + link + " is not a link of the robot");
-            if (!x_ub_.tail(v_dof_).allFinite() || !v_dot_lim_.allFinite() || v_dot_lim_.minCoeff() <= 0.0)
+            if (!x_ub_.segment(x_index_.v_start, x_index_.v_size).allFinite() || !v_dot_lim_.allFinite() || v_dot_lim_.minCoeff() <= 0.0)
                 throw std::invalid_argument("BackupCBF: finite velocity limits and finite positive acceleration limits are required");
             stopThread();
             param_.N = static_cast<int>(numbers("N")(0));
@@ -193,8 +216,8 @@ namespace drc
             // T = 1.1 * T_min: at T_min the backup flow from every velocity within the limits is in the backup set, ||v|| <= 1e-3
             auto in_backup_set = [&](const double t)
             {
-                VectorXd v(v_dof_);
-                for (int i = 0; i < v_dof_; ++i) v(i) = computeVelocityFlow(i, x_ub_(p_dof_ + i), t)(1);
+                VectorXd v(x_index_.v_size);
+                for (int i = 0; i < x_index_.v_size; ++i) v(i) = computeVelocityFlow(i, x_ub_(x_index_.v_start + i), t)(1);
                 return v.norm() <= 1e-3;
             };
             double T_lb = 0.0, T_min = 1.0;
@@ -203,17 +226,21 @@ namespace drc
             T_ = 1.1 * T_min;
 
             // constraint i -> joint position 0, velocity 1, manipulability 2, self collision 3, base position 4
-            const int n_x = p_dof_ + v_dof_, n_links = static_cast<int>(param_.task_links.size());
+            const int n_x = x_index_.x_size, n_links = static_cast<int>(param_.task_links.size());
             const VectorXd x_mid = (x_lb_ + x_ub_).unaryExpr([](const double x) { return std::isfinite(x) ? 0.5 * x : 0.0; });
             con_type_.setConstant(2 * n_x + n_links, 2);
-            for (int i = 0; i < 2 * n_x; ++i) con_type_(i) = i % n_x < mani_dof_ ? 0 : (i % n_x < p_dof_ ? 4 : 1);
+            for (int i = 0; i < 2 * n_x; ++i)
+            {
+                const int k = i % n_x;   // index in x
+                con_type_(i) = k >= x_index_.v_start ? 1 : (k >= x_index_.p_start + x_index_.p_base_start ? 4 : 0);
+            }
             x_.setZero(n_x);
 
             // what the coefficients are calibrated for: rho, T, kappa, s_bar_R and the sum of the constraints at the middle of the limits
             VectorXd h, calibrated_for(5);
             MatrixXd dh_dx;
             computeConstraint(*robot_data_, x_mid, true, h, dh_dx);
-            calibrated_for << param_.rho, T_, kappa, computeDistanceBound(x_ub_.tail(v_dof_)).tail(1), h.array().isFinite().select(h, 0.0).sum();
+            calibrated_for << param_.rho, T_, kappa, computeDistanceBound(x_ub_.segment(x_index_.v_start, x_index_.v_size)).tail(1), h.array().isFinite().select(h, 0.0).sum();
             const VectorXd previous = numbers("calibrated_for");
             if (param_.c_disc.size() != 5 || param_.c_reuse_1.size() != 5 || param_.c_reuse_2.size() != 5 || param_.L_w.size() != 5
                 || v_ddot_max.size() != 1 || previous.size() != 5 || ((previous - calibrated_for).array().abs() > 1e-6 * calibrated_for.array().abs()).any())
@@ -247,7 +274,7 @@ namespace drc
             T_c_ = dt_;
             // MULTI_RATE : Delta_s_max = s_bar_R / (N - 1), s_bar_R the distance bound over the velocity limits
             // SINGLE_RATE: Delta_s_max = L_Phi * T / (N - 1), L_Phi the largest ||f_b|| over the velocity limits (Ko & Chung, Theorem 3)
-            const VectorXd s_bar_R = computeDistanceBound(x_ub_.tail(v_dof_));
+            const VectorXd s_bar_R = computeDistanceBound(x_ub_.segment(x_index_.v_start, x_index_.v_size));
             const int S = static_cast<int>(s_bar_R.size()) - 1;
             Delta_s_max_ = (type_ == BackupCBFType::MULTI_RATE ? s_bar_R(S) : S * s_bar_R(1)) / (param_.N - 1);
             eps_disc_ = param_.c_disc * Delta_s_max_;
@@ -390,7 +417,7 @@ namespace drc
                 usable = computeConditions(active_, t);
             }
 
-            VectorXd v_dot = backupPolicy(x_.tail(v_dof_));
+            VectorXd v_dot = backupAcceleration(x_.segment(x_index_.v_start, x_index_.v_size));
             qp_feasible_ = usable && solveQP(v_dot, opt_qddot, opt_torque);
             if (!qp_feasible_) applyBackupPolicy(opt_qddot, opt_torque);
 
@@ -421,9 +448,8 @@ namespace drc
 
         bool BackupCBF::computeConditions(const RolloutData& D, const double t)
         {
-            const int n_x = p_dof_ + v_dof_;
             const double age = t - D.t_r;
-            const VectorXd v_dot_b = backupPolicy(x_.tail(v_dof_));
+            const VectorXd v_dot_b = backupAcceleration(x_.segment(x_index_.v_start, x_index_.v_size));
             // A condition is omitted if h exceeds 1.1 * L_w * w_bar * T_c, the largest change of h over the control period: w_bar bounds
             // ||w||_2 by the largest ||v_dot - v_dot_b|| which the QP admits plus the change of the acceleration under the held input
             const double w_bar = 2.0 * v_dot_lim_.norm() + param_.v_ddot_max * T_c_;
@@ -438,8 +464,8 @@ namespace drc
                 // use condition: t < tau_N and Phi(t_r; t, x) in R(x_r)
                 if (age < -1e-9 || age >= D.tau(D.N - 1)) return false;
                 computeBackupFlow(x_, -age, Phi, Q);
-                if ((Phi - D.x_r).norm() > param_.rho || (Phi - x_lb_).tail(v_dof_).minCoeff() < 0.0
-                    || (x_ub_ - Phi).tail(v_dof_).minCoeff() < 0.0) return false;
+                if ((Phi - D.x_r).norm() > param_.rho || (Phi - x_lb_).segment(x_index_.v_start, x_index_.v_size).minCoeff() < 0.0
+                    || (x_ub_ - Phi).segment(x_index_.v_start, x_index_.v_size).minCoeff() < 0.0) return false;
                 while (j_bar + 1 < D.N && D.tau(j_bar + 1) - age <= 1e-9) ++j_bar;
             }
 
@@ -457,24 +483,25 @@ namespace drc
                 {
                     computeBackupFlow(x_, D.tau(j) - age, Phi, Q);
                     computeConstraint(*robot_data_, Phi, true, h, dh_dx);
-                    dh_dv = dh_dx * Q.rightCols(v_dof_);
+                    dh_dv = dh_dx * Q.middleCols(x_index_.v_start, x_index_.v_size);
                 }
                 else                // predicted from the rollout data: h_hat - eps_disc - c_reuse_2 * ||delta_x||^2
                 {
                     h = D.h[j] + D.G[j] * Q_inv_delta_x;
-                    dh_dv = D.G[j].rightCols(v_dof_);
+                    dh_dv = D.G[j].middleCols(x_index_.v_start, x_index_.v_size);
                     margin += delta_x_.squaredNorm() * param_.c_reuse_2;
                 }
                 for (int i = 0; i < h.size(); ++i) h(i) -= margin(getConType(i));
                 if (j > j_bar && j_bar >= 0)
                 {
                     // the velocities of the backup flow are evaluated at the current state
-                    for (int i = 0; i < v_dof_; ++i)
+                    for (int i = 0; i < x_index_.v_size; ++i)
                     {
-                        const Vector4d flow = computeVelocityFlow(i, x_(p_dof_ + i), D.tau(j) - age);
-                        const int lb = p_dof_ + i, ub = n_x + p_dof_ + i;
-                        h(lb) = flow(1) - x_lb_(p_dof_ + i);
-                        h(ub) = x_ub_(p_dof_ + i) - flow(1);
+                        const int k = x_index_.v_start + i;   // index in x
+                        const Vector4d flow = computeVelocityFlow(i, x_(k), D.tau(j) - age);
+                        const int lb = k, ub = x_index_.x_size + k;
+                        h(lb) = flow(1) - x_lb_(k);
+                        h(ub) = x_ub_(k) - flow(1);
                         dh_dv(lb, i) = flow(3);
                         dh_dv(ub, i) = -flow(3);
                     }
@@ -484,7 +511,7 @@ namespace drc
                 // G * w + kappa * h - kappa * c_reuse_1 * ||delta_x|| * ||w||_1 >= 0 as A * v_dot - c * ||w||_1 >= b
                 if (num_con_ + h.size() > A_.rows())
                 {
-                    A_.conservativeResize(num_con_ + h.size(), v_dof_);
+                    A_.conservativeResize(num_con_ + h.size(), x_index_.v_size);
                     b_.conservativeResize(num_con_ + h.size());
                     c_.conservativeResize(num_con_ + h.size());
                 }
@@ -495,7 +522,7 @@ namespace drc
                     if (h(i) > 1.1 * L_w * w_bar * T_c_) continue;
                     const bool at_current_state = j == j_bar || (j_bar >= 0 && getConType(i) == 1);
                     if (at_current_state) A_.row(num_con_) = dh_dv.row(i);
-                    else A_.row(num_con_) = D.G[j].row(i) * Q_inv.rightCols(v_dof_);
+                    else A_.row(num_con_) = D.G[j].row(i) * Q_inv.middleCols(x_index_.v_start, x_index_.v_size);
                     c_(num_con_) = at_current_state ? 0.0 : kappa * param_.c_reuse_1(getConType(i)) * delta_x_.norm();
                     b_(num_con_) = A_.row(num_con_).dot(v_dot_b) - kappa * h(i);
                     ++num_con_;
@@ -541,7 +568,7 @@ namespace drc
             if (type_ == BackupCBFType::SINGLE_RATE) return VectorXd::LinSpaced(param_.N, 0.0, T_);
 
             // s_R over the velocities in R(x_r), and N = max{3, ceil(s_R(T) / Delta_s_max) + 1} instances at equal distances
-            const VectorXd s_R = computeDistanceBound((x_r.tail(v_dof_).cwiseAbs().array() + param_.rho).matrix().cwiseMin(x_ub_.tail(v_dof_)));
+            const VectorXd s_R = computeDistanceBound((x_r.segment(x_index_.v_start, x_index_.v_size).cwiseAbs().array() + param_.rho).matrix().cwiseMin(x_ub_.segment(x_index_.v_start, x_index_.v_size)));
             const int S = static_cast<int>(s_R.size()) - 1;
             const int N = std::clamp(static_cast<int>(std::ceil(s_R(S) / Delta_s_max_)) + 1, 3, param_.N);
             VectorXd tau(N);
@@ -561,17 +588,17 @@ namespace drc
             VectorXd s_R = VectorXd::Zero(S + 1);
             for (int k = 0; k < S; ++k)
             {
-                VectorXd v(v_dof_);
-                for (int i = 0; i < v_dof_; ++i) v(i) = computeVelocityFlow(i, sigma(i), T_ * k / S)(1);
-                s_R(k + 1) = s_R(k) + std::sqrt(v.squaredNorm() + backupPolicy(v).squaredNorm()) * T_ / S;
+                VectorXd v(x_index_.v_size);
+                for (int i = 0; i < x_index_.v_size; ++i) v(i) = computeVelocityFlow(i, sigma(i), T_ * k / S)(1);
+                s_R(k + 1) = s_R(k) + std::sqrt(v.squaredNorm() + backupAcceleration(v).squaredNorm()) * T_ / S;
             }
             return s_R;
         }
 
         void BackupCBF::computeConstraint(Manipulator::RobotData& robot_data, const VectorXd& x, const bool with_grad, VectorXd& h, MatrixXd& dh_dx) const
         {
-            const int n_x = p_dof_ + v_dof_;
-            const VectorXd q = x.head(mani_dof_), qdot = x.segment(p_dof_, mani_dof_);
+            const int n_x = x_index_.x_size, p_mani = x_index_.p_start + x_index_.mani_start, v_mani = x_index_.v_start + x_index_.mani_start;
+            const VectorXd q = x.segment(p_mani, x_index_.mani_size), qdot = x.segment(v_mani, x_index_.mani_size);
             const std::vector<PairDistResult> pairs = robot_data.computeAllPairDistances(q, qdot, with_grad, false, !with_grad).results;
             h.resize(con_type_.size() + pairs.size());
             dh_dx.setZero(h.size(), n_x);
@@ -587,13 +614,13 @@ namespace drc
             {
                 const ManipulabilityResult mani = robot_data.computeManipulability(q, qdot, with_grad, false, link_name);
                 h(i) = mani.manipulability - QP::MIN_MANIPULABILITY;
-                dh_dx.row(i++).head(mani_dof_) = mani.grad;
+                dh_dx.row(i++).segment(p_mani, x_index_.mani_size) = mani.grad;
             }
             // self collision avoidance
             for (const PairDistResult& pair : pairs)
             {
                 h(i) = pair.distance - QP::MIN_DISTANCE;
-                if (with_grad) dh_dx.row(i).head(mani_dof_) = pair.grad;
+                if (with_grad) dh_dx.row(i).segment(p_mani, x_index_.mani_size) = pair.grad;
                 ++i;
             }
         }
@@ -601,51 +628,54 @@ namespace drc
         // ================================ Backup flow ================================
         double BackupCBF::computeSaturationTime(const int i, const double v_i) const
         {
-            const double v = std::abs(v_i), v_c = v_dot_lim_(i) / k_b;   // the deceleration k_b * v is at its limit for v >= v_c
-            return v >= v_c ? (v - v_c) / v_dot_lim_(i) : -std::log(v_c / v) / k_b;
+            const double speed = std::abs(v_i), v_c = v_dot_lim_(i) / k_b;   // the deceleration k_b * speed is at its limit for speed >= v_c
+            return speed >= v_c ? (speed - v_c) / v_dot_lim_(i) : -std::log(v_c / speed) / k_b;
         }
 
         Vector4d BackupCBF::computeVelocityFlow(const int i, const double v_i, const double t) const
         {
-            const double a = v_dot_lim_(i), v_c = a / k_b, v = std::abs(v_i), sign = v_i < 0.0 ? -1.0 : 1.0;
+            const double a = v_dot_lim_(i), v_c = a / k_b, speed = std::abs(v_i), sign = v_i < 0.0 ? -1.0 : 1.0;
             const double t_s = computeSaturationTime(i, v_i);
-            if (v >= v_c && t <= t_s)   // at the limit
-                return Vector4d(sign * (v * t - 0.5 * a * t * t), sign * (v - a * t), t, 1.0);
-            if (v < v_c && t >= t_s)    // below the limit
+            if (speed >= v_c && t <= t_s)   // at the limit
+                return Vector4d(sign * (speed * t - 0.5 * a * t * t), sign * (speed - a * t), t, 1.0);
+            if (speed < v_c && t >= t_s)    // below the limit
             {
                 const double e = std::exp(-k_b * t);
                 return Vector4d(v_i * (1.0 - e) / k_b, v_i * e, (1.0 - e) / k_b, e);
             }
-            if (v >= v_c)               // at the limit until t_s, below it afterwards
+            if (speed >= v_c)               // at the limit until t_s, below it afterwards
             {
                 const double e = std::exp(-k_b * (t - t_s));
-                return Vector4d(sign * (v * t_s - 0.5 * a * t_s * t_s + v_c * (1.0 - e) / k_b), sign * v_c * e, v / a - e / k_b, e);
+                return Vector4d(sign * (speed * t_s - 0.5 * a * t_s * t_s + v_c * (1.0 - e) / k_b), sign * v_c * e, speed / a - e / k_b, e);
             }
             // backward in time: below the limit until t_s, at the limit before it
             const double v_t = v_c - a * (t - t_s);
-            return Vector4d(sign * ((v - v_c) / k_b + 0.5 * (v_c + v_t) * (t - t_s)), sign * v_t, (1.0 - v_t / v) / k_b, v_c / v);
+            return Vector4d(sign * ((speed - v_c) / k_b + 0.5 * (v_c + v_t) * (t - t_s)), sign * v_t, (1.0 - v_t / speed) / k_b, v_c / speed);
         }
 
         void BackupCBF::computeBackupFlow(const VectorXd& x, const double t, VectorXd& Phi, MatrixXd& Q) const
         {
             Phi = x;
             Q.setIdentity(x.size(), x.size());
-            for (int i = 0; i < v_dof_; ++i)
+            for (int i = 0; i < x_index_.v_size; ++i)
             {
-                const Vector4d flow = computeVelocityFlow(i, x(p_dof_ + i), t);
-                Phi(p_dof_ + i) = flow(1);
-                Q(p_dof_ + i, p_dof_ + i) = flow(3);
-                if (i >= mani_dof_) continue;
-                Phi(i) += flow(0);
-                Q(i, p_dof_ + i) = flow(2);
+                const int v_i = x_index_.v_start + i;   // index in x
+                const Vector4d flow = computeVelocityFlow(i, x(v_i), t);
+                Phi(v_i) = flow(1);
+                Q(v_i, v_i) = flow(3);
+                // the position of a manipulator joint is the integral of its velocity
+                if (i < x_index_.mani_start || i >= x_index_.mani_start + x_index_.mani_size) continue;
+                const int p_i = x_index_.p_start + i;
+                Phi(p_i) += flow(0);
+                Q(p_i, v_i) = flow(2);
             }
         }
 
         VectorXd BackupCBF::predictState(const VectorXd& x, const VectorXd& v_dot) const
         {
             VectorXd x_next = x;
-            x_next.tail(v_dof_) += dt_ * v_dot;
-            x_next.head(mani_dof_) += dt_ * x_next.segment(p_dof_, mani_dof_);
+            x_next.segment(x_index_.v_start, x_index_.v_size) += dt_ * v_dot;
+            x_next.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) += dt_ * x_next.segment(x_index_.v_start + x_index_.mani_start, x_index_.mani_size);
             return x_next;
         }
 
@@ -656,8 +686,8 @@ namespace drc
             QP_mani_->setRobotData(type_ == BackupCBFType::SINGLE_RATE ? thread_robot_data_ : robot_data_);
             QP_mani_->setDesiredTaskAcc(link_xddot_desired_);
 
-            x_.head(mani_dof_) = robot_data_->getJointPosition();
-            x_.segment(p_dof_, mani_dof_) = robot_data_->getJointVelocity();
+            x_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = robot_data_->getJointPosition();
+            x_.segment(x_index_.v_start + x_index_.mani_start, x_index_.mani_size) = robot_data_->getJointVelocity();
         }
 
         std::shared_ptr<Manipulator::RobotData> BackupCBF::createRobotData() const
@@ -670,7 +700,7 @@ namespace drc
             const auto A = A_.topRows(num_con_);
             const auto b = b_.head(num_con_);
             const auto c = c_.head(num_con_);
-            const VectorXd v_dot_b = backupPolicy(x_.tail(v_dof_));
+            const VectorXd v_dot_b = backupAcceleration(x_.segment(x_index_.v_start, x_index_.v_size));
             QP::TimeDuration time_status;
             QP_mani_->setCondition(A, b, c, v_dot_b);
             if (!QP_mani_->getOptJoint(opt_qddot, opt_torque, time_status)) return false;
@@ -682,7 +712,12 @@ namespace drc
 
         void BackupCBF::applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque)
         {
-            QP_mani_->getJoint(backupPolicy(x_.tail(v_dof_)), opt_qddot, opt_torque);
+            QP_mani_->setOutput(backupPolicy(x_), opt_qddot, opt_torque);
+        }
+
+        VectorXd BackupCBF::backupPolicy(const VectorXd& x)
+        {
+            return QP_mani_->getInput(backupAcceleration(x.segment(x_index_.v_start, x_index_.v_size)));
         }
 
         // ================================ Calibration ================================
@@ -691,7 +726,8 @@ namespace drc
             param_.c_disc = param_.c_reuse_1 = param_.c_reuse_2 = param_.L_w = VectorXd::Zero(5);
             param_.v_ddot_max = 0.0;
             setType(BackupCBFType::MULTI_RATE);
-            const int n_x = p_dof_ + v_dof_, n_seeds = 16;
+            const int n_x = x_index_.x_size, n_seeds = 16;
+            const int p_mani = x_index_.p_start + x_index_.mani_start, v_mani = x_index_.v_start + x_index_.mani_start, mani_size = x_index_.mani_size;
             std::vector<VectorXd> c_disc(n_seeds, VectorXd::Zero(5)), L_G(n_seeds, VectorXd::Zero(5)), L_w(n_seeds, VectorXd::Zero(5));
             VectorXd v_ddot_max = VectorXd::Zero(n_seeds);
 
@@ -713,17 +749,17 @@ namespace drc
 
                     // v_ddot_max: the change of the manipulator acceleration over one time step under the held torque, for the
                     // acceleration of the backup policy and for an acceleration at its limits
-                    const VectorXd q = x_r.head(mani_dof_), qdot = x_r.segment(p_dof_, mani_dof_);
-                    VectorXd qddot = backupPolicy(x_r.tail(v_dof_)).head(mani_dof_);
+                    const VectorXd q = x_r.segment(p_mani, mani_size), qdot = x_r.segment(v_mani, mani_size);
+                    VectorXd qddot = backupAcceleration(x_r.segment(x_index_.v_start, x_index_.v_size)).segment(x_index_.mani_start, mani_size);
                     if (sample % 2 == 1)
-                        for (int i = 0; i < mani_dof_; ++i) qddot(i) = (uniform(generator) < 0.5 ? -1.0 : 1.0) * v_dot_lim_(i);
+                        for (int i = 0; i < mani_size; ++i) qddot(i) = (uniform(generator) < 0.5 ? -1.0 : 1.0) * v_dot_lim_(x_index_.mani_start + i);
                     const VectorXd torque = robot_data->computeMassMatrix(q) * qddot + robot_data->computeNonlinearEffects(q, qdot);
                     const VectorXd qdot_next = qdot + dt_ * qddot, q_next = q + dt_ * qdot_next;
                     const VectorXd qddot_next = robot_data->computeMassMatrix(q_next).ldlt().solve(torque - robot_data->computeNonlinearEffects(q_next, qdot_next));
                     v_ddot_max(seed) = std::max(v_ddot_max(seed), (qddot_next - qddot).norm() / dt_);
 
                     // c_disc: the largest decrease of h between two backup time instances after a random time, per distance
-                    const VectorXd s_R = computeDistanceBound((x_r.tail(v_dof_).cwiseAbs().array() + param_.rho).matrix().cwiseMin(x_ub_.tail(v_dof_)));
+                    const VectorXd s_R = computeDistanceBound((x_r.segment(x_index_.v_start, x_index_.v_size).cwiseAbs().array() + param_.rho).matrix().cwiseMin(x_ub_.segment(x_index_.v_start, x_index_.v_size)));
                     auto constraint = [&](const double t)
                     {
                         computeBackupFlow(x_r, t, Phi, Q);
@@ -753,7 +789,7 @@ namespace drc
                         if (tau(j) - age < 1e-4) continue;
                         const int n_con = static_cast<int>(con_type_.size());   // constraints before the self collision
                         std::vector<MatrixXd> dG_dx(n_con, MatrixXd(n_x, n_x));       // by central differences
-                        VectorXd dQ_dv(mani_dof_);                                    // d^2(Phi)/d(v)^2 of the joint positions
+                        VectorXd dQ_dv(mani_size);                                    // d^2(Phi)/d(v)^2 of the joint positions
                         for (int k = 0; k < n_x; ++k)
                         {
                             MatrixXd G[2];
@@ -764,16 +800,16 @@ namespace drc
                                 G[side] = dh_dx.topRows(n_con) * Q;
                             }
                             for (int i = 0; i < n_con; ++i) dG_dx[i].col(k) = (G[1].row(i) - G[0].row(i)).transpose() / (2.0 * step);
-                            if (k >= p_dof_ && k < p_dof_ + mani_dof_) dQ_dv(k - p_dof_) = dG_dx[k - p_dof_](k, k);
+                            if (k >= v_mani && k < v_mani + mani_size) dQ_dv(k - v_mani) = dG_dx[p_mani + k - v_mani](k, k);
                         }
                         computeBackupFlow(x_r, tau(j) - age, Phi, Q);
                         computeConstraint(*robot_data, Phi, true, h, dh_dx);
-                        const MatrixXd G_v = dh_dx * Q.rightCols(v_dof_);
+                        const MatrixXd G_v = dh_dx * Q.middleCols(x_index_.v_start, x_index_.v_size);
                         // self collision, at a constant normal vector: d(dh/dq)/dq is grad_dot at the unit velocities
-                        const MatrixXd dq_dx = Q.topRows(mani_dof_);
-                        std::vector<std::vector<PairDistResult>> pairs(mani_dof_);
-                        for (int k = 0; k < mani_dof_; ++k)
-                            pairs[k] = robot_data->computeAllPairDistances(Phi.head(mani_dof_), VectorXd::Unit(mani_dof_, k), true, true, false).results;
+                        const MatrixXd dq_dx = Q.middleRows(p_mani, mani_size);
+                        std::vector<std::vector<PairDistResult>> pairs(mani_size);
+                        for (int k = 0; k < mani_size; ++k)
+                            pairs[k] = robot_data->computeAllPairDistances(Phi.segment(p_mani, mani_size), VectorXd::Unit(mani_size, k), true, true, false).results;
                         for (int i = 0; i < h.size(); ++i)
                         {
                             if (!std::isfinite(h(i)) || h(i) < 0.0) continue;
@@ -783,10 +819,10 @@ namespace drc
                             if (i < n_con) dG = dG_dx[i];
                             else
                             {
-                                MatrixXd d2h_dq2(mani_dof_, mani_dof_);
-                                for (int k = 0; k < mani_dof_; ++k) d2h_dq2.col(k) = pairs[k][i - n_con].grad_dot;
+                                MatrixXd d2h_dq2(mani_size, mani_size);
+                                for (int k = 0; k < mani_size; ++k) d2h_dq2.col(k) = pairs[k][i - n_con].grad_dot;
                                 dG = dq_dx.transpose() * d2h_dq2 * dq_dx;
-                                dG.diagonal().segment(p_dof_, mani_dof_) += dh_dx.row(i).head(mani_dof_).transpose().cwiseProduct(dQ_dv);
+                                dG.diagonal().segment(v_mani, mani_size) += dh_dx.row(i).segment(p_mani, mani_size).transpose().cwiseProduct(dQ_dv);
                             }
                             double& L = L_G[seed](getConType(i));
                             if (dG.norm() <= L) continue;   // ||dG||_2 <= ||dG||_F

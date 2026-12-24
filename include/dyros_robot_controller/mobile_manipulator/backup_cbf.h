@@ -50,6 +50,9 @@ namespace drc
                                   const Eigen::Ref<const VectorXd>& c, const Eigen::Ref<const VectorXd>& v_dot_b);
                 /** @brief Set the robot data used by the QP. */
                 void setRobotData(std::shared_ptr<MobileManipulator::RobotData> robot_data) { robot_data_ = robot_data; }
+                /** @brief Get the input u under which the acceleration is v_dot. */
+                VectorXd getInput(const Eigen::Ref<const VectorXd>& v_dot);
+                using QPID::setOutput;
 
             protected:
                 void updateSelfCollision() override {} // in the conditions of the backup CBF
@@ -103,6 +106,7 @@ namespace drc
                 std::shared_ptr<Manipulator::RobotData> createRobotData() const override;
                 bool solveQP(VectorXd& v_dot, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque) override;
                 void applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque) override;
+                VectorXd backupPolicy(const VectorXd& x) override;
                 VectorXd predictState(const VectorXd& x, const VectorXd& v_dot) const override;
                 void computeBackupFlow(const VectorXd& x, const double t, VectorXd& Phi, MatrixXd& Q) const override;
 

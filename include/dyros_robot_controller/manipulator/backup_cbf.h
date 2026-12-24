@@ -103,8 +103,10 @@ namespace drc
                                   const Eigen::Ref<const VectorXd>& c, const Eigen::Ref<const VectorXd>& qddot_b);
                 /** @brief Set the robot data used by the QP. */
                 void setRobotData(std::shared_ptr<Manipulator::RobotData> robot_data) { robot_data_ = robot_data; }
-                /** @brief Get the joint acceleration and torque of the joint acceleration qddot. */
-                void getJoint(const Eigen::Ref<const VectorXd>& qddot, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque);
+                /** @brief Get the torque under which the joint acceleration is qddot. */
+                VectorXd getInput(const Eigen::Ref<const VectorXd>& qddot);
+                /** @brief Set the joint acceleration and torque from the torque tau. */
+                void setOutput(const Eigen::Ref<const VectorXd>& tau, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque);
 
             protected:
                 void updateSelfCollision() override {} // in the conditions of the backup CBF
@@ -206,17 +208,48 @@ namespace drc
                     std::vector<MatrixXd> G; // G[j].row(i) = G_{i,j}(t_r, x_r)
                 };
 
+                /**
+                 * @brief Indices of the state x = (p, v), with the position p and the velocity v.
+                 */
+                struct StateIndex
+                {
+                    // position and velocity in x
+                    int p_start;
+                    int v_start;
+
+                    int p_size;
+                    int v_size;
+                    int x_size;
+
+                    // manipulator and mobile base in p and in v
+                    int mani_start;   // q_manipulator in p, qdot_manipulator in v
+                    int p_base_start; // base pose (x, y, theta) in p
+                    int v_base_start; // base velocity in v
+
+                    int mani_size;
+                    int p_base_size;
+                    int v_base_size;
+                };
+
+                /** @brief Set the indices of the state for the sizes of the base pose and the base velocity. */
+                void setStateIndex(const int p_base_size, const int v_base_size);
                 /** @brief Update x_ and the model used by the next control update from the robot data. */
                 virtual void updateState();
                 /** @brief Create another instance of the robot data. */
                 virtual std::shared_ptr<Manipulator::RobotData> createRobotData() const;
-                /** @brief Solve the QP with the conditions A_ * v_dot - c_ * ||v_dot - pi_b||_1 >= b_. */
+                /** @brief Solve the QP with the conditions A_ * v_dot - c_ * ||v_dot - v_dot_b||_1 >= b_. */
                 virtual bool solveQP(VectorXd& v_dot, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
                 /** @brief Compute the joint acceleration and torque of the backup policy. */
                 virtual void applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
 
-                /** @brief Backup policy pi_b as the acceleration v_dot = Sat(-k_b * v). */
-                VectorXd backupPolicy(const VectorXd& v) const { return (-k_b * v).cwiseMax(-v_dot_lim_).cwiseMin(v_dot_lim_); }
+                /** @brief Acceleration of the backup policy, v_dot_b = Sat(-k_b * v). */
+                VectorXd backupAcceleration(const VectorXd& v) const { return (-k_b * v).cwiseMax(-v_dot_lim_).cwiseMin(v_dot_lim_); }
+                /**
+                 * @brief Backup policy pi_b(x): the input under which the acceleration is v_dot_b.
+                 * @param x (Eigen::VectorXd) State of the control update; the dynamics are those of the robot data of the QP.
+                 * @return (Eigen::VectorXd) Input u = pi_b(x).
+                 */
+                virtual VectorXd backupPolicy(const VectorXd& x);
                 /**
                  * @brief Compute the state x(t + dt) under the acceleration v_dot held over one time step.
                  */
@@ -280,9 +313,7 @@ namespace drc
                 std::shared_ptr<Manipulator::RobotData> thread_robot_data_; // robot data of the thread
                 std::unique_ptr<QPBackupCBF> QP_mani_;                      // QP with the conditions of the backup CBF
                 double dt_;                                                 // control time step size
-                int mani_dof_;                                              // number of joints in the manipulator
-                int p_dof_;                                                 // size of p
-                int v_dof_;                                                 // size of v
+                StateIndex x_index_;                                        // indices of the state x = (p, v)
                 VectorXd x_lb_, x_ub_;                                      // limits of the state
                 VectorXd v_dot_lim_;                                        // limits of the acceleration
 
@@ -301,7 +332,7 @@ namespace drc
                 VectorXd delta_x_;                                   // delta_x = x - x_b
                 bool qp_feasible_ = true;                            // the QP of the previous update was feasible
                 int num_con_ = 0;                                    // number of conditions imposed on the QP
-                MatrixXd A_;                                         // A_ * v_dot - c_ * ||v_dot - pi_b||_1 >= b_
+                MatrixXd A_;                                         // A_ * v_dot - c_ * ||v_dot - v_dot_b||_1 >= b_
                 VectorXd b_, c_;
                 double h_min_ = 0.0;                                 // smallest h - eps_disc - c_reuse_2 * ||delta_x||^2
 

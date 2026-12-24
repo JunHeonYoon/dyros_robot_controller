@@ -49,10 +49,18 @@ namespace drc
 
             // the number of rows changes in steps of 8, as every change of the size allocates the memory of the solver
             s_start_ = si_index_.u_start + si_index_.u_size;
-            s_size_ = v_dof_;
+            s_size_ = si_index_.u_size;
             const int nx = s_start_ + s_size_;
             const int nineq = (static_cast<int>(b_.size()) + 7) / 8 * 8 + 2 * s_size_ + si_index_.mani_size;
             if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, 0);
+        }
+
+        VectorXd QPBackupCBF::getInput(const Eigen::Ref<const VectorXd>& v_dot)
+        {
+            updateModel();
+            VectorXd u = v_dot; // the base acceleration is the input of the mobile base
+            u.segment(si_index_.mani_start, si_index_.mani_size) = M_tilda_ * v_dot + g_tilda_;
+            return u;
         }
 
         void QPBackupCBF::setCost()
@@ -109,17 +117,22 @@ namespace drc
         {
             QP_moma_ = std::make_unique<QPBackupCBF>(moma_robot_data_, dt, QP::SolverType::DAQP);
 
-            // x = (q_mani, x, y, theta, qdot_mani, base velocity): x and y within the limits of the virtual joints of the URDF, no limit of theta
+            // x = (p, v) with p = (q_mani, x, y, theta) and v = (qdot_mani, base velocity): x and y within the limits of the virtual
+            // joints of the URDF, no limit of theta
             const VectorXd v_lim = QP_moma_->getVLimit();
             const auto q_lim = moma_robot_data_->getJointPositionLimit();
             const int virtual_start = moma_robot_data_->getJointIndex().virtual_start;
-            const VectorXd q_lb = x_lb_.head(mani_dof_), q_ub = x_ub_.head(mani_dof_);
-            p_dof_ = mani_dof_ + 3;
-            v_dof_ = static_cast<int>(v_lim.size());
-            x_lb_.resize(p_dof_ + v_dof_);
-            x_ub_.resize(p_dof_ + v_dof_);
-            x_lb_ << q_lb, q_lim.first.segment(virtual_start, 2), -std::numeric_limits<double>::infinity(), -v_lim;
-            x_ub_ << q_ub, q_lim.second.segment(virtual_start, 2), std::numeric_limits<double>::infinity(), v_lim;
+            const VectorXd q_lb = x_lb_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size);
+            const VectorXd q_ub = x_ub_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size);
+            setStateIndex(3, static_cast<int>(v_lim.size()) - x_index_.mani_size);
+            x_lb_.resize(x_index_.x_size);
+            x_ub_.resize(x_index_.x_size);
+            x_lb_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = q_lb;
+            x_ub_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = q_ub;
+            x_lb_.segment(x_index_.p_start + x_index_.p_base_start, x_index_.p_base_size) << q_lim.first.segment(virtual_start, 2), -std::numeric_limits<double>::infinity();
+            x_ub_.segment(x_index_.p_start + x_index_.p_base_start, x_index_.p_base_size) << q_lim.second.segment(virtual_start, 2), std::numeric_limits<double>::infinity();
+            x_lb_.segment(x_index_.v_start, x_index_.v_size) = -v_lim;
+            x_ub_.segment(x_index_.v_start, x_index_.v_size) = v_lim;
             v_dot_lim_ = QP_moma_->getVDotLimit();
         }
 
@@ -139,12 +152,13 @@ namespace drc
             QP_moma_->setRobotData(type_ == BackupCBFType::SINGLE_RATE ? thread_moma_robot_data_ : moma_robot_data_);
             QP_moma_->setDesiredTaskAcc(link_xddot_desired_);
 
-            const double theta = x_(mani_dof_ + 2);
-            x_.head(mani_dof_) = moma_robot_data_->getManiJointPosition();
-            x_.segment(mani_dof_, 3) = moma_robot_data_->getVirtualJointPosition().head(3);
-            x_.tail(v_dof_) = QP_moma_->getV();
+            const int pose = x_index_.p_start + x_index_.p_base_start;   // (x, y, theta) in x
+            const double theta = x_(pose + 2);
+            x_.segment(x_index_.p_start + x_index_.mani_start, x_index_.mani_size) = moma_robot_data_->getManiJointPosition();
+            x_.segment(pose, x_index_.p_base_size) = moma_robot_data_->getVirtualJointPosition().head(x_index_.p_base_size);
+            x_.segment(x_index_.v_start, x_index_.v_size) = QP_moma_->getV();
             // the yaw is continuous over the control updates
-            x_(mani_dof_ + 2) = theta + std::remainder(x_(mani_dof_ + 2) - theta, 2.0 * M_PI);
+            x_(pose + 2) = theta + std::remainder(x_(pose + 2) - theta, 2.0 * M_PI);
         }
 
         bool BackupCBF::solveQP(VectorXd& v_dot, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque)
@@ -152,7 +166,7 @@ namespace drc
             const auto A = A_.topRows(num_con_);
             const auto b = b_.head(num_con_);
             const auto c = c_.head(num_con_);
-            const VectorXd v_dot_b = backupPolicy(x_.tail(v_dof_));
+            const VectorXd v_dot_b = backupAcceleration(x_.segment(x_index_.v_start, x_index_.v_size));
             QP::TimeDuration time_status;
             QP_moma_->setCondition(A, b, c, v_dot_b);
             if (!QP_moma_->getOptJoint(opt_qddot, opt_torque, time_status)) return false;
@@ -165,20 +179,25 @@ namespace drc
 
         void BackupCBF::applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque)
         {
-            QP_moma_->getJoint(backupPolicy(x_.tail(v_dof_)), opt_qddot, opt_torque);
+            QP_moma_->setOutput(backupPolicy(x_), opt_qddot, opt_torque);
+        }
+
+        VectorXd BackupCBF::backupPolicy(const VectorXd& x)
+        {
+            return QP_moma_->getInput(backupAcceleration(x.segment(x_index_.v_start, x_index_.v_size)));
         }
 
         VectorXd BackupCBF::predictState(const VectorXd& x, const VectorXd& v_dot) const
         {
-            // the base pose by the mean twist over the time step at the yaw of its middle
+            // the base pose by the mean base velocity over the time step at the yaw of its middle
             VectorXd x_next = Manipulator::BackupCBF::predictState(x, v_dot);
-            const int twist_dof = v_dof_ - mani_dof_;
-            const VectorXd nu = 0.5 * (x + x_next).tail(twist_dof);
-            const double v_x = nu(0), v_y = twist_dof == 3 ? nu(1) : 0.0, omega = nu(twist_dof - 1);
-            const double theta = x(mani_dof_ + 2) + 0.5 * dt_ * omega;
-            x_next(mani_dof_)     += dt_ * (v_x * std::cos(theta) - v_y * std::sin(theta));
-            x_next(mani_dof_ + 1) += dt_ * (v_x * std::sin(theta) + v_y * std::cos(theta));
-            x_next(mani_dof_ + 2) += dt_ * omega;
+            const int pose = x_index_.p_start + x_index_.p_base_start;   // (x, y, theta) in x
+            const VectorXd base_vel = 0.5 * (x + x_next).segment(x_index_.v_start + x_index_.v_base_start, x_index_.v_base_size);
+            const double v_x = base_vel(0), v_y = x_index_.v_base_size == 3 ? base_vel(1) : 0.0, omega = base_vel(x_index_.v_base_size - 1);
+            const double theta = x(pose + 2) + 0.5 * dt_ * omega;
+            x_next(pose)     += dt_ * (v_x * std::cos(theta) - v_y * std::sin(theta));
+            x_next(pose + 1) += dt_ * (v_x * std::sin(theta) + v_y * std::cos(theta));
+            x_next(pose + 2) += dt_ * omega;
             return x_next;
         }
 
@@ -191,16 +210,18 @@ namespace drc
                                             0.1834346424956498,  0.5255324099163290,  0.7966664774136267,  0.9602898564975363};
             static const double weight[8] = {0.1012285362903763, 0.2223810344533745, 0.3137066458778873, 0.3626837833783620,
                                              0.3626837833783620, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763};
-            const int twist_dof = v_dof_ - mani_dof_, pose = mani_dof_, nu = p_dof_ + mani_dof_, omega = v_dof_ - 1;
+            const int pose = x_index_.p_start + x_index_.p_base_start;            // (x, y, theta) in x
+            const int base_vel = x_index_.v_start + x_index_.v_base_start;        // base velocity in x
+            const int omega = x_index_.v_base_start + x_index_.v_base_size - 1;   // yaw rate in v
             std::vector<double> times = {0.0, t};
-            for (int i = mani_dof_; i < v_dof_; ++i)
+            for (int i = x_index_.v_base_start; i < x_index_.v_base_start + x_index_.v_base_size; ++i)
             {
-                const double t_s = computeSaturationTime(i, x(p_dof_ + i));
+                const double t_s = computeSaturationTime(i, x(x_index_.v_start + i));
                 if (t_s > std::min(0.0, t) && t_s < std::max(0.0, t)) times.push_back(t_s);
             }
             std::sort(times.begin(), times.end());
             Vector2d p = Vector2d::Zero();            // displacement of (x, y)
-            MatrixXd dp_dnu = MatrixXd::Zero(2, twist_dof);
+            MatrixXd dp_dv = MatrixXd::Zero(2, x_index_.v_base_size);   // with respect to the base velocity
             for (std::size_t k = 0; k + 1 < times.size(); ++k)
             {
                 const int n = std::max(1, static_cast<int>(std::ceil((times[k + 1] - times[k]) / 0.25)));
@@ -209,25 +230,25 @@ namespace drc
                 {
                     const double tau = times[k] + half * (2 * (l / 8) + 1 + node[l % 8]);
                     const double d_tau = (t < 0.0 ? -1.0 : 1.0) * half * weight[l % 8];
-                    const Vector4d yaw = computeVelocityFlow(omega, x(p_dof_ + omega), tau);
+                    const Vector4d yaw = computeVelocityFlow(omega, x(x_index_.v_start + omega), tau);
                     const double c = std::cos(x(pose + 2) + yaw(0)), s = std::sin(x(pose + 2) + yaw(0));
                     Vector2d p_dot = Vector2d::Zero();
-                    for (int i = 0; i < twist_dof - 1; ++i)
+                    for (int i = 0; i < x_index_.v_base_size - 1; ++i)
                     {
-                        const Vector4d v = computeVelocityFlow(mani_dof_ + i, x(nu + i), tau);
+                        const Vector4d flow = computeVelocityFlow(x_index_.v_base_start + i, x(base_vel + i), tau);
                         const Vector2d direction = i == 0 ? Vector2d(c, s) : Vector2d(-s, c);
-                        p_dot += v(1) * direction;
-                        dp_dnu.col(i) += d_tau * v(3) * direction;
+                        p_dot += flow(1) * direction;
+                        dp_dv.col(i) += d_tau * flow(3) * direction;
                     }
                     p += d_tau * p_dot;
-                    dp_dnu.col(twist_dof - 1) += d_tau * yaw(2) * Vector2d(-p_dot(1), p_dot(0));
+                    dp_dv.col(x_index_.v_base_size - 1) += d_tau * yaw(2) * Vector2d(-p_dot(1), p_dot(0));
                 }
             }
-            const Vector4d yaw = computeVelocityFlow(omega, x(p_dof_ + omega), t);
-            Phi.segment(pose, 3) += Vector3d(p(0), p(1), yaw(0));
+            const Vector4d yaw = computeVelocityFlow(omega, x(x_index_.v_start + omega), t);
+            Phi.segment(pose, x_index_.p_base_size) += Vector3d(p(0), p(1), yaw(0));
             Q.block(pose, pose + 2, 2, 1) = Vector2d(-p(1), p(0));
-            Q.block(pose, nu, 2, twist_dof) = dp_dnu;
-            Q(pose + 2, p_dof_ + omega) = yaw(2);
+            Q.block(pose, base_vel, 2, x_index_.v_base_size) = dp_dv;
+            Q(pose + 2, x_index_.v_start + omega) = yaw(2);
         }
     } // namespace MobileManipulator
 } // namespace drc
