@@ -258,7 +258,7 @@ The constraints of QPID have no slack variables. When they cannot all be met, fo
 
 ### Mobile manipulator
 
-For a mobile manipulator the variables are \([\dot{v};\, \tau]\) with \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the mobile base (without the component that the drive does not have, as in QPIK), and the manipulator torques \(\tau\). The equality constraint holds the rows of the manipulator joints of the whole-body dynamics. The cost of the input change is on the base acceleration as well. In addition to the constraints above:
+For a mobile manipulator the variable is the input \(u = [\tau;\, \dot{v}_x;\, \dot{v}_y;\, \dot{\omega}]\), the manipulator torques and the acceleration of the mobile base (without the component that the drive does not have, as in QPIK). With \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the rows of the manipulator joints of the whole-body dynamics give \(\dot{v} = f + g\,u\): the base acceleration is its own input, and the manipulator joint acceleration follows from the torque and the base acceleration. The cost and the constraints are written with \(\dot{v}\) and brought to \(u\) as above. The cost of the input change is on all of \(u\). In addition to the constraints above:
 
 - the bounds limit the base acceleration by `max_lin_acc` and `max_ang_acc` of `KinematicParam`;
 - each component of the base velocity is limited by `max_lin_speed` (\(v_x\), \(v_y\)) and `max_ang_speed` (\(\omega\)) of `KinematicParam` (1st-order CBF);

@@ -103,4 +103,4 @@ Eigen::VectorXd opt_qdot_mobile(mobi_dof);       // wheels
 Eigen::VectorXd opt_qdot_manipulator(mani_dof);  // manipulator
 ```
 
-The QP and HQP controllers optimize \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the base, or its time derivative. The base velocity is mapped to the wheels with the inverse kinematics of the base, and the result is split with `ActuatorIndex`.
+The QP and HQP controllers are written with \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\), the manipulator joint velocities and the velocity of the base: QPIK and HQPIK optimize \(v\), HQPID optimizes \(\dot{v}\), and QPID optimizes the manipulator torques and the base acceleration. The base velocity is mapped to the wheels with the inverse kinematics of the base, and the result is split with `ActuatorIndex`.
