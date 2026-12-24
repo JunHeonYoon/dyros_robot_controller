@@ -643,6 +643,8 @@ robot_ctrl->NRIC(tau_n, qddot_mobile, tau_out);  // tau_n: manipulator torques o
 
 Once `NRIC` runs, the `QPID` and backup CBF calls of the next cycle act on its nominal arm state, which replaces the measured arm state written by `updateState`.
 
+The manipulator controller has the same three functions; its step takes no base acceleration: `robot_ctrl->NRIC(tau_n, tau_out)`.
+
 ---
 
 ## Utility: `TaskSpaceData`

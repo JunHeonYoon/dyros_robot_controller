@@ -26,6 +26,7 @@
 #include "dyros_robot_controller/manipulator/HQP_IK.h"
 #include "dyros_robot_controller/manipulator/HQP_ID.h"
 #include "dyros_robot_controller/manipulator/backup_cbf.h"
+#include "dyros_robot_controller/manipulator/NRIC.h"
 
 namespace drc
 {
@@ -838,6 +839,33 @@ namespace drc
                  */
                 void resetBackupCBFInfo();
 
+                // ================================ NRIC ================================
+                /**
+                 * @brief Set up the nonlinear robust internal-loop compensator (NRIC.h).
+                 * @param kr            (double) Gain of the auxiliary torque, per unit of the arm's inertia.
+                 * @param kp            (double) Proportional gain on the position error.
+                 * @param ki            (double) Integral gain on the position error.
+                 * @param inertia_floor (double) Lower bound on the inertia that scales K_r.
+                 * @param reset_error   (double) Position error [rad] beyond which the nominal state is reset.
+                 */
+                void loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
+                                   const double reset_error);
+                /**
+                 * @brief Reset the compensator's nominal state to the measured state of this control cycle.
+                 */
+                void resetNRIC();
+                /**
+                 * @brief One step of the compensator, after the control input of this control cycle. Once it runs,
+                 *        the QPID and backup CBF calls of the next cycle act on its nominal state, which replaces
+                 *        the measured state written by updateState.
+                 * @param tau_n   (Eigen::VectorXd) The controller's torques, gravity included.
+                 * @param tau_out (Eigen::VectorXd) Output torques to apply, gravity included.
+                 */
+                void NRIC(const Eigen::Ref<const VectorXd>& tau_n, Eigen::Ref<Eigen::VectorXd> tau_out);
+                /** @brief The compensator's nominal state. */
+                const VectorXd& getNRICNominalPosition() const;
+                const VectorXd& getNRICNominalVelocity() const;
+
                 int getDof() const { return dof_; }
 
             protected:
@@ -870,6 +898,19 @@ namespace drc
                 VectorXd backup_cbf_w_vel_damping_, backup_cbf_w_acc_damping_;
                 int backup_cbf_cpu_ = -1;
                 bool backup_cbf_realtime_ = false;
+
+                // the compensator and the measured state of this control cycle
+                std::unique_ptr<Manipulator::NRIC> nric_;
+                bool nric_stepped_ = false;                  // the compensator stepped in the last cycle
+                VectorXd control_q_, control_qdot_;          // the state this controller acts on
+                VectorXd measured_q_, measured_qdot_;
+                std::pair<VectorXd,VectorXd> measured_torque_limit_;
+
+                /**
+                 * @brief The state of this control cycle: at a new cycle (a state written by updateState), the measured
+                 *        state is kept and, if the compensator stepped in the previous cycle, replaced by its nominal state.
+                 */
+                void prepareControlState();
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

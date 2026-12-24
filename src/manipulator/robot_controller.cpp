@@ -643,6 +643,7 @@ namespace drc
                 std::cerr << "Size of opt_torque(" << opt_torque.size() << ") is not same as dof_(" << dof_ << ")" << std::endl;
                 return false;
             }
+            prepareControlState();
             QP_mani_ID_->setDesiredTaskAcc(link_xddot_target);
             VectorXd opt_qddot = VectorXd::Zero(dof_);
             opt_torque.setZero();
@@ -692,6 +693,7 @@ namespace drc
                                        Eigen::Ref<Eigen::VectorXd> opt_torque,
                                        std::string& time_verbose)
         {
+            prepareControlState();   // the task error at the state QPID acts on
             std::map<std::string, TaskSpaceData> link_task_data_result;
             for (auto &[link_name, task_data] : link_task_data)
             {
@@ -1100,6 +1102,7 @@ namespace drc
                 return false;
             }
             if(!backup_cbf_) throw std::logic_error("RobotController: the backup CBF is not set up; call loadBackupCBFParam first");
+            prepareControlState();
 
             std::map<std::string, Vector6d> link_xddot_target;
             for (auto &[link_name, task_data] : link_task_data) link_xddot_target[link_name] = task_data.xddot_desired;
@@ -1134,6 +1137,7 @@ namespace drc
                                             Eigen::Ref<Eigen::VectorXd> opt_torque,
                                             std::string& time_verbose)
         {
+            prepareControlState();   // the task error at the state the update acts on
             std::map<std::string, TaskSpaceData> link_task_data_result;
             for (auto &[link_name, task_data] : link_task_data)
             {
@@ -1194,6 +1198,63 @@ namespace drc
         void RobotController::resetBackupCBFInfo()
         {
             if(backup_cbf_) backup_cbf_->resetInfo();
+        }
+
+        void RobotController::prepareControlState()
+        {
+            // updateState wrote the measured state unless the state is still the one written here. After a step of the
+            // compensator the state is replaced by its nominal state, which QPID and the backup CBF act on.
+            if(!nric_ || (robot_data_->getJointPosition() == control_q_ && robot_data_->getJointVelocity() == control_qdot_)) return;
+            measured_q_ = robot_data_->getJointPosition();
+            measured_qdot_ = robot_data_->getJointVelocity();
+            measured_torque_limit_ = robot_data_->getJointEffortLimit();
+            if(nric_stepped_) robot_data_->updateState(nric_->nominalPosition(), nric_->nominalVelocity());
+            nric_stepped_ = false;
+            control_q_ = robot_data_->getJointPosition();
+            control_qdot_ = robot_data_->getJointVelocity();
+        }
+
+        void RobotController::loadNRICParam(const double kr, const double kp, const double ki, const double inertia_floor,
+                                            const double reset_error)
+        {
+            nric_ = std::make_unique<Manipulator::NRIC>(robot_data_, dt_, kr, kp, ki, inertia_floor, reset_error);
+            nric_stepped_ = false;
+            control_q_ = control_qdot_ = VectorXd::Constant(dof_, std::nan("")); // none yet
+        }
+
+        void RobotController::resetNRIC()
+        {
+            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call loadNRICParam first");
+            prepareControlState();
+            nric_->reset(measured_q_, measured_qdot_);
+            // this cycle acts on the measured state, which the reset made the nominal state
+            robot_data_->updateState(measured_q_, measured_qdot_);
+            control_q_ = measured_q_;
+            control_qdot_ = measured_qdot_;
+        }
+
+        void RobotController::NRIC(const Eigen::Ref<const VectorXd>& tau_n, Eigen::Ref<Eigen::VectorXd> tau_out)
+        {
+            if(!nric_) throw std::logic_error("RobotController::NRIC: call loadNRICParam first");
+            if(tau_n.size() != dof_ || tau_out.size() != dof_)
+                throw std::invalid_argument("RobotController::NRIC: sizes differ from dof");
+            prepareControlState();
+            // the nominal model's dynamics over the next step, at the state of this cycle
+            nric_->setNominalDynamics(robot_data_->getMassMatrix(), robot_data_->getNonlinearEffects(), robot_data_->getJointEffortLimit());
+            tau_out = nric_->step(tau_n, measured_q_, measured_qdot_, measured_torque_limit_);
+            nric_stepped_ = true;
+        }
+
+        const VectorXd& RobotController::getNRICNominalPosition() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            return nric_->nominalPosition();
+        }
+
+        const VectorXd& RobotController::getNRICNominalVelocity() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call loadNRICParam first");
+            return nric_->nominalVelocity();
         }
 
     } // namespace Manipulator
