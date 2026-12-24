@@ -1419,10 +1419,10 @@ namespace drc
         {
             prepareControlState();
             const auto actuator_idx = robot_data_->getActuatorIndex();
-            const VectorXd eta_dot_lim = QP_moma_ID_->getEtaDotLimit();
+            const VectorXd v_dot_lim = QP_moma_ID_->getVDotLimit();
             VectorXd opt_qddot = VectorXd::Zero(actuator_dof_);
             VectorXd opt_torque = VectorXd::Zero(actuator_dof_);
-            QP_moma_ID_->getJoint((-Manipulator::BackupCBF::k_b * QP_moma_ID_->getEta()).cwiseMax(-eta_dot_lim).cwiseMin(eta_dot_lim), opt_qddot, opt_torque);
+            QP_moma_ID_->getJoint((-Manipulator::BackupCBF::k_b * QP_moma_ID_->getV()).cwiseMax(-v_dot_lim).cwiseMin(v_dot_lim), opt_qddot, opt_torque);
             if(!opt_qddot.allFinite() || !opt_torque.allFinite())
                 throw std::runtime_error("RobotController::backupPolicy: non-finite input; refusing to actuate");
             opt_qddot_mobile = opt_qddot.segment(actuator_idx.mobi_start, mobi_dof_);

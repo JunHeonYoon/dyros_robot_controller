@@ -48,11 +48,11 @@ namespace drc
             eta_dot_b_ = eta_dot_b;
 
             // the number of rows changes in steps of 8, as every change of the size allocates the memory of the solver
-            s_start_ = si_index_.torque_start + si_index_.torque_size;
-            s_size_ = eta_dof_;
+            s_start_ = si_index_.u_start + si_index_.u_size;
+            s_size_ = v_dof_;
             const int nx = s_start_ + s_size_;
-            const int nineq = (static_cast<int>(b_.size()) + 7) / 8 * 8 + 2 * s_size_;
-            if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, si_index_.con_dyn_size);
+            const int nineq = (static_cast<int>(b_.size()) + 7) / 8 * 8 + 2 * s_size_ + si_index_.mani_size;
+            if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, 0);
         }
 
         void QPBackupCBF::setCost()
@@ -73,19 +73,27 @@ namespace drc
             l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
             u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
 
-            // -s <= eta_dot - eta_dot_b <= s
+            // -s <= eta_dot - eta_dot_b <= s with eta_dot = f + g*u
             const MatrixXd I = MatrixXd::Identity(s_size_, s_size_);
-            A_ineq_ds_.block(0, si_index_.eta_dot_start, s_size_, s_size_) = I;
+            A_ineq_ds_.block(0, si_index_.u_start, s_size_, si_index_.u_size) = g_;
             A_ineq_ds_.block(0, s_start_, s_size_, s_size_) = I;
-            l_ineq_ds_.segment(0, s_size_) = eta_dot_b_;
-            A_ineq_ds_.block(s_size_, si_index_.eta_dot_start, s_size_, s_size_) = -I;
+            l_ineq_ds_.segment(0, s_size_) = eta_dot_b_ - f_;
+            A_ineq_ds_.block(s_size_, si_index_.u_start, s_size_, si_index_.u_size) = -g_;
             A_ineq_ds_.block(s_size_, s_start_, s_size_, s_size_) = I;
-            l_ineq_ds_.segment(s_size_, s_size_) = -eta_dot_b_;
+            l_ineq_ds_.segment(s_size_, s_size_) = f_ - eta_dot_b_;
+
+            // -qddot_mani_max <= qddot_mani <= qddot_mani_max
+            const int row_qddot = 2 * s_size_, row_con = row_qddot + si_index_.mani_size;
+            const VectorXd qddot_mani_max = v_dot_max_.segment(si_index_.mani_start, si_index_.mani_size);
+            const VectorXd f_mani = f_.segment(si_index_.mani_start, si_index_.mani_size);
+            A_ineq_ds_.block(row_qddot, si_index_.u_start, si_index_.mani_size, si_index_.u_size) = g_.middleRows(si_index_.mani_start, si_index_.mani_size);
+            l_ineq_ds_.segment(row_qddot, si_index_.mani_size) = (-qddot_mani_max - f_mani).cwiseMax(-QP::DRC_QP_INFTY);
+            u_ineq_ds_.segment(row_qddot, si_index_.mani_size) = (qddot_mani_max - f_mani).cwiseMin(QP::DRC_QP_INFTY);
 
             // A*eta_dot - c*(s_1 + ... + s_n) >= b
-            A_ineq_ds_.block(2 * s_size_, si_index_.eta_dot_start, b_.size(), s_size_) = A_;
-            A_ineq_ds_.block(2 * s_size_, s_start_, b_.size(), s_size_) = -c_ * RowVectorXd::Ones(s_size_);
-            l_ineq_ds_.segment(2 * s_size_, b_.size()) = b_;
+            A_ineq_ds_.block(row_con, si_index_.u_start, b_.size(), si_index_.u_size) = A_ * g_;
+            A_ineq_ds_.block(row_con, s_start_, b_.size(), s_size_) = -c_ * RowVectorXd::Ones(s_size_);
+            l_ineq_ds_.segment(row_con, b_.size()) = b_ - A_ * f_;
         }
 
         // ================================ Backup CBF ================================
@@ -102,7 +110,7 @@ namespace drc
             QP_moma_ = std::make_unique<QPBackupCBF>(moma_robot_data_, dt, QP::SolverType::DAQP);
 
             // x = (q_mani, x, y, theta, qdot_mani, nu): x and y within the limits of the virtual joints of the URDF, no limit of theta
-            const VectorXd eta_lim = QP_moma_->getEtaLimit();
+            const VectorXd eta_lim = QP_moma_->getVLimit();
             const auto q_lim = moma_robot_data_->getJointPositionLimit();
             const int virtual_start = moma_robot_data_->getJointIndex().virtual_start;
             const VectorXd q_lb = x_lb_.head(mani_dof_), q_ub = x_ub_.head(mani_dof_);
@@ -112,7 +120,7 @@ namespace drc
             x_ub_.resize(q_dof_ + eta_dof_);
             x_lb_ << q_lb, q_lim.first.segment(virtual_start, 2), -std::numeric_limits<double>::infinity(), -eta_lim;
             x_ub_ << q_ub, q_lim.second.segment(virtual_start, 2), std::numeric_limits<double>::infinity(), eta_lim;
-            etadot_lim_ = QP_moma_->getEtaDotLimit();
+            etadot_lim_ = QP_moma_->getVDotLimit();
         }
 
         std::shared_ptr<Manipulator::RobotData> BackupCBF::createRobotData() const
@@ -134,7 +142,7 @@ namespace drc
             const double theta = x_(mani_dof_ + 2);
             x_.head(mani_dof_) = moma_robot_data_->getManiJointPosition();
             x_.segment(mani_dof_, 3) = moma_robot_data_->getVirtualJointPosition().head(3);
-            x_.tail(eta_dof_) = QP_moma_->getEta();
+            x_.tail(eta_dof_) = QP_moma_->getV();
             // the yaw is continuous over the control updates
             x_(mani_dof_ + 2) = theta + std::remainder(x_(mani_dof_ + 2) - theta, 2.0 * M_PI);
         }
@@ -149,7 +157,7 @@ namespace drc
             QP_moma_->setCondition(A, b, c, eta_dot_b);
             if (!QP_moma_->getOptJoint(opt_etadot, opt_torque, time_status)) return false;
             // the solution is applied only if it satisfies every condition
-            const VectorXd solution = QP_moma_->getEtaDot();
+            const VectorXd solution = QP_moma_->getVDot();
             if (num_con_ > 0 && (A * solution - c * (solution - eta_dot_b).lpNorm<1>() - b).minCoeff() < -1e-6) return false;
             eta_dot = solution;
             return true;

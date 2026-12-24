@@ -59,8 +59,8 @@ namespace drc
             s_start_ = si_index_.torque_start + si_index_.torque_size;
             s_size_ = joint_dof_;
             const int nx = s_start_ + s_size_;
-            const int nineq = (static_cast<int>(b_.size()) + 7) / 8 * 8 + 2 * s_size_;
-            if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, si_index_.con_dyn_size);
+            const int nineq = (static_cast<int>(b_.size()) + 7) / 8 * 8 + 3 * s_size_;
+            if (nx != nx_ || nineq != nineqc_) setQPsize(nx, nx, nineq, 0);
         }
 
         void QPBackupCBF::getJoint(const Eigen::Ref<const VectorXd>& qddot, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque)
@@ -88,19 +88,25 @@ namespace drc
             l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
             u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
 
-            // -s <= qddot - qddot_b <= s
+            // -s <= qddot - qddot_b <= s with qddot = f + g*tau
             const MatrixXd I = MatrixXd::Identity(s_size_, s_size_);
-            A_ineq_ds_.block(0, si_index_.qddot_start, s_size_, s_size_) = I;
+            A_ineq_ds_.block(0, si_index_.torque_start, s_size_, si_index_.torque_size) = g_;
             A_ineq_ds_.block(0, s_start_, s_size_, s_size_) = I;
-            l_ineq_ds_.segment(0, s_size_) = qddot_b_;
-            A_ineq_ds_.block(s_size_, si_index_.qddot_start, s_size_, s_size_) = -I;
+            l_ineq_ds_.segment(0, s_size_) = qddot_b_ - f_;
+            A_ineq_ds_.block(s_size_, si_index_.torque_start, s_size_, si_index_.torque_size) = -g_;
             A_ineq_ds_.block(s_size_, s_start_, s_size_, s_size_) = I;
-            l_ineq_ds_.segment(s_size_, s_size_) = -qddot_b_;
+            l_ineq_ds_.segment(s_size_, s_size_) = f_ - qddot_b_;
+
+            // qddot_min <= qddot <= qddot_max
+            const auto qddot_limit = robot_data_->getJointAccelerationLimit();
+            A_ineq_ds_.block(2 * s_size_, si_index_.torque_start, s_size_, si_index_.torque_size) = g_;
+            l_ineq_ds_.segment(2 * s_size_, s_size_) = (qddot_limit.first - f_).cwiseMax(-QP::DRC_QP_INFTY);
+            u_ineq_ds_.segment(2 * s_size_, s_size_) = (qddot_limit.second - f_).cwiseMin(QP::DRC_QP_INFTY);
 
             // A*qddot - c*(s_1 + ... + s_n) >= b
-            A_ineq_ds_.block(2 * s_size_, si_index_.qddot_start, b_.size(), s_size_) = A_;
-            A_ineq_ds_.block(2 * s_size_, s_start_, b_.size(), s_size_) = -c_ * RowVectorXd::Ones(s_size_);
-            l_ineq_ds_.segment(2 * s_size_, b_.size()) = b_;
+            A_ineq_ds_.block(3 * s_size_, si_index_.torque_start, b_.size(), si_index_.torque_size) = A_ * g_;
+            A_ineq_ds_.block(3 * s_size_, s_start_, b_.size(), s_size_) = -c_ * RowVectorXd::Ones(s_size_);
+            l_ineq_ds_.segment(3 * s_size_, b_.size()) = b_ - A_ * f_;
         }
 
         // ================================ Backup CBF ================================

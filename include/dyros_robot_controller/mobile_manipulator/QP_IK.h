@@ -86,7 +86,7 @@ namespace drc
                  * @brief Set the weight vector for the cost terms.
                  * @param w_tracking (Eigen::Vector6d) Weight for task space velocity tracking for all the links in the URDF.
                  * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward v_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const Vector6d& w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -96,7 +96,7 @@ namespace drc
                  * @brief Set the weight vector for the cost terms.
                  * @param link_w_tracking (std::map<std::string, Vector6d>) Weight for task velocity tracking per links.
                  * @param w_vel_damping (Eigen::VectorXd) Weight for actuator velocity damping; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
-                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward eta_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
+                 * @param w_acc_damping (Eigen::VectorXd) Weight for actuator acceleration damping toward v_now; its size must same as mani_dof + 3, [manipulator; v_x, v_y, w].
                  */
                 void setWeight(const std::map<std::string, Vector6d>& link_w_tracking,
                                const Eigen::Ref<const VectorXd>& w_vel_damping,
@@ -123,13 +123,13 @@ namespace drc
                 struct QPIndex
                 {
                     // decision variables
-                    int eta_start; // (qdot_manipulator, base velocity)
+                    int v_start; // (qdot_manipulator, base velocity)
                     int slack_q_mani_min_start;
                     int slack_q_mani_max_start;
                     int slack_sing_start;
                     int slack_sel_col_start;
     
-                    int eta_size;
+                    int v_size;
                     int slack_q_mani_min_size;
                     int slack_q_mani_max_size;
                     int slack_sing_size;
@@ -156,14 +156,14 @@ namespace drc
                 int actuator_dof_;                                           // Number of actuators in the mobile manipulator
                 int mani_dof_;                                               // Number of joints in the manipulator
                 int mobi_dof_;                                               // Number of degrees of freedom in the mobile base
-                int eta_dof_;                                                // Size of eta
-                std::vector<int> eta_idx_;                                   // eta = [qdot_mani; v_x, v_y, w](eta_idx_), without v_y for the differential drive
-                MatrixXd S_eta_;                                             // qdot_actuated = S_eta * eta
+                int v_dof_;                                                  // Size of v
+                std::vector<int> v_idx_;                                     // v = [qdot_mani; v_x, v_y, w](v_idx_), without v_y for the differential drive
+                MatrixXd S_v_;                                               // qdot_actuated = S_v * v
 
                 std::map<std::string, Vector6d> link_xdot_desired_; // Desired task velocity per links
-                std::map<std::string, Vector6d> link_w_tracking_;   // weight for task velocity tracking per links; || x_i_dot_des - J_i_tilda*eta ||
-                VectorXd w_vel_damping_;                            // weight for actuator velocity damping; || eta ||
-                VectorXd w_acc_damping_;                            // weight for actuator acceleration damping; || (eta - eta_now) / dt ||
+                std::map<std::string, Vector6d> link_w_tracking_;   // weight for task velocity tracking per links; || x_i_dot_des - J_i_tilda*v ||
+                VectorXd w_vel_damping_;                            // weight for actuator velocity damping; || v ||
+                VectorXd w_acc_damping_;                            // weight for actuator acceleration damping; || (v - v_now) / dt ||
 
                 Manipulator::AllPairDistResult dist_data_; // self collision distances of every pair of vertices
 
@@ -172,8 +172,8 @@ namespace drc
                  *        Use slack variables (s) to increase feasibility of QP.
                  *
                  *   ```
-                 *      min     Σ_i || x_i_dot_des - J_i_tilda*eta ||_Wi^2
-                 *    [eta,s]     + || (eta - eta_now) / dt ||_W2^2
+                 *      min     Σ_i || x_i_dot_des - J_i_tilda*v ||_Wi^2
+                 *    [v,s]     + || (v - v_now) / dt ||_W2^2
                  *               + 1000*s
                  *   ```
                  */
@@ -182,7 +182,7 @@ namespace drc
                  * @brief Set the bound constraint which limits actuator velocities and keeps all slack variables non-negative.
                  *
                  *   ```
-                 *   subject to [ qdot_mani_min ] <= [ eta ] <= [ qdot_mani_max ]
+                 *   subject to [ qdot_mani_min ] <= [ v ] <= [ qdot_mani_max ]
                  *              [      0        ]    [  s  ]    [     inf       ]
                  *   ```
                  */
@@ -197,7 +197,7 @@ namespace drc
                  *     h_max(q_mani) = q_mani_max - q_mani >= 0  ->  hdot_max(q_mani) = -qdot_mani
                  *
                  *   ```
-                 *   => subject to [  I_mani  I ] * [ eta ] >= [ -a*(q_mani - q_mani_min) ]
+                 *   => subject to [  I_mani  I ] * [ v ] >= [ -a*(q_mani - q_mani_min) ]
                  *                 [ -I_mani  I ]   [  s  ]    [ -a*(q_mani_max - q_mani) ]
                  *   ```
                  *
@@ -206,7 +206,7 @@ namespace drc
                  *     hdot_sing = ∇_(q_mani) manipulability.T * qdot_mani
                  *
                  *   ```
-                 *   => subject to [ ∇_(q_mani) manipulability.T  I ] * [ eta ] >= [ -a*(manipulability - eps_sing_min) ]
+                 *   => subject to [ ∇_(q_mani) manipulability.T  I ] * [ v ] >= [ -a*(manipulability - eps_sing_min) ]
                  *                                                      [  s  ]
                  *   ```
                  *
@@ -215,7 +215,7 @@ namespace drc
                  *     hdot_col = ∇_(q_mani) self_dist^T * qdot_mani
                  *
                  *   ```
-                 *   => subject to [ ∇_(q_mani) self_dist.T  I ] * [ eta ] >= [ -a*(self_dist - eps_selcol_min) ]
+                 *   => subject to [ ∇_(q_mani) self_dist.T  I ] * [ v ] >= [ -a*(self_dist - eps_selcol_min) ]
                  *                                                 [  s  ]
                  *   ```
                  */

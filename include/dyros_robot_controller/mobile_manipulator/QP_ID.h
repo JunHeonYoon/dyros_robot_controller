@@ -109,28 +109,28 @@ namespace drc
 
                 /**
                  * @brief Get the optimal joint acceleration and torque by solving QP.
-                 * @param opt_etadot   (Eigen::VectorXd) Optimal joint acceleration.
+                 * @param opt_qddot   (Eigen::VectorXd) Optimal joint acceleration.
                  * @param opt_torque   (Eigen::VectorXd) Optimal joint torque; zero for the mobile base.
                  * @param time_status  (TimeDuration) Time durations structure for the QP solving process
                  * @return (bool) True if the problem was solved successfully.
                  */
-                bool getOptJoint(Eigen::Ref<Eigen::VectorXd> opt_etadot, Eigen::Ref<Eigen::VectorXd> opt_torque, QP::TimeDuration &time_status);
+                bool getOptJoint(Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque, QP::TimeDuration &time_status);
 
                 /**
-                 * @brief Get the joint acceleration and torque of a given eta_dot instead of the solution of the QP.
-                 * @param eta_dot      (Eigen::VectorXd) Acceleration of eta.
-                 * @param opt_etadot   (Eigen::VectorXd) Joint acceleration.
+                 * @brief Get the joint acceleration and torque of a given v_dot instead of the solution of the QP.
+                 * @param v_dot      (Eigen::VectorXd) Acceleration of v.
+                 * @param opt_qddot   (Eigen::VectorXd) Joint acceleration.
                  * @param opt_torque   (Eigen::VectorXd) Joint torque; zero for the mobile base.
                  */
-                void getJoint(const Eigen::Ref<const VectorXd>& eta_dot, Eigen::Ref<Eigen::VectorXd> opt_etadot, Eigen::Ref<Eigen::VectorXd> opt_torque);
+                void getJoint(const Eigen::Ref<const VectorXd>& v_dot, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque);
 
-                /** @brief Get eta = (qdot_mani, base velocity) at the current state. */
-                VectorXd getEta() const;
-                /** @brief Get eta_dot of the last call. */
-                const VectorXd& getEtaDot() const { return eta_dot_prev_; }
-                /** @brief Get the limits of |eta| and |eta_dot|. */
-                const VectorXd& getEtaLimit() const { return eta_max_; }
-                const VectorXd& getEtaDotLimit() const { return eta_dot_max_; }
+                /** @brief Get v = (qdot_mani, base velocity) at the current state. */
+                VectorXd getV() const;
+                /** @brief Get v_dot of the last call. */
+                const VectorXd& getVDot() const { return v_dot_prev_; }
+                /** @brief Get the limits of |v| and |v_dot|. */
+                const VectorXd& getVLimit() const { return v_max_; }
+                const VectorXd& getVDotLimit() const { return v_dot_max_; }
     
             protected:
                 /**
@@ -138,17 +138,17 @@ namespace drc
                  */
                 struct QPIndex
                 {
-                    // decision variables
-                    int eta_dot_start; // (qddot_manipulator, base acceleration)
-                    int torque_start;  // torque_manipulator
-    
-                    int eta_dot_size;
-                    int torque_size;
-                    
-                    // equality
-                    int con_dyn_start; // dynamics constraint
-    
-                    int con_dyn_size;
+                    // decision variables: u = (torque_manipulator, base acceleration)
+                    int u_start;
+
+                    int u_size;
+
+                    // manipulator and mobile base in u and in v = (qdot_manipulator, base velocity)
+                    int mani_start;
+                    int base_start;
+
+                    int mani_size;
+                    int base_size;
                     
                     // inequality
                     int con_q_mani_min_start;    // min q_manipulator
@@ -161,6 +161,7 @@ namespace drc
                     int con_base_pos_max_start;  // mobile base position max
                     int con_base_vel_min_start;  // mobile base velocity min
                     int con_base_vel_max_start;  // mobile base velocity max
+                    int con_qddot_mani_start;    // qddot_manipulator limit
     
                     int con_q_mani_min_size;    // min q_manipulator size
                     int con_q_mani_max_size;    // max q_manipulator size
@@ -172,6 +173,7 @@ namespace drc
                     int con_base_pos_max_size;  // mobile base position max size
                     int con_base_vel_min_size;  // mobile base velocity min size
                     int con_base_vel_max_size;  // mobile base velocity max size
+                    int con_qddot_mani_size;    // qddot_manipulator limit size
                 }si_index_;
     
                 std::shared_ptr<MobileManipulator::RobotData> robot_data_; // Shared pointer to the robot data class.
@@ -179,28 +181,30 @@ namespace drc
                 int actuator_dof_;                                         // Number of actuators in the mobile manipulator
                 int mani_dof_;                                             // Number of joints in the manipulator
                 int mobi_dof_;                                             // Number of degrees of freedom in the mobile base
-                int eta_dof_;                                              // Size of eta
-                std::vector<int> eta_idx_;                                 // eta = [qdot_mani; v_x, v_y, w](eta_idx_), without v_y for the differential drive
+                int v_dof_;                                                // Size of v
+                std::vector<int> v_idx_;                                   // v = [qdot_mani; v_x, v_y, w](v_idx_), without v_y for the differential drive
                 
                 std::map<std::string, Vector6d> link_xddot_desired_; // Desired task acceleration per links
-                std::map<std::string, Vector6d> link_w_tracking_; // weight for task acceleration tracking per links; || x_i_ddot_des - J_i_tilda*eta_dot - J_i_tilda_dot*eta ||
-                VectorXd w_vel_damping_;                          // weight for actuator velocity damping;            || eta_dot*dt + eta ||
-                VectorXd w_acc_damping_;                          // weight for actuator acceleration damping;        || eta_dot ||
+                std::map<std::string, Vector6d> link_w_tracking_; // weight for task acceleration tracking per links; || x_i_ddot_des - J_i_tilda*v_dot - J_i_tilda_dot*v ||
+                VectorXd w_vel_damping_;                          // weight for actuator velocity damping;            || v_dot*dt + v ||
+                VectorXd w_acc_damping_;                          // weight for actuator acceleration damping;        || v_dot ||
 
-                VectorXd eta_max_;         // limits of eta
-                VectorXd eta_dot_max_;     // limits of eta_dot
+                VectorXd v_max_;         // limits of v
+                VectorXd v_dot_max_;     // limits of v_dot
 
                 // model at the current state
-                VectorXd eta_;             // (qdot_mani, base velocity)
-                MatrixXd S_eta_;           // qdot_actuated = S_eta * eta
-                VectorXd S_dot_eta_;       // qddot = S * S_eta * eta_dot + S_dot_eta
-                MatrixXd M_tilda_;         // torque_mani = M_tilda * eta_dot + g_tilda
+                VectorXd v_;             // (qdot_mani, base velocity)
+                MatrixXd S_v_;           // qdot_actuated = S_v * v
+                VectorXd S_dot_v_;       // qddot = S * S_v * v_dot + S_dot_v
+                MatrixXd M_tilda_;       // torque_mani = M_tilda * v_dot + g_tilda
                 VectorXd g_tilda_;
+                VectorXd f_;             // v_dot = f + g*u
+                MatrixXd g_;
                 Manipulator::AllPairDistResult dist_data_; // self collision distances of every pair of vertices
 
-                // eta_dot and torque of the last call
-                VectorXd eta_dot_prev_;
-                VectorXd torque_prev_;
+                // v_dot and u of the last call
+                VectorXd v_dot_prev_;
+                VectorXd u_prev_;
 
                 /** @brief Set the indices and the size of the QP for the number of task links. */
                 void setQPIndex(const int num_links);
@@ -208,40 +212,45 @@ namespace drc
                 void updateModel();
                 /** @brief Update the self collision distances, and the size of the QP if they need more constraints. */
                 virtual void updateSelfCollision();
-                /** @brief Set the joint acceleration and torque from eta_dot and the manipulator torque. */
-                void setOutput(const Eigen::Ref<const VectorXd>& eta_dot, const Eigen::Ref<const VectorXd>& torque,
-                               Eigen::Ref<Eigen::VectorXd> opt_etadot, Eigen::Ref<Eigen::VectorXd> opt_torque);
+                /** @brief Set the joint acceleration and torque from u. */
+                void setOutput(const Eigen::Ref<const VectorXd>& u, Eigen::Ref<Eigen::VectorXd> opt_qddot, Eigen::Ref<Eigen::VectorXd> opt_torque);
 
                 /**
                  * @brief Set the cost function which minimizes task space acceleration error.
-                 *        eta = (qdot_mani, base velocity) and u = (tau, base acceleration), u_prev is u of the last call.
+                 *        v = (qdot_mani, base velocity) and u = (tau, base acceleration) with v_dot = f + g*u, u_prev is u of the last call.
                  *
                  *   ```
-                 *         min      Σ_i || x_i_ddot_des - J_i_tilda*eta_dot - J_i_tilda_dot*eta ||_W1_i^2
-                 *    [eta_dot,tau]   + || eta_dot ||_W2^2
-                 *                    + || dt*eta_dot + eta ||_W3^2
-                 *                    + 10*|| u - u_prev ||^2
+                 *      min      Σ_i || x_i_ddot_des - J_i_tilda*v_dot - J_i_tilda_dot*v ||_W1_i^2
+                 *      [u]        + || v_dot ||_W2^2
+                 *                 + || dt*v_dot + v ||_W3^2
+                 *                 + 10*|| u - u_prev ||^2
                  *
-                 *   =>    min        1/2 [ eta_dot ]^T * [ 2*Σ(J_i_tilda.T*W1_i*J_i_tilda) + damping   0  ] * [ eta_dot ]
-                 *    [eta_dot,tau]       [   tau   ]     [                  0                         20*I ]   [   tau   ]
+                 *   =>    min       1/2 * v_dot^T * H * v_dot + h^T * v_dot + 10*|| u - u_prev ||^2
+                 *         [u]       H = 2*Σ(J_i_tilda.T*W1_i*J_i_tilda) + 2*W2 + 2*dt^2*W3
+                 *                   h = -2*Σ(J_i_tilda.T*W1_i*(x_i_ddot_des - J_i_tilda_dot*v)) + 2*dt*W3*v
                  *
-                 *                      + [ -2*Σ(J_i_tilda.T*W1_i*(x_i_ddot_des - J_i_tilda_dot*eta)) + damping ].T * [ eta_dot ]
-                 *                        [                             -20*tau_prev                             ]     [   tau   ]
+                 *   =>    min       1/2 * u^T * (g.T*H*g + 20*I) * u + (g.T*(H*f + h) - 20*u_prev)^T * u
+                 *         [u]
                  *   ```
-                 *   The cost of the input change is on the base rows of eta_dot as well: 20*I and -20*(base acceleration of u_prev).
                  */
                 void setCost() override;
                 /**
-                 * @brief Set the bound constraint which limits the accelerations and the torque command.
+                 * @brief Set the bound constraint which limits the torque command and the base acceleration.
                  *
                  *   ```
-                 *   subject to [  -eta_dot_max  ] <= [ eta_dot ] <= [  eta_dot_max  ]
-                 *              [   -tau_max     ]    [   tau   ]    [    tau_max    ]
+                 *   subject to [   -tau_max    ] <= u <= [    tau_max    ]
+                 *              [ -base_acc_max ]         [  base_acc_max ]
                  *   ```
                  */
                 void setBoundConstraint() override;
                 /**
                  * @brief Set the inequality constraints which limit manipulator joint angles and velocities and mobile base position and velocity, avoid singularity and self collision by 1st or 2nd-order CBF.
+                 *
+                 * Every constraint is on v_dot, lb <= A*v_dot <= ub, and with v_dot = f + g*u
+                 *
+                 *   ```
+                 *   subject to lb - A*f <= A*g*u <= ub - A*f
+                 *   ```
                  *
                  * 1st-order CBF condition: hdot(x) >= -a*h(x)
                  * 2nd-order CBF condition: hddot(x) >= -2*a*hdot(x) - a^2*h(x)
@@ -251,8 +260,8 @@ namespace drc
                  *     h_p_max(q_mani) = q_mani_max - q_mani >= 0  ->  hdot_p_max = -qdot_mani  ->  hddot_p_max = -qddot_mani
                  *
                  *   ```
-                 *   => subject to [  I_mani  0 ] * [ eta_dot ] >= [ -2*a*qdot_mani - a^2*(q_mani - q_mani_min) ]
-                 *                 [ -I_mani  0 ]   [   tau   ]    [  2*a*qdot_mani - a^2*(q_mani_max - q_mani) ]
+                 *   => subject to [  I_mani  0 ] * v_dot >= [ -2*a*qdot_mani - a^2*(q_mani - q_mani_min) ]
+                 *                 [ -I_mani  0 ]            [  2*a*qdot_mani - a^2*(q_mani_max - q_mani) ]
                  *   ```
                  *
                  *  2. (1st-order CBF) Manipulator joint velocity limit:
@@ -260,8 +269,8 @@ namespace drc
                  *     h_v_max(qdot_mani) = qdot_mani_max - qdot_mani >= 0  ->  hdot_v_max = -qddot_mani
                  *
                  *   ```
-                 *   => subject to [  I_mani  0 ] * [ eta_dot ] >= [ -a*(qdot_mani - qdot_mani_min) ]
-                 *                 [ -I_mani  0 ]   [   tau   ]    [ -a*(qdot_mani_max - qdot_mani) ]
+                 *   => subject to [  I_mani  0 ] * v_dot >= [ -a*(qdot_mani - qdot_mani_min) ]
+                 *                 [ -I_mani  0 ]            [ -a*(qdot_mani_max - qdot_mani) ]
                  *   ```
                  *
                  *  3. (2nd-order CBF) Singularity avoidance of every task link:
@@ -270,8 +279,7 @@ namespace drc
                  *     hddot_sing = (∇_(q_mani) manipulability.T)dot * qdot_mani + ∇_(q_mani) manipulability.T * qddot_mani
                  *
                  *   ```
-                 *   => subject to [ ∇_(q_mani) manipulability.T  0 ] * [ eta_dot ] >= [ -(∇_(q_mani) manipulability.T)dot*qdot_mani - 2*a*∇_(q_mani) manipulability.T*qdot_mani - a^2*(manipulability - eps_sing_min) ]
-                 *                                                      [   tau   ]
+                 *   => subject to [ ∇_(q_mani) manipulability.T  0 ] * v_dot >= [ -(∇_(q_mani) manipulability.T)dot*qdot_mani - 2*a*∇_(q_mani) manipulability.T*qdot_mani - a^2*(manipulability - eps_sing_min) ]
                  *   ```
                  *
                  *  4. (2nd-order CBF) Self collision avoidance of every pair of vertices:
@@ -280,25 +288,18 @@ namespace drc
                  *     hddot_selcol = (∇_(q_mani) self_dist.T)dot * qdot_mani + ∇_(q_mani) self_dist.T * qddot_mani
                  *
                  *   ```
-                 *   => subject to [ ∇_(q_mani) self_dist.T  0 ] * [ eta_dot ] >= [ -(∇_(q_mani) self_dist.T)dot*qdot_mani - 2*a*∇_(q_mani) self_dist.T*qdot_mani - a^2*(self_dist - eps_selcol_min) ]
-                 *                                                 [   tau   ]
+                 *   => subject to [ ∇_(q_mani) self_dist.T  0 ] * v_dot >= [ -(∇_(q_mani) self_dist.T)dot*qdot_mani - 2*a*∇_(q_mani) self_dist.T*qdot_mani - a^2*(self_dist - eps_selcol_min) ]
                  *   ```
                  *
                  *  5. (2nd-order CBF) Mobile base position limit: x and y within the limits of the virtual joints of the URDF
                  *  6. (1st-order CBF) Mobile base velocity limit
+                 *  7. Manipulator joint acceleration limit: -qddot_mani_max <= qddot_mani <= qddot_mani_max
                  */
                 void setIneqConstraint() override;
                 /**
-                 * @brief Set the equality constraint which forces accelerations and manipulator torques to match the equations of motion.
-                 *
-                 *   ```
-                 *   subject to M_tilda * eta_dot + g_tilda = tau
-                 *
-                 *   => subject to [ M_tilda  -I ] * [ eta_dot ] = [ -g_tilda ]
-                 *                                   [   tau   ]
-                 *   ```
+                 * @brief No equality constraint: the equations of motion M_tilda * v_dot + g_tilda = tau are in v_dot = f + g*u.
                  */
-                void setEqConstraint() override;
+                void setEqConstraint() override {}
         };
     } // namespace MobileManipulator
 } // namespace drc

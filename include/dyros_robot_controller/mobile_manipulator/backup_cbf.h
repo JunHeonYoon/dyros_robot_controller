@@ -31,12 +31,13 @@ namespace drc
         /**
          * @brief Class for solving the QP of the backup CBF for mobile manipulators.
          *
-         * This class inherits from QPID and replaces its inequality constraints by the conditions of the backup CBF:
+         * This class inherits from QPID and replaces its inequality constraints by the conditions of the backup CBF,
+         * with eta_dot = f + g*u:
          *
          *   ```
-         *         min          cost of QPID
-         *   [eta_dot,tau,s]
-         *   subject to  bounds and dynamics of QPID
+         *      min      cost of QPID
+         *     [u,s]
+         *   subject to  bounds of QPID,   -qddot_mani_max <= qddot_mani <= qddot_mani_max
          *               A*eta_dot - c*(s_1 + ... + s_n) >= b,   -s <= eta_dot - eta_dot_b <= s
          *   ```
          */
