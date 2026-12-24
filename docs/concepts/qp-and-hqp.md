@@ -140,12 +140,23 @@ The damping weights \(W_2\) and \(W_3\) have `mani_dof + 3` entries for every dr
 
 ## QPID — QP Inverse Dynamics {#qpid-objective}
 
-QPID computes joint accelerations \(\ddot{q}\) and torques \(\tau\) from desired task-space accelerations. Its constraints have no slack variables.
+QPID computes torques \(\tau\) from desired task-space accelerations. The torque is the only variable; the joint acceleration \(\ddot{q}\) follows from it by the robot dynamics. Its constraints have no slack variables.
+
+### Robot dynamics
+
+\[
+M(q)\,\ddot{q} + \text{nle}(q,\dot{q}) = \tau
+\quad\Leftrightarrow\quad
+\ddot{q} = f + g\,\tau, \qquad
+f = -M^{-1}\,\text{nle}, \quad g = M^{-1}
+\]
+
+where \(\text{nle} = c(q,\dot{q}) + g(q)\). The cost and the constraints below are written with \(\ddot{q}\) and brought to the torque by this relation, so the QP has no equality constraint: a constraint \(l \leq A\,\ddot{q} \leq u\), which the acceleration limits and the CBF constraints are, enters the QP as \(l - A f \leq A\,g\,\tau \leq u - A f\), and the torque limits are the bounds of the variable.
 
 ### Objective function
 
 \[
-\min_{\ddot{q},\,\tau} \quad
+\min_{\tau} \quad
 \underbrace{\sum_i \left\| \ddot{x}^d_i - J_i\ddot{q} - \dot{J}_i\dot{q} \right\|^2_{W_{1,i}}}_{\text{task tracking}}
 + \underbrace{\left\| \ddot{q} \right\|^2_{W_2}}_{\text{accel. damping}}
 + \underbrace{\left\| \Delta t\,\ddot{q} + \dot{q} \right\|^2_{W_3}}_{\text{velocity damping}}
@@ -154,20 +165,18 @@ QPID computes joint accelerations \(\ddot{q}\) and torques \(\tau\) from desired
 
 where \(\tau_{\text{prev}}\) is the torque of the last call that had a solution; the term is left out until there is one.
 
-In standard QP form \(z = [\ddot{q};\, \tau]\):
+The first three terms are \(\tfrac{1}{2}\ddot{q}^T H\,\ddot{q} + h^T\ddot{q}\) with
 
 \[
-P = \begin{bmatrix}
-2\sum_i J_i^T W_{1,i} J_i + 2W_2 + 2\Delta t^2 W_3 & 0 \\
-0 & 20\,I
-\end{bmatrix}
+H = 2\sum_i J_i^T W_{1,i} J_i + 2W_2 + 2\Delta t^2 W_3, \qquad
+h = -2\sum_i J_i^T W_{1,i}(\ddot{x}^d_i - \dot{J}_i\dot{q}) + 2\Delta t\, W_3\dot{q}
 \]
 
+In standard QP form \(z = \tau\):
+
 \[
-q = \begin{bmatrix}
--2\sum_i J_i^T W_{1,i}(\ddot{x}^d_i - \dot{J}_i\dot{q}) + 2\Delta t\, W_3\dot{q} \\
--20\,\tau_{\text{prev}}
-\end{bmatrix}
+P = g^T H\, g + 20\,I, \qquad
+q = g^T (H f + h) - 20\,\tau_{\text{prev}}
 \]
 
 ### Weight parameters
@@ -179,18 +188,6 @@ q = \begin{bmatrix}
 | \(W_3 = \text{diag}(w_{\text{vel}})\) | `setQPIDJointVelGain` | Penalty of the joint velocity after one control period |
 
 The defaults are 1 for all three. Note that \(W_2\) is the acceleration weight here and the velocity weight in QPIK.
-
-### Equality constraint — robot dynamics
-
-\[
-M(q)\,\ddot{q} + \text{nle}(q,\dot{q}) = \tau
-\quad\Leftrightarrow\quad
-\begin{bmatrix} M & -I \end{bmatrix}
-\begin{bmatrix} \ddot{q} \\ \tau \end{bmatrix}
-= -\text{nle}
-\]
-
-where \(\text{nle} = c(q,\dot{q}) + g(q)\).
 
 ### Bounds
 
