@@ -6,7 +6,7 @@ task_links: [fr3_hand_tcp]   # links whose manipulability is constrained
 
 # Calibrated coefficients of the margins for the [joint position, velocity, manipulability, self collision, base position]
 # constraints: eps_disc = c_disc * Delta_s_max, eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2.
-# A condition with h > 1.1 * L_w * w_bar * T_c is omitted, w_bar = 2 * ||acceleration limits|| + eta_ddot_max * T_c.
+# A condition with h > 1.1 * L_w * w_bar * T_c is omitted, w_bar = 2 * ||acceleration limits|| + v_ddot_max * T_c.
 # If they are missing, or calibrated_for = [rho, T, kappa, s_bar_R, sum of h at the middle of the limits] differs from the
 # robot and the parameters, they are calibrated when the file is loaded (minutes) and written here.
 L_w: [0.5258737332, 1, 0.05166088435, 0.3367054955, 0.3418815779]
@@ -14,4 +14,4 @@ c_disc: [0, 0, 0.0002173021635, 0.005351783697, 0.0002937446404]
 c_reuse_1: [0.007333068452, 0, 0.03588928502, 0.1243396921, 0.04781309707]
 c_reuse_2: [0.05499801339, 0, 0.2691696376, 0.9325476904, 0.358598228]
 calibrated_for: [0.858627, 3.414372957, 15, 11.32907494, 40093.0638]
-eta_ddot_max: [7593.89856]
+v_ddot_max: [7593.89856]

@@ -1489,16 +1489,16 @@ namespace drc
                 throw std::invalid_argument("RobotController::NRIC: sizes differ from mani_dof and mobi_dof");
             prepareControlState();
             // the nominal model's dynamics over the next step: the arm block of the whole body at the state of this
-            // cycle, whose bias carries the base's coupling at the commanded wheel acceleration, qddot = S * eta_dot +
-            // S_dot * eta with S_dot by a forward difference
+            // cycle, whose bias carries the base's coupling at the commanded wheel acceleration, qddot = S * qddot_actuated +
+            // S_dot * qdot_actuated with S_dot by a forward difference
             const auto actuator_idx = robot_data_->getActuatorIndex();
             const MatrixXd M = robot_data_->getMassMatrixActuated();
             const MatrixXd S_next = robot_data_->computeSelectionMatrix(robot_data_->getVirtualJointPosition() + 1e-6 * robot_data_->getVirtualJointVelocity(),
                                                                         robot_data_->getMobileJointPosition() + 1e-6 * robot_data_->getMobileJointVelocity());
-            const VectorXd S_dot_eta = (S_next - robot_data_->getSelectionMatrix()) / 1e-6 * robot_data_->getJointVelocityActuated();
+            const VectorXd S_dot_qdot = (S_next - robot_data_->getSelectionMatrix()) / 1e-6 * robot_data_->getJointVelocityActuated();
             nric_->setNominalDynamics(M.block(actuator_idx.mani_start, actuator_idx.mani_start, mani_dof_, mani_dof_),
                                       robot_data_->mani.getNonlinearEffects()
-                                      + (robot_data_->getMassMatrix() * S_dot_eta).segment(robot_data_->getJointIndex().mani_start, mani_dof_)
+                                      + (robot_data_->getMassMatrix() * S_dot_qdot).segment(robot_data_->getJointIndex().mani_start, mani_dof_)
                                       + M.block(actuator_idx.mani_start, actuator_idx.mobi_start, mani_dof_, mobi_dof_) * qddot_mobile,
                                       robot_data_->mani.getJointEffortLimit());
             tau_out = nric_->step(tau_n, measured_q_mani_, measured_qdot_mani_, measured_torque_limit_mani_);

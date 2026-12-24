@@ -316,13 +316,13 @@ The hierarchy is rebuilt automatically when the number of tasks per level change
 
 ## Backup CBF {#backup-cbf}
 
-The backup CBF is a safety filter on QPID. From the current state the backup policy \(\pi_b\), which stops the robot (\(\dot{\eta} = \text{Sat}(-k_b\,\eta)\) for the velocity \(\eta\)), is rolled out, and the constraint functions \(h_i\) of QPID — joint position and velocity limits, manipulability of the task links, self collision, and the base position of a mobile manipulator — are constrained along the rollout at \(N\) backup time instances, with the class \(\mathcal{K}\) function \(\alpha(h) = \kappa h\). The cost and the bounds are those of QPID; its CBF inequality constraints are replaced by the conditions of the backup CBF,
+The backup CBF is a safety filter on QPID. From the current state the backup policy \(\pi_b\), under which the velocity \(v\) decelerates by \(\dot{v}^b = \text{Sat}(-k_b\,v)\) and the robot stops, is rolled out, and the constraint functions \(h_i\) of QPID — joint position and velocity limits, manipulability of the task links, self collision, and the base position of a mobile manipulator — are constrained along the rollout at \(N\) backup time instances, with the class \(\mathcal{K}\) function \(\alpha(h) = \kappa h\). The cost and the bounds are those of QPID; its CBF inequality constraints are replaced by the conditions of the backup CBF,
 
 \[
-A\,\ddot{q} - c\,\left\| \ddot{q} - \ddot{q}_b \right\|_1 \geq b ,
+A\,\dot{v} - c\,\left\| \dot{v} - \dot{v}^b \right\|_1 \geq b ,
 \]
 
-where \(\ddot{q}_b\) is the acceleration of the backup policy. Where the solution of the QP cannot be applied, the input of the backup policy is applied and the call returns `false`.
+where \(\dot{v}\) is the acceleration under the input (\(v = \dot{q}\) for a manipulator). Where the solution of the QP cannot be applied, the input of the backup policy is applied and the call returns `false`.
 
 | Type | Description |
 | --- | --- |
@@ -339,7 +339,7 @@ where \(\ddot{q}_b\) is the acceleration of the backup policy. Where the solutio
 | `rho` | Radius of the reuse region \(\mathcal{R}(x_r)\) of `MULTI_RATE` |
 | `task_links` | Links whose manipulability is constrained |
 
-The file also holds the coefficients of the margins of the conditions (`L_w`, `c_disc`, `c_reuse_1`, `c_reuse_2`, `eta_ddot_max`, `calibrated_for`). If they are missing, or were calibrated for another robot or parameter, they are calibrated when the file is loaded, which takes minutes, and written to the file.
+The file also holds the coefficients of the margins of the conditions (`L_w`, `c_disc`, `c_reuse_1`, `c_reuse_2`, `v_ddot_max`, `calibrated_for`). If they are missing, or were calibrated for another robot or parameter, they are calibrated when the file is loaded, which takes minutes, and written to the file.
 
 See the [C++ API](../api/cpp.md#backup-cbf) and the [Python API](../api/python.md#backup-cbf) for the calls.
 

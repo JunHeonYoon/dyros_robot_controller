@@ -977,7 +977,7 @@ namespace drc
                                             Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
                                             const bool time_verbose=false);
                 /**
-                 * @brief The input of the backup policy pi_b = Sat(-k_b eta) at the current state: what BackupCBF
+                 * @brief The input of the backup policy pi_b, v_dot = Sat(-k_b v), at the current state: what BackupCBF
                  *        applies where no QP solution may be applied, and what the caller applies when QPID fails.
                  * @param opt_qddot_mobile       (Eigen::VectorXd) Output mobile wheel accelerations.
                  * @param opt_torque_manipulator (Eigen::VectorXd) Output manipulator joint torques, gravity included.

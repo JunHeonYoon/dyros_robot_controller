@@ -859,7 +859,7 @@ class RobotController(drc_cpp.ManipulatorRobotController):
         The status of the backup CBF and the record of its last control update.
 
         Returns:
-            (BackupCBFInfo) updates, backup_updates, rollouts, C_c, C_r, T_c, qp_success, t, x, eta_dot, torque, t_r, x_r, N, delta_x.
+            (BackupCBFInfo) updates, backup_updates, rollouts, C_c, C_r, T_c, qp_success, t, x, v_dot, torque, t_r, x_r, N, delta_x.
         """
         return super().getBackupCBFInfo()
 

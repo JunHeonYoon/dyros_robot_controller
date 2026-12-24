@@ -32,22 +32,22 @@ namespace drc
          * @brief Class for solving the QP of the backup CBF for mobile manipulators.
          *
          * This class inherits from QPID and replaces its inequality constraints by the conditions of the backup CBF,
-         * with eta_dot = f + g*u:
+         * with v_dot = f + g*u:
          *
          *   ```
          *      min      cost of QPID
          *     [u,s]
          *   subject to  bounds of QPID,   -qddot_mani_max <= qddot_mani <= qddot_mani_max
-         *               A*eta_dot - c*(s_1 + ... + s_n) >= b,   -s <= eta_dot - eta_dot_b <= s
+         *               A*v_dot - c*(s_1 + ... + s_n) >= b,   -s <= v_dot - v_dot_b <= s
          *   ```
          */
         class QPBackupCBF : public QPID
         {
             public:
                 using QPID::QPID;
-                /** @brief Set the conditions A*eta_dot - c*||eta_dot - eta_dot_b||_1 >= b. */
+                /** @brief Set the conditions A*v_dot - c*||v_dot - v_dot_b||_1 >= b. */
                 void setCondition(const Eigen::Ref<const MatrixXd>& A, const Eigen::Ref<const VectorXd>& b,
-                                  const Eigen::Ref<const VectorXd>& c, const Eigen::Ref<const VectorXd>& eta_dot_b);
+                                  const Eigen::Ref<const VectorXd>& c, const Eigen::Ref<const VectorXd>& v_dot_b);
                 /** @brief Set the robot data used by the QP. */
                 void setRobotData(std::shared_ptr<MobileManipulator::RobotData> robot_data) { robot_data_ = robot_data; }
 
@@ -58,16 +58,16 @@ namespace drc
                 void setIneqConstraint() override;
 
                 MatrixXd A_;
-                VectorXd b_, c_, eta_dot_b_;
+                VectorXd b_, c_, v_dot_b_;
                 int s_start_ = 0, s_size_ = 0;
         };
 
         /**
          * @brief Class for the backup CBF safety filter for mobile manipulators.
          *
-         * This class inherits from Manipulator::BackupCBF and adds the mobile base to the state, q = (q_mani, xi_b) with the
-         * base pose xi_b = (x, y, theta) and eta = (qdot_mani, nu) with the base twist nu = (v_x[, v_y], omega). The QP is the
-         * one of QPID with the conditions of the backup CBF.
+         * This class inherits from Manipulator::BackupCBF and adds the mobile base to the state, p = (q_mani, base pose) with
+         * the base pose (x, y, theta) and v = (qdot_mani, base velocity) with the base velocity (v_x[, v_y], omega). The QP is
+         * the one of QPID with the conditions of the backup CBF.
          */
         class BackupCBF : public Manipulator::BackupCBF
         {
@@ -101,9 +101,9 @@ namespace drc
 
                 void updateState() override;
                 std::shared_ptr<Manipulator::RobotData> createRobotData() const override;
-                bool solveQP(VectorXd& eta_dot, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque) override;
-                void applyBackupPolicy(Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque) override;
-                VectorXd predictState(const VectorXd& x, const VectorXd& eta_dot) const override;
+                bool solveQP(VectorXd& v_dot, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque) override;
+                void applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque) override;
+                VectorXd predictState(const VectorXd& x, const VectorXd& v_dot) const override;
                 void computeBackupFlow(const VectorXd& x, const double t, VectorXd& Phi, MatrixXd& Q) const override;
 
                 std::shared_ptr<MobileManipulator::RobotData> moma_robot_data_;        // robot data updated by the user

@@ -55,7 +55,7 @@ namespace drc
             VectorXd c_reuse_1;                  // eps_reuse = c_reuse_1 * ||delta_x|| * ||w||_1 + c_reuse_2 * ||delta_x||^2
             VectorXd c_reuse_2;
             VectorXd L_w;                        // |G * w| <= L_w * ||w||_2: a condition with h > 1.1 * L_w * w_bar * T_c is omitted
-            double eta_ddot_max = 0.0;           // largest rate of the manipulator acceleration under a held torque
+            double v_ddot_max = 0.0;             // largest rate of the manipulator acceleration under a held torque
         };
 
         /**
@@ -73,7 +73,7 @@ namespace drc
             bool qp_success = false;  // true: QP solution, false: backup policy
             double t = 0.0;           // time of the control update
             VectorXd x;               // state x(t)
-            VectorXd eta_dot;         // applied acceleration
+            VectorXd v_dot;           // applied acceleration
             VectorXd torque;          // applied torque (opt_torque of getOptJoint)
             double t_r = 0.0;         // reference time of the active data
             VectorXd x_r;             // reference state of the active data
@@ -120,7 +120,7 @@ namespace drc
         /**
          * @brief Class for the backup CBF safety filter for manipulators.
          *
-         * The state is x = (q, eta) with the configuration q and the velocity eta; here q = q_mani and eta = qdot_mani. The QP
+         * The state is x = (p, v) with the position p and the velocity v; here p = q_mani and v = qdot_mani. The QP
          * is the one of QPID with the conditions of the backup CBF.
          * MobileManipulator::BackupCBF inherits this class and adds the mobile base.
          */
@@ -128,7 +128,7 @@ namespace drc
         {
             public:
                 EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-                static constexpr double k_b = QP::BACKUP_POLICY_GAIN; // gain of the backup policy, pi_b: eta_dot = Sat(-k_b * eta)
+                static constexpr double k_b = QP::BACKUP_POLICY_GAIN; // gain of the backup policy, pi_b: v_dot = Sat(-k_b * v)
                 static constexpr double kappa = QP::BACKUP_CBF_KAPPA; // class K function, alpha(h) = kappa * h
 
                 /**
@@ -170,11 +170,11 @@ namespace drc
                  *        control update in its own thread; its input is held until the next update is completed.
                  * @param type       (BackupCBFType) Type of the backup CBF.
                  * @param t          (double) Current time in seconds.
-                 * @param opt_etadot (Eigen::VectorXd) Optimal joint acceleration.
+                 * @param opt_qddot (Eigen::VectorXd) Optimal joint acceleration.
                  * @param opt_torque (Eigen::VectorXd) Optimal joint torque.
                  * @return (bool) True if it is the solution of the QP, false if it is the backup policy.
                  */
-                bool getOptJoint(const BackupCBFType type, const double t, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                bool getOptJoint(const BackupCBFType type, const double t, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
                 /**
                  * @brief Set the CPU and the scheduling of the thread of the backup CBF.
                  * @param cpu      (int) CPU to which the thread is pinned, not pinned if negative (Linux only).
@@ -210,30 +210,30 @@ namespace drc
                 virtual void updateState();
                 /** @brief Create another instance of the robot data. */
                 virtual std::shared_ptr<Manipulator::RobotData> createRobotData() const;
-                /** @brief Solve the QP with the conditions A_ * eta_dot - c_ * ||eta_dot - pi_b||_1 >= b_. */
-                virtual bool solveQP(VectorXd& eta_dot, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                /** @brief Solve the QP with the conditions A_ * v_dot - c_ * ||v_dot - pi_b||_1 >= b_. */
+                virtual bool solveQP(VectorXd& v_dot, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
                 /** @brief Compute the joint acceleration and torque of the backup policy. */
-                virtual void applyBackupPolicy(Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
+                virtual void applyBackupPolicy(Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
 
-                /** @brief Backup policy pi_b as the acceleration eta_dot = Sat(-k_b * eta). */
-                VectorXd backupPolicy(const VectorXd& eta) const { return (-k_b * eta).cwiseMax(-etadot_lim_).cwiseMin(etadot_lim_); }
+                /** @brief Backup policy pi_b as the acceleration v_dot = Sat(-k_b * v). */
+                VectorXd backupPolicy(const VectorXd& v) const { return (-k_b * v).cwiseMax(-v_dot_lim_).cwiseMin(v_dot_lim_); }
                 /**
-                 * @brief Compute the state x(t + dt) under the acceleration eta_dot held over one time step.
+                 * @brief Compute the state x(t + dt) under the acceleration v_dot held over one time step.
                  */
-                virtual VectorXd predictState(const VectorXd& x, const VectorXd& eta_dot) const;
+                virtual VectorXd predictState(const VectorXd& x, const VectorXd& v_dot) const;
                 /**
                  * @brief Compute the time at which the deceleration of the i-th velocity leaves its limit along the backup
                  *        flow: negative if the deceleration is already below its limit.
                  */
-                double computeSaturationTime(const int i, const double eta_i) const;
+                double computeSaturationTime(const int i, const double v_i) const;
                 /**
                  * @brief Compute the backup flow of the i-th velocity in closed form.
                  * @param i     (int) Index of the velocity.
-                 * @param eta_i (double) Velocity at time 0.
+                 * @param v_i (double) Velocity at time 0.
                  * @param t     (double) Time, negative for the flow backward in time.
-                 * @return (Eigen::Vector4d) Displacement and velocity at time t, and their derivatives with respect to eta_i.
+                 * @return (Eigen::Vector4d) Displacement and velocity at time t, and their derivatives with respect to v_i.
                  */
-                Vector4d computeVelocityFlow(const int i, const double eta_i, const double t) const;
+                Vector4d computeVelocityFlow(const int i, const double v_i, const double t) const;
                 /**
                  * @brief Compute the backup flow and its sensitivity in closed form.
                  * @param x   (Eigen::VectorXd) State at time 0.
@@ -253,7 +253,7 @@ namespace drc
                  */
                 void computeConstraint(Manipulator::RobotData& robot_data, const VectorXd& x, const bool with_grad, VectorXd& h, MatrixXd& dh_dx) const;
                 /**
-                 * @brief Compute the distance bound s_R over [0, T] for the initial speeds |eta| <= sigma, at 129 uniform times.
+                 * @brief Compute the distance bound s_R over [0, T] for the initial speeds |v| <= sigma, at 129 uniform times.
                  */
                 VectorXd computeDistanceBound(const VectorXd& sigma) const;
                 /** @brief Compute the backup time set {tau_j - t_r} of the reference state x_r. */
@@ -266,8 +266,8 @@ namespace drc
                  */
                 bool computeConditions(const RolloutData& D, const double t);
                 /** @brief Control update of Algorithm 1 at time t and state x_. */
-                bool controlUpdate(const double t, Eigen::Ref<VectorXd> opt_etadot, Eigen::Ref<VectorXd> opt_torque);
-                /** @brief Calibrate c_disc, c_reuse_1, c_reuse_2, L_w and eta_ddot_max on random states. */
+                bool controlUpdate(const double t, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque);
+                /** @brief Calibrate c_disc, c_reuse_1, c_reuse_2, L_w and v_ddot_max on random states. */
                 void calibrate();
 
                 /** @brief Set the type and its margins, which discards the rollout data. */
@@ -281,10 +281,10 @@ namespace drc
                 std::unique_ptr<QPBackupCBF> QP_mani_;                      // QP with the conditions of the backup CBF
                 double dt_;                                                 // control time step size
                 int mani_dof_;                                              // number of joints in the manipulator
-                int q_dof_;                                                 // size of q
-                int eta_dof_;                                               // size of eta
+                int p_dof_;                                                 // size of p
+                int v_dof_;                                                 // size of v
                 VectorXd x_lb_, x_ub_;                                      // limits of the state
-                VectorXd etadot_lim_;                                       // limits of the acceleration
+                VectorXd v_dot_lim_;                                        // limits of the acceleration
 
                 BackupCBFParam param_;
                 BackupCBFType type_ = BackupCBFType::MULTI_RATE;
@@ -301,7 +301,7 @@ namespace drc
                 VectorXd delta_x_;                                   // delta_x = x - x_b
                 bool qp_feasible_ = true;                            // the QP of the previous update was feasible
                 int num_con_ = 0;                                    // number of conditions imposed on the QP
-                MatrixXd A_;                                         // A_ * eta_dot - c_ * ||eta_dot - pi_b||_1 >= b_
+                MatrixXd A_;                                         // A_ * v_dot - c_ * ||v_dot - pi_b||_1 >= b_
                 VectorXd b_, c_;
                 double h_min_ = 0.0;                                 // smallest h - eps_disc - c_reuse_2 * ||delta_x||^2
 
@@ -312,7 +312,7 @@ namespace drc
                 std::condition_variable cv_;
                 bool busy_ = false, stop_ = false;                   // the thread is computing, the thread has to stop
                 double t_ = 0.0;                                     // SINGLE_RATE: time of the last control update
-                VectorXd opt_etadot_, opt_torque_;                   // SINGLE_RATE: input held until the next control update
+                VectorXd opt_qddot_, opt_torque_;                    // SINGLE_RATE: input held until the next control update
                 bool qp_success_ = false;
                 BackupCBFInfo info_;
         };

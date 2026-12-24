@@ -50,7 +50,7 @@ namespace drc
         static constexpr double MIN_JOINT_LIMIT_DISTANCE        = 0.01;   // minimum distance to the joint position limits [rad]
         static constexpr double INPUT_CHANGE_WEIGHT             = 10.0;   // weight of the change of the input from the last call
         static constexpr double BACKUP_CBF_KAPPA                = 15.0;   // class K function of the backup CBF, alpha(h) = kappa * h
-        static constexpr double BACKUP_POLICY_GAIN              = 3.0;    // gain of the backup policy, pi_b: eta_dot = Sat(-k_b * eta)
+        static constexpr double BACKUP_POLICY_GAIN              = 3.0;    // gain of the backup policy, pi_b: v_dot = Sat(-k_b * v)
 
         /**
          * @brief Base class for QP solver.
