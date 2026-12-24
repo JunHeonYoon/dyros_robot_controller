@@ -568,7 +568,7 @@ bool ok = robot_ctrl->QPIKCubic(link_task_data, duration,
                                  opt_qdot_mobile, opt_qdot_mani);
 ```
 
-The QP is solved for \(\eta = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\) (see [Mobile manipulator](../concepts/qp-and-hqp.md#mobile-manipulator)), the base velocity is mapped to the wheel velocities with the inverse kinematics of the base, and the result is split with `ActuatorIndex`.
+The QP is solved for \(v = [\dot{q}_{\text{mani}};\, v_x;\, v_y;\, \omega]\) (see [Mobile manipulator](../concepts/qp-and-hqp.md#mobile-manipulator)), the base velocity is mapped to the wheel velocities with the inverse kinematics of the base, and the result is split with `ActuatorIndex`.
 
 `QPID` returns the wheel accelerations and the manipulator torques:
 

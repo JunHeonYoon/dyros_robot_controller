@@ -29,37 +29,35 @@ namespace drc
         {
             joint_dof_ = robot_data_->getDof();
        
-            si_index_.qddot_size          = joint_dof_;
             si_index_.torque_size         = joint_dof_;
-            si_index_.con_dyn_size        = joint_dof_;
             si_index_.con_q_min_size      = joint_dof_;
             si_index_.con_q_max_size      = joint_dof_;
             si_index_.con_qdot_min_size   = joint_dof_;
             si_index_.con_qdot_max_size   = joint_dof_;
+            si_index_.con_qddot_size      = joint_dof_;
             si_index_.con_sing_size       = 1;
             si_index_.con_sel_col_size    = 1;
 
-            const int nx = si_index_.qddot_size + 
-                           si_index_.torque_size;
+            const int nx = si_index_.torque_size;
             const int nbound = nx;
             const int nineq = si_index_.con_q_min_size +
                               si_index_.con_q_max_size +
                               si_index_.con_qdot_min_size +
                               si_index_.con_qdot_max_size +
+                              si_index_.con_qddot_size +
                               si_index_.con_sing_size +
                               si_index_.con_sel_col_size ;
-            const int neq = si_index_.con_dyn_size;
+            const int neq = 0;
     
             QPBase::setQPsize(nx, nbound, nineq, neq);
     
-            si_index_.qddot_start          = 0;
-            si_index_.torque_start         = si_index_.qddot_start          + si_index_.qddot_size;
-            si_index_.con_dyn_start        = 0;
+            si_index_.torque_start         = 0;
             si_index_.con_q_min_start      = 0;
             si_index_.con_q_max_start      = si_index_.con_q_min_start    + si_index_.con_q_min_size;
             si_index_.con_qdot_min_start   = si_index_.con_q_max_start    + si_index_.con_q_max_size;
             si_index_.con_qdot_max_start   = si_index_.con_qdot_min_start + si_index_.con_qdot_min_size;
-            si_index_.con_sing_start       = si_index_.con_qdot_max_start + si_index_.con_qdot_max_size;
+            si_index_.con_qddot_start      = si_index_.con_qdot_max_start + si_index_.con_qdot_max_size;
+            si_index_.con_sing_start       = si_index_.con_qddot_start    + si_index_.con_qddot_size;
             si_index_.con_sel_col_start    = si_index_.con_sing_start     + si_index_.con_sing_size;
     
             w_vel_damping_.setOnes(joint_dof_);
@@ -108,6 +106,7 @@ namespace drc
                 time_status.setZero();
                 return false;
             }
+            updateModel();
             updateSelfCollision();
             MatrixXd sol;
             if(!solveQP(sol, time_status))
@@ -119,14 +118,21 @@ namespace drc
             }
             else
             {
-                opt_qddot = sol.block(si_index_.qddot_start,0,si_index_.qddot_size,1);
                 opt_torque = sol.block(si_index_.torque_start,0,si_index_.torque_size,1);
+                opt_qddot = f_ + g_ * opt_torque;
                 torque_prev_ = opt_torque;
                 time_status.total = total_timer.elapsed();
                 return true;
             }
         }
     
+        void QPID::updateModel()
+        {
+            const Eigen::LLT<MatrixXd> M(robot_data_->getMassMatrix());
+            g_ = M.solve(MatrixXd::Identity(joint_dof_, joint_dof_));
+            f_ = -M.solve(robot_data_->getNonlinearEffects());
+        }
+
         void QPID::updateSelfCollision()
         {
             // one singularity row per task link and one self collision row per pair of vertices of the collision pairs
@@ -147,6 +153,10 @@ namespace drc
             
             const VectorXd qdot = robot_data_->getJointVelocity();
 
+            // cost of qddot = f + g*tau: 1/2 * qddot^T * H * qddot + h^T * qddot
+            MatrixXd H = MatrixXd::Zero(joint_dof_, joint_dof_);
+            VectorXd h = VectorXd::Zero(joint_dof_);
+
             // for task space acceleration tracking
             for(const auto& [link_name, xddot_desired] : link_xddot_desired_)
             {
@@ -157,14 +167,17 @@ namespace drc
                 auto iter = link_w_tracking_.find(link_name);
                 if(iter != link_w_tracking_.end()) w_tracking = iter->second;
 
-                P_ds_.block(si_index_.qddot_start,si_index_.qddot_start,si_index_.qddot_size,si_index_.qddot_size) += 2.0 * J_i.transpose() * w_tracking.asDiagonal() * J_i;
-                q_ds_.segment(si_index_.qddot_start,si_index_.qddot_size) += -2.0 * J_i.transpose() * w_tracking.asDiagonal() * (xddot_desired - J_i_dot * qdot);
+                H += 2.0 * J_i.transpose() * w_tracking.asDiagonal() * J_i;
+                h += -2.0 * J_i.transpose() * w_tracking.asDiagonal() * (xddot_desired - J_i_dot * qdot);
             }
 
             // for joint velocity/acceleration damping
-            P_ds_.block(si_index_.qddot_start,si_index_.qddot_start,si_index_.qddot_size,si_index_.qddot_size) += 2.0 * w_acc_damping_.asDiagonal().toDenseMatrix() + 
-                                                                                                                  2.0 * dt_ * dt_ * w_vel_damping_.asDiagonal().toDenseMatrix();
-            q_ds_.segment(si_index_.qddot_start,si_index_.qddot_size) += 2.0 * dt_ * w_vel_damping_.asDiagonal() * qdot;
+            H += 2.0 * w_acc_damping_.asDiagonal().toDenseMatrix() + 
+                 2.0 * dt_ * dt_ * w_vel_damping_.asDiagonal().toDenseMatrix();
+            h += 2.0 * dt_ * w_vel_damping_.asDiagonal() * qdot;
+
+            P_ds_.block(si_index_.torque_start, si_index_.torque_start, si_index_.torque_size, si_index_.torque_size) = g_.transpose() * H * g_;
+            q_ds_.segment(si_index_.torque_start, si_index_.torque_size) = g_.transpose() * (H * f_ + h);
 
             // for input change
             if(torque_prev_.size() == joint_dof_)
@@ -179,11 +192,6 @@ namespace drc
             l_bound_ds_.setConstant(nbc_,-QP::DRC_QP_INFTY);
             u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
-            // for acceleration limit
-            const auto qddot_limit = robot_data_->getJointAccelerationLimit();
-            l_bound_ds_.segment(si_index_.qddot_start, si_index_.qddot_size) = qddot_limit.first.cwiseMax(-QP::DRC_QP_INFTY);
-            u_bound_ds_.segment(si_index_.qddot_start, si_index_.qddot_size) = qddot_limit.second.cwiseMin(QP::DRC_QP_INFTY);
-
             // for torque limit
             const auto torque_limit = robot_data_->getJointEffortLimit();
             l_bound_ds_.segment(si_index_.torque_start, si_index_.torque_size) = torque_limit.first;
@@ -192,9 +200,10 @@ namespace drc
     
         void QPID::setIneqConstraint()    
         {
-            A_ineq_ds_.setZero(nineqc_, nx_);
-            l_ineq_ds_.setConstant(nineqc_,-QP::DRC_QP_INFTY);
-            u_ineq_ds_.setConstant(nineqc_,QP::DRC_QP_INFTY);
+            // constraints on qddot = f + g*tau: lb <= A*qddot <= ub
+            MatrixXd A = MatrixXd::Zero(nineqc_, joint_dof_);
+            VectorXd lb = VectorXd::Constant(nineqc_, -QP::DRC_QP_INFTY);
+            VectorXd ub = VectorXd::Constant(nineqc_, QP::DRC_QP_INFTY);
     
             const double alpha = QP::HOCBF_ALPHA;
     
@@ -206,26 +215,32 @@ namespace drc
             const VectorXd q = robot_data_->getJointPosition();
             const VectorXd qdot = robot_data_->getJointVelocity();
                 
-            A_ineq_ds_.block(si_index_.con_q_min_start, si_index_.qddot_start, si_index_.con_q_min_size, si_index_.qddot_size) = MatrixXd::Identity(si_index_.con_q_min_size,si_index_.qddot_size);
-            l_ineq_ds_.segment(si_index_.con_q_min_start, si_index_.con_q_min_size) = -(alpha+alpha)*qdot - alpha*alpha*(q - q_min);
+            A.block(si_index_.con_q_min_start, 0, si_index_.con_q_min_size, joint_dof_) = MatrixXd::Identity(si_index_.con_q_min_size,joint_dof_);
+            lb.segment(si_index_.con_q_min_start, si_index_.con_q_min_size) = -(alpha+alpha)*qdot - alpha*alpha*(q - q_min);
             
-            A_ineq_ds_.block(si_index_.con_q_max_start, si_index_.qddot_start, si_index_.con_q_max_size, si_index_.qddot_size) = -MatrixXd::Identity(si_index_.con_q_max_size,si_index_.qddot_size);
-            l_ineq_ds_.segment(si_index_.con_q_max_start, si_index_.con_q_max_size) = +(alpha+alpha)*qdot - alpha*alpha*(q_max - q);
+            A.block(si_index_.con_q_max_start, 0, si_index_.con_q_max_size, joint_dof_) = -MatrixXd::Identity(si_index_.con_q_max_size,joint_dof_);
+            lb.segment(si_index_.con_q_max_start, si_index_.con_q_max_size) = +(alpha+alpha)*qdot - alpha*alpha*(q_max - q);
     
             // Manipulator Joint Velocity Limit (CBF)
             const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit();
     
-            A_ineq_ds_.block(si_index_.con_qdot_min_start, si_index_.qddot_start, si_index_.con_qdot_min_size, si_index_.qddot_size) = MatrixXd::Identity(si_index_.con_qdot_min_size, si_index_.qddot_size);
-            l_ineq_ds_.segment(si_index_.con_qdot_min_start, si_index_.con_qdot_min_size) = - alpha*(qdot - qdot_min);
+            A.block(si_index_.con_qdot_min_start, 0, si_index_.con_qdot_min_size, joint_dof_) = MatrixXd::Identity(si_index_.con_qdot_min_size, joint_dof_);
+            lb.segment(si_index_.con_qdot_min_start, si_index_.con_qdot_min_size) = - alpha*(qdot - qdot_min);
             
-            A_ineq_ds_.block(si_index_.con_qdot_max_start, si_index_.qddot_start, si_index_.con_qdot_max_size, si_index_.qddot_size) = -MatrixXd::Identity(si_index_.con_qdot_max_size, si_index_.qddot_size);
-            l_ineq_ds_.segment(si_index_.con_qdot_max_start, si_index_.con_qdot_max_size) = - alpha*(qdot_max - qdot);
+            A.block(si_index_.con_qdot_max_start, 0, si_index_.con_qdot_max_size, joint_dof_) = -MatrixXd::Identity(si_index_.con_qdot_max_size, joint_dof_);
+            lb.segment(si_index_.con_qdot_max_start, si_index_.con_qdot_max_size) = - alpha*(qdot_max - qdot);
     
+            // Manipulator Joint Acceleration Limit
+            const auto qddot_limit = robot_data_->getJointAccelerationLimit();
+            A.block(si_index_.con_qddot_start, 0, si_index_.con_qddot_size, joint_dof_) = MatrixXd::Identity(si_index_.con_qddot_size, joint_dof_);
+            lb.segment(si_index_.con_qddot_start, si_index_.con_qddot_size) = qddot_limit.first;
+            ub.segment(si_index_.con_qddot_start, si_index_.con_qddot_size) = qddot_limit.second;
+
             // singularity and self collision avoidance (CBF)
             auto setCBF = [&](const int row, const double h, const VectorXd& grad, const VectorXd& grad_dot)
             {
-                A_ineq_ds_.block(row, si_index_.qddot_start, 1, si_index_.qddot_size) = grad.transpose();
-                l_ineq_ds_(row) = -grad_dot.dot(qdot) - (alpha + alpha)*grad.dot(qdot) - alpha*alpha*h;
+                A.block(row, 0, 1, joint_dof_) = grad.transpose();
+                lb(row) = -grad_dot.dot(qdot) - (alpha + alpha)*grad.dot(qdot) - alpha*alpha*h;
             };
 
             int row = si_index_.con_sing_start;
@@ -243,21 +258,11 @@ namespace drc
                 if(!std::isfinite(dist_data.distance) || !dist_data.grad.allFinite() || !dist_data.grad_dot.allFinite() || dist_data.grad.squaredNorm() <= 1e-12) continue;
                 setCBF(si_index_.con_sel_col_start + i, dist_data.distance - QP::MIN_DISTANCE, dist_data.grad, dist_data.grad_dot);
             }
-        }
-    
-        void QPID::setEqConstraint()    
-        {
-            A_eq_ds_.setZero(neqc_, nx_);
-            b_eq_ds_.setZero(neqc_);
 
-            // for dynamics
-            const MatrixXd M  = robot_data_->getMassMatrix();
-            const MatrixXd nle = robot_data_->getNonlinearEffects();
-    
-            A_eq_ds_.block(si_index_.con_dyn_start,si_index_.qddot_start, si_index_.con_dyn_size, si_index_.qddot_size) = M;
-            A_eq_ds_.block(si_index_.con_dyn_start,si_index_.torque_start, si_index_.con_dyn_size, si_index_.torque_size) = -MatrixXd::Identity(si_index_.con_dyn_size, si_index_.torque_size);
-    
-            b_eq_ds_.segment(si_index_.con_dyn_start, si_index_.con_dyn_size) = -nle;
+            A_ineq_ds_.setZero(nineqc_, nx_);
+            A_ineq_ds_.block(0, si_index_.torque_start, nineqc_, si_index_.torque_size) = A * g_;
+            l_ineq_ds_ = (lb - A * f_).cwiseMax(-QP::DRC_QP_INFTY);
+            u_ineq_ds_ = (ub - A * f_).cwiseMin(QP::DRC_QP_INFTY);
         }
     } // namespace Manipulator
 } // namespace drc
