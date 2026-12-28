@@ -1263,6 +1263,7 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("BackupCBFCubic",                                                                &MN_RC_BackupCBFCubic_tuple)
         .def("getBackupCBFInfo",                                                              &MN_RC::getBackupCBFInfo)
         .def("resetBackupCBFInfo",                                                            &MN_RC::resetBackupCBFInfo)
+        .def("resetBackupCBF",                                                                &MN_RC::resetBackupCBF)
         ;
 
     typedef VectorXd (MN_RC::*CLIKStep1)(const Affine3d&, const Eigen::Ref<const VectorXd>&, const Eigen::Ref<const VectorXd>&, const std::string&);
@@ -1348,6 +1349,7 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("BackupCBFCubic",                                                                                        &MM_RC_BackupCBFCubic_tuple)
         .def("getBackupCBFInfo",                                                                                      &MM_RC::getBackupCBFInfo)
         .def("resetBackupCBFInfo",                                                                                    &MM_RC::resetBackupCBFInfo)
+        .def("resetBackupCBF",                                                                                        &MM_RC::resetBackupCBF)
         .add_property("mani", bp::make_function(+[](MM_RC& self) -> MN_RC& { return self.mani; }, bp::return_internal_reference<>()))
         .add_property("mobi", bp::make_function(+[](MM_RC& self) -> MO_RC& { return self.mobi; }, bp::return_internal_reference<>()))
         .add_property("moma", bp::make_function(+[](MM_RC& self) -> MM_RC& { return self.moma; }, bp::return_internal_reference<>()))

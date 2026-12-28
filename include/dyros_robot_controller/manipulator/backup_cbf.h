@@ -177,6 +177,11 @@ namespace drc
                 BackupCBFInfo getInfo() const;
                 /** @brief Clear the status and the input held by SINGLE_RATE. The rollout data are kept. */
                 void resetInfo();
+                /**
+                 * @brief Reset before a new motion: the next call starts as the first one, with new rollout data, the control
+                 *        period of one time step and no input change cost.
+                 */
+                virtual void reset();
 
             protected:
                 /**

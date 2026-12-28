@@ -581,6 +581,13 @@ namespace drc
             qp_success_ = false;
         }
 
+        void BackupCBF::reset()
+        {
+            // the next call finds no thread and starts with setType
+            stopThread();
+            if (QP_mani_) QP_mani_->reset();
+        }
+
         // ================================ Rollout ================================
         void BackupCBF::computeRolloutData(Manipulator::RobotData& robot_data, const VectorXd& x_r, const VectorXd& tau, RolloutData& D) const
         {

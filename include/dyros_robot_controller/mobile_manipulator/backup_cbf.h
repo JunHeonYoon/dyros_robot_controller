@@ -112,6 +112,7 @@ namespace drc
                  * @return (BackupCBFParam) param with the calibrated coefficients.
                  */
                 BackupCBFParam calibrate(const BackupCBFParam& param);
+                void reset() override;
 
             protected:
                 BackupCBF(std::shared_ptr<MobileManipulator::RobotData> robot_data, std::shared_ptr<MobileManipulator::RobotData> thread_robot_data, const double dt);

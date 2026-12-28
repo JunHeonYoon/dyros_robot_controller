@@ -916,3 +916,9 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         Clear the counters of the backup CBF (after a preparation call whose input is not applied).
         """
         super().resetBackupCBFInfo()
+
+    def reset_backup_CBF(self):
+        """
+        Reset the backup CBF before a new motion: the next call starts as the first one, with new rollout data, the control period of one time step and no input change cost.
+        """
+        super().resetBackupCBF()

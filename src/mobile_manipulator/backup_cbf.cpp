@@ -161,6 +161,12 @@ namespace drc
             return std::shared_ptr<Manipulator::RobotData>(robot_data, &robot_data->mani);
         }
 
+        void BackupCBF::reset()
+        {
+            Manipulator::BackupCBF::reset();
+            QP_moma_->reset();
+        }
+
         void BackupCBF::updateState()
         {
             // SINGLE_RATE computes the control update in its thread, at the state copied to the robot data of the thread

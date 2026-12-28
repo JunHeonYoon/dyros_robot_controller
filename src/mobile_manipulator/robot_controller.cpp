@@ -1450,6 +1450,11 @@ namespace drc
             if(backup_cbf_) backup_cbf_->resetInfo();
         }
 
+        void RobotController::resetBackupCBF()
+        {
+            if(backup_cbf_) backup_cbf_->reset();
+        }
+
         // ================================ NRIC ================================
         void RobotController::prepareControlState()
         {

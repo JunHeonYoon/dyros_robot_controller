@@ -1210,6 +1210,11 @@ namespace drc
             if(backup_cbf_) backup_cbf_->resetInfo();
         }
 
+        void RobotController::resetBackupCBF()
+        {
+            if(backup_cbf_) backup_cbf_->reset();
+        }
+
         void RobotController::prepareControlState()
         {
             // updateState wrote the measured state unless the state is still the one written here. After a step of the

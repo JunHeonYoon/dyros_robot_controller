@@ -376,6 +376,7 @@ bool ok = robot_ctrl->BackupCBFCubic(link_task_data, duration,
 
 The calls return `false` when the input of the backup policy was applied instead of the solution of the QP.
 `getBackupCBFInfo()` returns the status of the backup CBF and the record of its last control update, and `resetBackupCBFInfo()` clears its counters.
+Call `resetBackupCBF()` before a new motion: the next call then starts as the first one.
 
 ---
 
