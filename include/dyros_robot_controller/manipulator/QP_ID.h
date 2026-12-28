@@ -67,6 +67,8 @@ namespace drc
                  * @param w_acc_damping (Eigen::VectorXd) Weight for joint acceleration damping; its size must same as dof.
                  */
                 void setJointAccWeight(const Eigen::Ref<const VectorXd>& w_acc_damping) { w_acc_damping_ = w_acc_damping; }
+                /** @brief Forget the torque of the last call: the next call has no input change cost. */
+                void reset() { torque_prev_.resize(0); }
                 /**
                  * @brief Set the weight vector for the cost terms.
                  * @param w_tracking (Eigen::Vector6d) Weight for task space acceleration tracking for all the links in the URDF.

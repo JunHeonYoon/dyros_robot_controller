@@ -625,6 +625,12 @@ namespace drc
                                        const bool time_verbose=false);
 
                 /**
+                 * @brief Reset QPID before a new motion. QPID penalises the change of its input from the last call, and
+                 *        the input of the last call belongs to the previous motion; the next call has no such cost.
+                 */
+                void resetQPID();
+
+                /**
                  * @brief Computes joint velocities to achieve desired velocity (xdot_desired) of a link hierarchy by solving hierarchical inverse kinematics QP.
                  * @param task_hierarchy (std::vector<std::map<std::string, TaskSpaceData>>) Priority-ordered task hierarchy; each level must include xdot_desired.
                  * @param opt_qdot      (Eigen::VectorXd) Output desired joint velocities.

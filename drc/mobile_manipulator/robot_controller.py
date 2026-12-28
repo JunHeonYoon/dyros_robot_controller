@@ -703,6 +703,12 @@ class RobotController(drc_cpp.MobileManipulatorRobotController):
         link_task_data_cpp = _as_task_map(link_task_data)
         return super().QPIDCubic(link_task_data_cpp, duration)
 
+    def reset_QPID(self):
+        """
+        Reset QPID before a new motion. QPID penalises the change of its input from the last call, and the input of the last call belongs to the previous motion; the next call has no such cost.
+        """
+        super().resetQPID()
+
     def HQPIK(self,
               task_hierarchy: list[dict[str, TaskSpaceData]],
               ) -> tuple[bool, np.ndarray, np.ndarray]:

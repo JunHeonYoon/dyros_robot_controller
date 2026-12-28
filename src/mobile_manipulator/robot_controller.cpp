@@ -904,6 +904,11 @@ namespace drc
             return qp_success;
         }
 
+        void RobotController::resetQPID()
+        {
+            QP_moma_ID_->reset();
+        }
+
         void RobotController::setHQPIKTrackingGain(const Vector6d& w_tracking)
         {
             HQP_moma_IK_->setTrackingWeight(w_tracking);
