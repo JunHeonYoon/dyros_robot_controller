@@ -306,17 +306,13 @@ namespace drc
         {
             stopThread();
             type_ = type;
-            T_c_ = dt_;
             // MULTI_RATE : Delta_s_max = s_bar_R / (N - 1), s_bar_R the distance bound over the velocity limits
             // SINGLE_RATE: Delta_s_max = L_Phi * T / (N - 1), L_Phi the largest ||f_b|| over the velocity limits (Ko & Chung, Theorem 3)
             const VectorXd s_bar_R = computeDistanceBound(x_ub_.segment(x_index_.v_start, x_index_.v_size));
             const int S = static_cast<int>(s_bar_R.size()) - 1;
             Delta_s_max_ = (type_ == BackupCBFType::MULTI_RATE ? s_bar_R(S) : S * s_bar_R(1)) / (param_.N - 1);
             eps_disc_ = c_disc_ * Delta_s_max_;
-            active_.N = candidate_.N = 0;
-            qp_feasible_ = true;
-            qp_success_ = false;
-            info_ = BackupCBFInfo();
+            reset();
         }
 
         // ================================ Thread ================================
@@ -393,8 +389,7 @@ namespace drc
         bool BackupCBF::getOptJoint(const BackupCBFType type, const double t, Eigen::Ref<VectorXd> opt_qddot, Eigen::Ref<VectorXd> opt_torque)
         {
             if (param_.N == 0) throw std::logic_error("BackupCBF: setParam must be called first");
-            const bool start = type != type_ || !thread_.joinable();
-            if (start)
+            if (type != type_ || !thread_.joinable())
             {
                 setType(type);
                 opt_qddot_.setZero(opt_qddot.size());
@@ -405,11 +400,7 @@ namespace drc
             if (type_ == BackupCBFType::MULTI_RATE)
             {
                 updateState();
-                if (start)   // first rollout data (Algorithm 1, line 1)
-                {
-                    computeRolloutData(*robot_data_, x_, computeBackupTimeSet(x_), candidate_);
-                    candidate_.t_r = t;
-                }
+                // without rollout data the input of the backup policy is applied; the rollout loop computes the first data as any other
                 return controlUpdate(t, opt_qddot, opt_torque);
             }
 
@@ -583,8 +574,16 @@ namespace drc
 
         void BackupCBF::reset()
         {
-            // the next call finds no thread and starts with setType
-            stopThread();
+            // the thread stays; its running computation is completed first
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                cv_.wait(lock, [this] { return !busy_; });
+                T_c_ = dt_;
+                active_.N = candidate_.N = 0;
+                qp_feasible_ = true;
+                qp_success_ = false;
+                info_ = BackupCBFInfo();
+            }
             if (QP_mani_) QP_mani_->reset();
         }
 
