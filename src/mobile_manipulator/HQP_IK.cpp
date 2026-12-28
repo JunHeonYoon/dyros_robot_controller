@@ -33,45 +33,45 @@ HQP_IK_base::HQP_IK_base(std::shared_ptr<MobileManipulator::RobotData> robot_dat
                            const double dt,
                            const int neqc,
                            const int nshared_ineq,
-                           const int eta_dof,
+                           const int v_dof,
                            QP::SolverType solver)
 : QP::QPBase(solver), robot_data_(robot_data), dt_(dt), nshared_ineq_(nshared_ineq)
 {
     if (dt_ <= 1e-9)
         std::cerr << "[HQP_IK_base] WARNING: constructed with dt=" << dt_ << std::endl;
 
-    eta_dof_      = eta_dof;
+    v_dof_        = v_dof;
     mani_dof_     = robot_data_->getManipulatorDof();
     mobi_dof_     = robot_data_->getMobileDof();
 
-    si_index_.eta_size              = eta_dof_;
+    si_index_.v_size                = v_dof_;
     si_index_.slack_q_mani_min_size = mani_dof_;
     si_index_.slack_q_mani_max_size = mani_dof_;
     si_index_.slack_sing_size       = 1;
     si_index_.slack_sel_col_size    = 1;
     si_index_.con_shared_size       = nshared_ineq_;
 
-    const int nx = si_index_.eta_size +
+    const int nx = si_index_.v_size +
                    si_index_.slack_q_mani_min_size +
                    si_index_.slack_q_mani_max_size +
                    si_index_.slack_sing_size +
-                   si_index_.slack_sel_col_size;  // eta_dof_ + 2*mani_dof_ + 2
+                   si_index_.slack_sel_col_size;  // v_dof_ + 2*mani_dof_ + 2
     const int nbound = nx;
     const int nineqc = si_index_.con_shared_size;
 
     QPBase::setQPsize(nx, nbound, nineqc, neqc);
 
-    si_index_.eta_start              = 0;
-    si_index_.slack_q_mani_min_start = si_index_.eta_start              + si_index_.eta_size;
+    si_index_.v_start                = 0;
+    si_index_.slack_q_mani_min_start = si_index_.v_start                + si_index_.v_size;
     si_index_.slack_q_mani_max_start = si_index_.slack_q_mani_min_start + si_index_.slack_q_mani_min_size;
     si_index_.slack_sing_start       = si_index_.slack_q_mani_max_start + si_index_.slack_q_mani_max_size;
     si_index_.slack_sel_col_start    = si_index_.slack_sing_start       + si_index_.slack_sing_size;
     si_index_.con_shared_start       = 0;
 
     w_tracking_.setOnes();
-    w_vel_damping_.setZero(eta_dof_);
-    w_acc_damping_.setOnes(eta_dof_);
-    eta_prev_.setZero(eta_dof_);
+    w_vel_damping_.setZero(v_dof_);
+    w_acc_damping_.setOnes(v_dof_);
+    v_prev_.setZero(v_dof_);
 }
 
 void HQP_IK_base::setDesiredTaskVel(const std::map<std::string, Vector6d>& link_xdot_desired)
@@ -79,10 +79,10 @@ void HQP_IK_base::setDesiredTaskVel(const std::map<std::string, Vector6d>& link_
     link_xdot_desired_ = link_xdot_desired;
 }
 
-void HQP_IK_base::setHigherPriorityConstraints(const MatrixXd& J_eq, const VectorXd& eta_ref)
+void HQP_IK_base::setHigherPriorityConstraints(const MatrixXd& J_eq, const VectorXd& v_ref)
 {
     J_eq_ = J_eq;
-    v_eq_ = J_eq * eta_ref;
+    v_eq_ = J_eq * v_ref;
 }
 
 void HQP_IK_base::setSharedIneqConstraints(const SharedIneqData& shared)
@@ -102,12 +102,12 @@ void HQP_IK_base::setTrackingWeight(const std::map<std::string, Vector6d>& link_
     use_uniform_tracking_ = false;
 }
 
-bool HQP_IK_base::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_status)
+bool HQP_IK_base::getOptJointVel(Eigen::Ref<VectorXd> opt_qdot, QP::TimeDuration& time_status)
 {
-    if (opt_eta.size() != eta_dof_)
+    if (opt_qdot.size() != v_dof_)
     {
-        std::cerr << "[HQP_IK_base] size mismatch: opt_eta=" << opt_eta.size()
-                  << " eta_dof_=" << eta_dof_ << std::endl;
+        std::cerr << "[HQP_IK_base] size mismatch: opt_qdot=" << opt_qdot.size()
+                  << " v_dof_=" << v_dof_ << std::endl;
         time_status.setZero();
         return false;
     }
@@ -118,7 +118,7 @@ bool HQP_IK_base::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration&
                   << "neqc_=" << neqc_
                   << " J_eq_.rows()=" << J_eq_.rows()
                   << " v_eq_.size()=" << v_eq_.size() << std::endl;
-        opt_eta.setZero();
+        opt_qdot.setZero();
         time_status.setZero();
         return false;
     }
@@ -126,21 +126,21 @@ bool HQP_IK_base::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration&
     MatrixXd sol;
     if (!solveQP(sol, time_status))
     {
-        opt_eta.setZero();
+        opt_qdot.setZero();
         time_status.setZero();
         return false;
     }
 
-    const VectorXd eta_sol = sol.block(si_index_.eta_start, 0, si_index_.eta_size, 1);
-    if (!eta_sol.allFinite())
+    const VectorXd v_sol = sol.block(si_index_.v_start, 0, si_index_.v_size, 1);
+    if (!v_sol.allFinite())
     {
         std::cerr << "[HQP_IK_base] solution is non-finite." << std::endl;
-        opt_eta.setZero();
+        opt_qdot.setZero();
         time_status.setZero();
         return false;
     }
 
-    opt_eta = eta_sol;
+    opt_qdot = v_sol;
     return true;
 }
 
@@ -149,10 +149,10 @@ void HQP_IK_base::setCost()
     P_ds_.setZero(nx_, nx_);
     q_ds_.setZero(nx_);
 
-    // Task-space velocity tracking: Σ_i ||J_i_tilda*eta - xdot_i||²_Wi
+    // Task-space velocity tracking: Σ_i ||J_i_tilda*v - xdot_i||²_Wi
     for (const auto& [link_name, xdot_desired] : link_xdot_desired_)
     {
-        const MatrixXd J_i_tilda = robot_data_->getJacobianActuated(link_name) * shared_ineq_.S_eta;
+        const MatrixXd J_i_tilda = robot_data_->getJacobianActuated(link_name) * shared_ineq_.S_v;
 
         Vector6d w;
         if (use_uniform_tracking_)
@@ -165,9 +165,9 @@ void HQP_IK_base::setCost()
             w = (it != link_w_tracking_.end()) ? it->second : Vector6d::Ones();
         }
 
-        P_ds_.block(si_index_.eta_start, si_index_.eta_start, si_index_.eta_size, si_index_.eta_size) +=
+        P_ds_.block(si_index_.v_start, si_index_.v_start, si_index_.v_size, si_index_.v_size) +=
             2.0 * J_i_tilda.transpose() * w.asDiagonal() * J_i_tilda;
-        q_ds_.segment(si_index_.eta_start, si_index_.eta_size) +=
+        q_ds_.segment(si_index_.v_start, si_index_.v_size) +=
             -2.0 * J_i_tilda.transpose() * w.asDiagonal() * xdot_desired;
     }
 
@@ -177,18 +177,18 @@ void HQP_IK_base::setCost()
     q_ds_(si_index_.slack_sing_start)    = QP::MOBILE_MANIPULATOR_SLACK_WEIGHT;
     q_ds_(si_index_.slack_sel_col_start) = QP::MOBILE_MANIPULATOR_SLACK_WEIGHT;
 
-    // Actuator velocity damping: ||eta||²_Wvel
-    P_ds_.block(si_index_.eta_start, si_index_.eta_start, si_index_.eta_size, si_index_.eta_size) +=
+    // Actuator velocity damping: ||v||²_Wvel
+    P_ds_.block(si_index_.v_start, si_index_.v_start, si_index_.v_size, si_index_.v_size) +=
         2.0 * w_vel_damping_.asDiagonal();
 
-    // Actuator acceleration damping: ||(eta - eta_prev)/dt||²_Wacc
+    // Actuator acceleration damping: ||(v - v_prev)/dt||²_Wacc
     if (dt_ > 1e-9)
     {
         const double dt_sq_inv = 1.0 / (dt_ * dt_);
-        P_ds_.block(si_index_.eta_start, si_index_.eta_start, si_index_.eta_size, si_index_.eta_size) +=
+        P_ds_.block(si_index_.v_start, si_index_.v_start, si_index_.v_size, si_index_.v_size) +=
             2.0 * dt_sq_inv * w_acc_damping_.asDiagonal();
-        q_ds_.segment(si_index_.eta_start, si_index_.eta_size) +=
-            -2.0 * dt_sq_inv * w_acc_damping_.asDiagonal() * eta_prev_;
+        q_ds_.segment(si_index_.v_start, si_index_.v_size) +=
+            -2.0 * dt_sq_inv * w_acc_damping_.asDiagonal() * v_prev_;
     }
     else
     {
@@ -201,11 +201,11 @@ void HQP_IK_base::setBoundConstraint()
     l_bound_ds_.setConstant(nbc_, -QP::DRC_QP_INFTY);
     u_bound_ds_.setConstant(nbc_,  QP::DRC_QP_INFTY);
 
-    // Manipulator joint velocity limit (mani part of eta only)
+    // Manipulator joint velocity limit (mani part of v only)
     const auto [qdot_mani_min, qdot_mani_max] = robot_data_->mani.getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
 
-    l_bound_ds_.segment(si_index_.eta_start, mani_dof_) = qdot_mani_min;
-    u_bound_ds_.segment(si_index_.eta_start, mani_dof_) = qdot_mani_max;
+    l_bound_ds_.segment(si_index_.v_start, mani_dof_) = qdot_mani_min;
+    u_bound_ds_.segment(si_index_.v_start, mani_dof_) = qdot_mani_max;
 
     // for slack
     l_bound_ds_.segment(si_index_.slack_q_mani_min_start, si_index_.slack_q_mani_min_size).setZero();
@@ -224,8 +224,8 @@ void HQP_IK_base::setIneqConstraint()
     {
         const int rs = si_index_.con_shared_start;  // row start in A_ineq_ds_
 
-        // eta columns
-        A_ineq_ds_.block(rs, si_index_.eta_start, nshared_ineq_, si_index_.eta_size) = shared_ineq_.A;
+        // v columns
+        A_ineq_ds_.block(rs, si_index_.v_start, nshared_ineq_, si_index_.v_size) = shared_ineq_.A;
         l_ineq_ds_.segment(rs, nshared_ineq_) = shared_ineq_.l;
         u_ineq_ds_.segment(rs, nshared_ineq_) = shared_ineq_.u;
 
@@ -247,7 +247,7 @@ void HQP_IK_base::setEqConstraint()
 
     if (neqc_ > 0 && J_eq_.rows() == neqc_)
     {
-        A_eq_ds_.block(0, si_index_.eta_start, neqc_, si_index_.eta_size) = J_eq_;
+        A_eq_ds_.block(0, si_index_.v_start, neqc_, si_index_.v_size) = J_eq_;
         b_eq_ds_ = v_eq_;
     }
 }
@@ -264,19 +264,19 @@ HQPIK::HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const dou
     mani_dof_     = robot_data_->getManipulatorDof();
     mobi_dof_     = robot_data_->getMobileDof();
 
-    // eta = (qdot_mani, base velocity) without the base velocity which the drive does not have
+    // v = (qdot_mani, base velocity) without the base velocity which the drive does not have
     const MatrixXd J_mobile = robot_data_->computeFKJacobian(robot_data_->getMobileJointPosition());
     for (int i = 0; i < mani_dof_ + 3; ++i)
     {
-        if (i < mani_dof_ || !J_mobile.row(i - mani_dof_).isZero()) eta_idx_.push_back(i);
+        if (i < mani_dof_ || !J_mobile.row(i - mani_dof_).isZero()) v_idx_.push_back(i);
     }
-    eta_dof_ = eta_idx_.size();
+    v_dof_ = v_idx_.size();
 
     si_index_.con_q_mani_min_size = mani_dof_;
     si_index_.con_q_mani_max_size = mani_dof_;
     si_index_.con_sel_col_size    = 1;
     si_index_.con_sing_size       = 1;
-    si_index_.con_base_vel_size   = eta_dof_ - mani_dof_;
+    si_index_.con_base_vel_size   = v_dof_ - mani_dof_;
 
     si_index_.con_q_mani_min_start = 0;
     si_index_.con_q_mani_max_start = si_index_.con_q_mani_min_start + si_index_.con_q_mani_min_size;
@@ -290,7 +290,7 @@ HQPIK::HQPIK(std::shared_ptr<MobileManipulator::RobotData> robot_data, const dou
                     si_index_.con_sing_size +
                     si_index_.con_base_vel_size;
 
-    eta_prev_.setZero(eta_dof_);
+    v_prev_.setZero(v_dof_);
     w_vel_damping_.setZero(mani_dof_ + 3);
     w_acc_damping_.setOnes(mani_dof_ + 3);
     uniform_w_tracking_.setOnes();
@@ -317,7 +317,7 @@ void HQPIK::initializeLevels(const std::vector<std::map<std::string, Vector6d>>&
     int accumulated_eq_rows = 0;
     for (const auto& level : tasks)
     {
-        qp_levels_.push_back(std::make_unique<HQP_IK_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_, eta_dof_, qp_solver_));
+        qp_levels_.push_back(std::make_unique<HQP_IK_base>(robot_data_, dt_, accumulated_eq_rows, nshared_ineq_, v_dof_, qp_solver_));
         accumulated_eq_rows += static_cast<int>(6 * level.size());
     }
 }
@@ -340,7 +340,7 @@ SharedIneqData HQPIK::computeSharedConstraints()
     }
 
     SharedIneqData data;
-    data.A.setZero(nshared_ineq_, eta_dof_);
+    data.A.setZero(nshared_ineq_, v_dof_);
     data.l.setConstant(nshared_ineq_, -QP::DRC_QP_INFTY);
     data.u.setConstant(nshared_ineq_,  QP::DRC_QP_INFTY);
 
@@ -351,11 +351,11 @@ SharedIneqData HQPIK::computeSharedConstraints()
     data.sing_start       = si_index_.con_sing_start;        data.sing_size       = si_index_.con_sing_size;
     data.base_vel_start   = si_index_.con_base_vel_start;    data.base_vel_size   = si_index_.con_base_vel_size;
 
-    // qdot_actuated = S_eta * eta
-    MatrixXd S_eta = MatrixXd::Zero(actuator_dof_, mani_dof_ + 3);
-    S_eta.block(actuator_idx.mani_start, 0, mani_dof_, mani_dof_).setIdentity();
-    S_eta.block(actuator_idx.mobi_start, mani_dof_, mobi_dof_, 3) = Mobile::RobotController(robot_data_).computeIKJacobian();
-    data.S_eta = S_eta(Eigen::all, eta_idx_);
+    // qdot_actuated = S_v * v
+    MatrixXd S_v = MatrixXd::Zero(actuator_dof_, mani_dof_ + 3);
+    S_v.block(actuator_idx.mani_start, 0, mani_dof_, mani_dof_).setIdentity();
+    S_v.block(actuator_idx.mobi_start, mani_dof_, mobi_dof_, 3) = Mobile::RobotController(robot_data_).computeIKJacobian();
+    data.S_v = S_v(Eigen::all, v_idx_);
 
     const double alpha = QP::CBF_ALPHA;
 
@@ -391,26 +391,26 @@ SharedIneqData HQPIK::computeSharedConstraints()
     //     data.u(si_index_.con_sing_start) = QP::DRC_QP_INFTY;
     // }
 
-    // Mobile base velocity limit (hard — no slack): base velocity of eta in [-vel_limit, +vel_limit]
+    // Mobile base velocity limit (hard — no slack): base velocity of v in [-vel_limit, +vel_limit]
     const auto&    param    = robot_data_->getKineParam();
 
     data.A.block(si_index_.con_base_vel_start, mani_dof_, si_index_.con_base_vel_size, si_index_.con_base_vel_size).setIdentity();
-    VectorXd eta_max = VectorXd::Zero(mani_dof_ + 3);
-    eta_max.tail(3) << param.max_lin_speed, param.max_lin_speed, param.max_ang_speed;
-    const VectorXd vel_limit = eta_max(eta_idx_).tail(si_index_.con_base_vel_size);
+    VectorXd v_max = VectorXd::Zero(mani_dof_ + 3);
+    v_max.tail(3) << param.max_lin_speed, param.max_lin_speed, param.max_ang_speed;
+    const VectorXd vel_limit = v_max(v_idx_).tail(si_index_.con_base_vel_size);
     data.l.segment(si_index_.con_base_vel_start, si_index_.con_base_vel_size) = -vel_limit;
     data.u.segment(si_index_.con_base_vel_start, si_index_.con_base_vel_size) =  vel_limit;
 
     return data;
 }
 
-bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_status)
+bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_qdot, QP::TimeDuration& time_status)
 {
     SuhanBenchmark total_timer;
 
-    if (opt_eta.size() != actuator_dof_)
+    if (opt_qdot.size() != actuator_dof_)
     {
-        std::cerr << "[HQPIK] size mismatch: opt_eta=" << opt_eta.size()
+        std::cerr << "[HQPIK] size mismatch: opt_qdot=" << opt_qdot.size()
                   << " actuator_dof_=" << actuator_dof_ << std::endl;
         time_status.setZero();
         return false;
@@ -419,7 +419,7 @@ bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_
     const auto& tasks = tasks_;
     if (tasks.empty())
     {
-        opt_eta.setZero();
+        opt_qdot.setZero();
         time_status.setZero();
         return true;
     }
@@ -434,10 +434,10 @@ bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_
     time_status.set_ineq       += shared_time;
     time_status.set_constraint += shared_time;
     time_status.set_qp         += shared_time;
-    VectorXd eta_result = eta_prev_;  // fallback if first level fails
+    VectorXd v_result = v_prev_;  // fallback if first level fails
     bool all_ok = true;
 
-    MatrixXd J_eq_stacked(0, eta_dof_);
+    MatrixXd J_eq_stacked(0, v_dof_);
 
     for (int k = 0; k < static_cast<int>(tasks.size()); k++)
     {
@@ -445,19 +445,19 @@ bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_
 
         qp_levels_[k]->setDesiredTaskVel(level);
 
-        if (k > 0) qp_levels_[k]->setHigherPriorityConstraints(J_eq_stacked, eta_result);
+        if (k > 0) qp_levels_[k]->setHigherPriorityConstraints(J_eq_stacked, v_result);
 
         qp_levels_[k]->setSharedIneqConstraints(shared);
-        qp_levels_[k]->setJointVelWeight(w_vel_damping_(eta_idx_));
-        qp_levels_[k]->setJointAccWeight(w_acc_damping_(eta_idx_));
-        qp_levels_[k]->setPrevJointVel(eta_prev_);
+        qp_levels_[k]->setJointVelWeight(w_vel_damping_(v_idx_));
+        qp_levels_[k]->setJointAccWeight(w_acc_damping_(v_idx_));
+        qp_levels_[k]->setPrevJointVel(v_prev_);
 
         if (use_uniform_tracking_) qp_levels_[k]->setTrackingWeight(uniform_w_tracking_);
         else                       qp_levels_[k]->setTrackingWeight(link_w_tracking_);
 
-        VectorXd eta_k(eta_dof_);
+        VectorXd v_k(v_dof_);
         QP::TimeDuration level_time;
-        const bool ok = qp_levels_[k]->getOptJointVel(eta_k, level_time);
+        const bool ok = qp_levels_[k]->getOptJointVel(v_k, level_time);
 
         time_status.set_cost       += level_time.set_cost;
         time_status.set_bound      += level_time.set_bound;
@@ -474,24 +474,24 @@ bool HQPIK::getOptJointVel(Eigen::Ref<VectorXd> opt_eta, QP::TimeDuration& time_
             break;
         }
 
-        eta_result = eta_k;
+        v_result = v_k;
 
         // Append this level's actuated Jacobian rows to the stacked equality constraint matrix
         const int new_rows = static_cast<int>(6 * level.size());
         const int old_rows = static_cast<int>(J_eq_stacked.rows());
-        MatrixXd J_eq_new(old_rows + new_rows, eta_dof_);
+        MatrixXd J_eq_new(old_rows + new_rows, v_dof_);
         if (old_rows > 0) J_eq_new.topRows(old_rows) = J_eq_stacked;
         int row = 0;
         for (const auto& [link, _] : level)
         {
-            J_eq_new.block(old_rows + row, 0, 6, eta_dof_) = robot_data_->getJacobianActuated(link) * shared.S_eta;
+            J_eq_new.block(old_rows + row, 0, 6, v_dof_) = robot_data_->getJacobianActuated(link) * shared.S_v;
             row += 6;
         }
         J_eq_stacked = std::move(J_eq_new);
     }
 
-    eta_prev_ = eta_result;
-    opt_eta   = shared.S_eta * eta_result;
+    v_prev_  = v_result;
+    opt_qdot = shared.S_v * v_result;
     time_status.total = total_timer.elapsed();
     return all_ok;
 }
