@@ -738,6 +738,11 @@ namespace drc
             return qp_success;
         }
 
+        void RobotController::resetQPID()
+        {
+            QP_mani_ID_->reset();
+        }
+
         // ── HQPIK/HQPID gain setters ────────────────────────────────────────────
         void RobotController::setHQPIKTrackingGain(const std::map<std::string, Vector6d>& link_w_tracking)
         {

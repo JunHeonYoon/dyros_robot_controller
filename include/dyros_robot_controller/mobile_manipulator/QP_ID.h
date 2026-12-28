@@ -128,6 +128,8 @@ namespace drc
                 VectorXd getV() const;
                 /** @brief Get v_dot of the last call. */
                 const VectorXd& getVDot() const { return v_dot_prev_; }
+                /** @brief Forget u of the last call: the next call has no input change cost. */
+                void reset() { u_prev_.resize(0); }
                 /** @brief Get the limits of |v| and |v_dot|. */
                 const VectorXd& getVLimit() const { return v_max_; }
                 const VectorXd& getVDotLimit() const { return v_dot_max_; }
