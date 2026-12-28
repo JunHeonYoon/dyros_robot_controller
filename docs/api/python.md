@@ -76,6 +76,15 @@ robot_data.set_effort_limit_without_gravity(True)   # for a robot that adds the 
 
 By default the joint effort limit is applied to the torque. With `set_effort_limit_without_gravity(True)` it is applied to the torque without gravity, see [C++ Joint limits](cpp.md#joint-limits).
 
+### Joint acceleration limit
+
+```python
+robot_data.set_joint_acceleration_limit([("fr3_joint1", -10.0, 10.0),
+                                         ("fr3_joint2", -10.0, 10.0)])   # joint name, lower, upper [rad/s^2]
+```
+
+It sets the acceleration limits of the named joints for a URDF that does not carry them, see [C++ Joint limits](cpp.md#joint-limits).
+
 ### Gain setters
 
 All C++ gain setters have Python equivalents with the same semantics.  

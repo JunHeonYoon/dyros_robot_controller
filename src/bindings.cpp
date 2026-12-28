@@ -985,6 +985,15 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
         .def("getJointJerkLimit",            &MN_RD::getJointJerkLimit, (bp::arg("margin_ratio") = 0.0))
         .def("getJointEffortLimit",          &MN_RD::getJointEffortLimit, (bp::arg("margin_ratio") = 0.0))
         .def("setEffortLimitWithoutGravity", &MN_RD::setEffortLimitWithoutGravity)
+        .def("setJointAccelerationLimit",    +[](MN_RD& self, const bp::list& joint_limits)
+                                             {
+                                                 std::vector<std::tuple<std::string, double, double>> limits;
+                                                 for (long i = 0; i < bp::len(joint_limits); ++i)
+                                                     limits.emplace_back(bp::extract<std::string>(joint_limits[i][0]),
+                                                                         bp::extract<double>(joint_limits[i][1]),
+                                                                         bp::extract<double>(joint_limits[i][2]));
+                                                 self.setJointAccelerationLimit(limits);
+                                             })
         .def("getMassMatrix",                &MN_RD::getMassMatrix)
         .def("getMassMatrixInv",             &MN_RD::getMassMatrixInv)
         .def("getCoriolis",                  &MN_RD::getCoriolis)

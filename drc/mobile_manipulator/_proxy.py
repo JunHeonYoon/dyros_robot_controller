@@ -82,6 +82,9 @@ class _ManiDataProxy:
     def set_effort_limit_without_gravity(self, without_gravity: bool):
         self._cpp.setEffortLimitWithoutGravity(bool(without_gravity))
 
+    def set_joint_acceleration_limit(self, joint_limits):
+        self._cpp.setJointAccelerationLimit([(str(name), float(lower), float(upper)) for name, lower, upper in joint_limits])
+
     # ── Cached state (updated by moma_data.update_state) ─────────────────────
     def get_joint_position(self) -> np.ndarray:
         return np.array(self._moma.getManiJointPosition())
