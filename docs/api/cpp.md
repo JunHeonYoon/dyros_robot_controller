@@ -316,6 +316,7 @@ For detailed mathematics see [QPID](../concepts/qp-and-hqp.md#qpid-objective).
 
 Same pattern as QPIK but at torque level.
 QPID has no slack variables: where the constraints cannot be met the QP has no solution, the call returns `false` and `opt_torque` is set to gravity compensation (`g(q)`). Check the return value.
+QPID penalises the change of its input from the last call. Call `resetQPID()` before a new motion, so that the input of the previous motion is not used.
 
 ---
 
