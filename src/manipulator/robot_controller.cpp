@@ -1243,6 +1243,7 @@ namespace drc
             nric_->reset(measured_q_, measured_qdot_);
             // this cycle acts on the measured state, which the reset made the nominal state
             robot_data_->updateState(measured_q_, measured_qdot_);
+            nric_stepped_ = false;
             control_q_ = measured_q_;
             control_qdot_ = measured_qdot_;
         }

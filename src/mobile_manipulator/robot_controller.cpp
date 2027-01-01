@@ -1492,6 +1492,7 @@ namespace drc
             nric_->reset(measured_q_mani_, measured_qdot_mani_);
             // this cycle acts on the measured state, which the reset made the nominal state
             updateManipulatorState(measured_q_mani_, measured_qdot_mani_);
+            nric_stepped_ = false;
             control_q_mani_ = measured_q_mani_;
             control_qdot_mani_ = measured_qdot_mani_;
         }
