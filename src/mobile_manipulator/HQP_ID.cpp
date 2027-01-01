@@ -210,7 +210,7 @@ void HQP_ID_base::setBoundConstraint()
     u_bound_ds_.segment(si_index_.v_dot_start, mani_dof_) = qddot_lim.second.cwiseMin(QP::DRC_QP_INFTY);
 
     // manipulator torque limits
-    const auto torque_lim = robot_data_->mani.getJointEffortLimit();
+    const auto torque_lim = robot_data_->mani.getJointEffortLimit(QP::JOINT_LIMIT_MARGIN);
     l_bound_ds_.segment(si_index_.torque_start, mani_dof_) = torque_lim.first;
     u_bound_ds_.segment(si_index_.torque_start, mani_dof_) = torque_lim.second;
 }
