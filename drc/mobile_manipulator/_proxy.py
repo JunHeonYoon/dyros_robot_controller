@@ -85,6 +85,24 @@ class _ManiDataProxy:
     def set_joint_acceleration_limit(self, joint_limits):
         self._cpp.setJointAccelerationLimit([(str(name), float(lower), float(upper)) for name, lower, upper in joint_limits])
 
+    def set_joint_armature(self, joint_armature):
+        self._cpp.setJointArmature([(str(name), float(value)) for name, value in joint_armature])
+
+    def set_joint_damping(self, joint_damping):
+        self._cpp.setJointDamping([(str(name), float(value)) for name, value in joint_damping])
+
+    def set_joint_friction(self, joint_friction):
+        self._cpp.setJointFriction([(str(name), float(value)) for name, value in joint_friction])
+
+    def get_joint_armature(self):
+        return list(self._cpp.getJointArmature())
+
+    def get_joint_damping(self):
+        return list(self._cpp.getJointDamping())
+
+    def get_joint_friction(self):
+        return list(self._cpp.getJointFriction())
+
     # ── Cached state (updated by moma_data.update_state) ─────────────────────
     def get_joint_position(self) -> np.ndarray:
         return np.array(self._moma.getManiJointPosition())
