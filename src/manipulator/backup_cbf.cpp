@@ -145,7 +145,8 @@ namespace drc
         {
             if (thread_robot_data_->getDof() != robot_data_->getDof())
                 throw std::invalid_argument("BackupCBF: robot_data is not the robot of its URDF; the arms of a mobile manipulator need MobileManipulator::BackupCBF");
-            // the effort limit setting and the acceleration limits set by name are not in the URDF that thread_robot_data is made from
+            // the effort limit setting and the acceleration limits, armature, damping and friction set by name are not in the URDF
+            // that thread_robot_data is made from
             thread_robot_data_->setEffortLimitWithoutGravity(robot_data_->getEffortLimitWithoutGravity());
             const auto qddot_lim = robot_data_->getJointAccelerationLimit();
             std::vector<std::tuple<std::string, double, double>> joint_limits;
@@ -155,6 +156,9 @@ namespace drc
                 if (index >= 0) joint_limits.emplace_back(name, qddot_lim.first(index), qddot_lim.second(index));
             }
             thread_robot_data_->setJointAccelerationLimit(joint_limits);
+            thread_robot_data_->setJointArmature(robot_data_->getJointArmature());
+            thread_robot_data_->setJointDamping(robot_data_->getJointDamping());
+            thread_robot_data_->setJointFriction(robot_data_->getJointFriction());
 
             // x = (p, v) with p = q_mani and v = qdot_mani
             const auto q_lim = robot_data_->getJointPositionLimit();
