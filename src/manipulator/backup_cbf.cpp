@@ -161,8 +161,8 @@ namespace drc
             thread_robot_data_->setJointFriction(robot_data_->getJointFriction());
 
             // x = (p, v) with p = q_mani and v = qdot_mani
-            const auto q_lim = robot_data_->getJointPositionLimit();
-            const auto qdot_lim = robot_data_->getJointVelocityLimit();
+            const auto q_lim = robot_data_->getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
+            const auto qdot_lim = robot_data_->getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
             x_index_.mani_size = static_cast<int>(q_lim.first.size());
             setStateIndex(0, 0);
             x_lb_.resize(x_index_.x_size);
