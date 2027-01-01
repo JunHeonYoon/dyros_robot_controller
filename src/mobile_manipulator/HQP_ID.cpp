@@ -392,7 +392,7 @@ SharedIneqDataID HQPID::computeSharedConstraints()
     const VectorXd qdot_mani = robot_data_->getManiJointVelocity();
 
     // ---- manipulator joint position limits (2nd-order CBF) ----
-    const auto q_lim = robot_data_->mani.getJointPositionLimit();
+    const auto q_lim = robot_data_->mani.getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
     const VectorXd q_mani_min = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
     const VectorXd q_mani_max = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
 
@@ -405,7 +405,7 @@ SharedIneqDataID HQPID::computeSharedConstraints()
     data.l.segment(si_index_.con_q_mani_max_start, mani_dof_) = +(alpha + alpha) * qdot_mani - alpha * alpha * (q_mani_max - q_mani);
 
     // ---- manipulator joint velocity limits (1st-order CBF) ----
-    const auto [qdot_mani_min, qdot_mani_max] = robot_data_->mani.getJointVelocityLimit();
+    const auto [qdot_mani_min, qdot_mani_max] = robot_data_->mani.getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
 
     // qddot_mani >= -a*(qdot_mani - qdot_mani_min)
     data.A.block(si_index_.con_qdot_mani_min_start, 0, mani_dof_, mani_dof_) =  MatrixXd::Identity(mani_dof_, mani_dof_);
