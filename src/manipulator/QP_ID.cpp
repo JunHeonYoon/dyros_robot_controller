@@ -208,7 +208,7 @@ namespace drc
             const double alpha = QP::HOCBF_ALPHA;
     
             // Manipulator Joint Angle Limit (CBF)
-            const auto q_lim = robot_data_->getJointPositionLimit();
+            const auto q_lim = robot_data_->getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
             const VectorXd q_min = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
             const VectorXd q_max = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
     
@@ -222,7 +222,7 @@ namespace drc
             lb.segment(si_index_.con_q_max_start, si_index_.con_q_max_size) = +(alpha+alpha)*qdot - alpha*alpha*(q_max - q);
     
             // Manipulator Joint Velocity Limit (CBF)
-            const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit();
+            const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
     
             A.block(si_index_.con_qdot_min_start, 0, si_index_.con_qdot_min_size, joint_dof_) = MatrixXd::Identity(si_index_.con_qdot_min_size, joint_dof_);
             lb.segment(si_index_.con_qdot_min_start, si_index_.con_qdot_min_size) = - alpha*(qdot - qdot_min);

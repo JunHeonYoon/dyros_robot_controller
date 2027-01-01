@@ -42,7 +42,7 @@ namespace drc
 
             const auto& param = robot_data_->getKineParam();
             VectorXd v_max(mani_dof_+3), v_dot_max(mani_dof_+3);
-            v_max << robot_data_->mani.getJointVelocityLimit().second, param.max_lin_speed, param.max_lin_speed, param.max_ang_speed;
+            v_max << robot_data_->mani.getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN).second, param.max_lin_speed, param.max_lin_speed, param.max_ang_speed;
             v_dot_max << robot_data_->mani.getJointAccelerationLimit().second, param.max_lin_acc, param.max_lin_acc, param.max_ang_acc;
             v_max_ = v_max(v_idx_);
             v_dot_max_ = v_dot_max(v_idx_);
@@ -312,7 +312,7 @@ namespace drc
             const double alpha = QP::HOCBF_ALPHA;
     
             // Manipulator Joint Angle Limit
-            const auto q_lim = robot_data_->mani.getJointPositionLimit();
+            const auto q_lim = robot_data_->mani.getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
             const VectorXd q_mani_min = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
             const VectorXd q_mani_max = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
     

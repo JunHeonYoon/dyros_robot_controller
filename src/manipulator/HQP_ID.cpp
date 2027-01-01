@@ -339,7 +339,7 @@ SharedIneqDataID HQPID::computeSharedConstraints()
     const VectorXd qdot = robot_data_->getJointVelocity();
 
     // ---- joint position limits (2nd-order CBF) ----
-    const auto q_lim = robot_data_->getJointPositionLimit();
+    const auto q_lim = robot_data_->getJointPositionLimit(QP::JOINT_LIMIT_MARGIN);
     const VectorXd q_min = q_lim.first.array() + QP::MIN_JOINT_LIMIT_DISTANCE;
     const VectorXd q_max = q_lim.second.array() - QP::MIN_JOINT_LIMIT_DISTANCE;
 
@@ -352,7 +352,7 @@ SharedIneqDataID HQPID::computeSharedConstraints()
     data.l.segment(si_index_.con_q_max_start, n) = +(alpha + alpha) * qdot - alpha * alpha * (q_max - q);
 
     // ---- joint velocity limits (1st-order CBF) ----
-    const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit();
+    const auto [qdot_min, qdot_max] = robot_data_->getJointVelocityLimit(QP::JOINT_LIMIT_MARGIN);
 
     // qddot >= -a*(qdot - qdot_min)
     data.A.block(si_index_.con_qdot_min_start, 0, n, n) =  MatrixXd::Identity(n, n);
