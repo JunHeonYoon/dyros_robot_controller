@@ -193,7 +193,7 @@ namespace drc
             u_bound_ds_.setConstant(nbc_,QP::DRC_QP_INFTY);
 
             // for torque limit
-            const auto torque_limit = robot_data_->getJointEffortLimit();
+            const auto torque_limit = robot_data_->getJointEffortLimit(QP::JOINT_LIMIT_MARGIN);
             l_bound_ds_.segment(si_index_.torque_start, si_index_.torque_size) = torque_limit.first;
             u_bound_ds_.segment(si_index_.torque_start, si_index_.torque_size) = torque_limit.second;
         }
