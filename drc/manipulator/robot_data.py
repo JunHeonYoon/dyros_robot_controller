@@ -408,6 +408,69 @@ class RobotData(drc_cpp.ManipulatorRobotData):
         """
         super().setJointAccelerationLimit([(str(name), float(lower), float(upper)) for name, lower, upper in joint_limits])
 
+    def set_joint_armature(self, joint_armature: List[Tuple[str, float]]) -> None:
+        """
+        Set the armature of joints by name: the inertia of the actuator seen at the joint, which is added to the
+        diagonal of the mass matrix. A joint that is not given keeps its armature, zero unless it was set.
+        Call it before the robot controller is created.
+
+        Parameters:
+            joint_armature : (List[Tuple[str, float]]) Joint name with its armature [kg m^2].
+                             A name that is not a joint of the model or a negative value is ignored with a warning.
+        """
+        super().setJointArmature([(str(name), float(value)) for name, value in joint_armature])
+
+    def set_joint_damping(self, joint_damping: List[Tuple[str, float]]) -> None:
+        """
+        Set the damping of joints by name: the torque damping * qdot, which is added to the nonlinear effects.
+        A joint that is not given keeps its damping, zero unless it was set.
+        Call it before the robot controller is created.
+
+        Parameters:
+            joint_damping : (List[Tuple[str, float]]) Joint name with its damping [N m s/rad].
+                            A name that is not a joint of the model or a negative value is ignored with a warning.
+        """
+        super().setJointDamping([(str(name), float(value)) for name, value in joint_damping])
+
+    def set_joint_friction(self, joint_friction: List[Tuple[str, float]]) -> None:
+        """
+        Set the friction of joints by name: the torque friction * tanh(qdot / JOINT_FRICTION_VELOCITY), which is
+        added to the nonlinear effects. A joint that is not given keeps its friction, zero unless it was set.
+        Call it before the robot controller is created.
+
+        Parameters:
+            joint_friction : (List[Tuple[str, float]]) Joint name with its friction [N m].
+                             A name that is not a joint of the model or a negative value is ignored with a warning.
+        """
+        super().setJointFriction([(str(name), float(value)) for name, value in joint_friction])
+
+    def get_joint_armature(self) -> List[Tuple[str, float]]:
+        """
+        Get the armature of the joints.
+
+        Return:
+            (List[Tuple[str, float]]) Joint name with its armature [kg m^2], for every joint.
+        """
+        return list(super().getJointArmature())
+
+    def get_joint_damping(self) -> List[Tuple[str, float]]:
+        """
+        Get the damping of the joints.
+
+        Return:
+            (List[Tuple[str, float]]) Joint name with its damping [N m s/rad], for every joint.
+        """
+        return list(super().getJointDamping())
+
+    def get_joint_friction(self) -> List[Tuple[str, float]]:
+        """
+        Get the friction of the joints.
+
+        Return:
+            (List[Tuple[str, float]]) Joint name with its friction [N m], for every joint.
+        """
+        return list(super().getJointFriction())
+
     def get_mass_matrix(self) -> np.ndarray:
         """
         Get the mass matrix of the manipulator.

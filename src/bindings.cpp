@@ -889,6 +889,25 @@ struct VecTaskMapFromPython
     }
 };
 
+namespace
+{
+    // list of (joint name, value) <-> std::vector<std::pair<std::string, double>>
+    std::vector<std::pair<std::string, double>> toJointValues(const bp::list& joint_values)
+    {
+        std::vector<std::pair<std::string, double>> values;
+        for (long i = 0; i < bp::len(joint_values); ++i)
+            values.emplace_back(bp::extract<std::string>(joint_values[i][0]), bp::extract<double>(joint_values[i][1]));
+        return values;
+    }
+
+    bp::list toList(const std::vector<std::pair<std::string, double>>& joint_values)
+    {
+        bp::list values;
+        for (const auto& [name, value] : joint_values) values.append(bp::make_tuple(name, value));
+        return values;
+    }
+}
+
 BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
 {
     eigenpy::enableEigenPy();
@@ -1094,6 +1113,12 @@ BOOST_PYTHON_MODULE(dyros_robot_controller_cpp_wrapper)
                                                                          bp::extract<double>(joint_limits[i][2]));
                                                  self.setJointAccelerationLimit(limits);
                                              })
+        .def("setJointArmature",             +[](MN_RD& self, const bp::list& joint_armature) { self.setJointArmature(toJointValues(joint_armature)); })
+        .def("setJointDamping",              +[](MN_RD& self, const bp::list& joint_damping) { self.setJointDamping(toJointValues(joint_damping)); })
+        .def("setJointFriction",             +[](MN_RD& self, const bp::list& joint_friction) { self.setJointFriction(toJointValues(joint_friction)); })
+        .def("getJointArmature",             +[](const MN_RD& self) { return toList(self.getJointArmature()); })
+        .def("getJointDamping",              +[](const MN_RD& self) { return toList(self.getJointDamping()); })
+        .def("getJointFriction",             +[](const MN_RD& self) { return toList(self.getJointFriction()); })
         .def("getMassMatrix",                &MN_RD::getMassMatrix)
         .def("getMassMatrixInv",             &MN_RD::getMassMatrixInv)
         .def("getCoriolis",                  &MN_RD::getCoriolis)

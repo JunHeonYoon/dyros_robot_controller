@@ -50,6 +50,8 @@ namespace drc
          */
         struct PinocchioData;
 
+        static constexpr double JOINT_FRICTION_VELOCITY = 0.01; // joint velocity over which the joint friction torque builds up [rad/s]
+
         /**
          * @brief Abstract base class for manipulator robot data.
          * 
@@ -351,6 +353,45 @@ namespace drc
                  */
                 virtual void setJointAccelerationLimit(const std::vector<std::tuple<std::string, double, double>>& joint_limits);
                 /**
+                 * @brief Set the armature of joints by name: the inertia of the actuator seen at the joint, which is added to the
+                 *        diagonal of the mass matrix. A joint that is not given keeps its armature, zero unless it was set.
+                 * @note Call it before the robot controller is created.
+                 * @param joint_armature (std::vector<std::pair<std::string, double>>) Joint name with its armature [kg m^2].
+                 *                       A name that is not a joint of the model or a negative value is ignored with a warning.
+                 */
+                virtual void setJointArmature(const std::vector<std::pair<std::string, double>>& joint_armature);
+                /**
+                 * @brief Set the damping of joints by name: the torque damping * qdot, which is added to the nonlinear effects.
+                 *        A joint that is not given keeps its damping, zero unless it was set.
+                 * @note Call it before the robot controller is created.
+                 * @param joint_damping (std::vector<std::pair<std::string, double>>) Joint name with its damping [N m s/rad].
+                 *                      A name that is not a joint of the model or a negative value is ignored with a warning.
+                 */
+                virtual void setJointDamping(const std::vector<std::pair<std::string, double>>& joint_damping);
+                /**
+                 * @brief Set the friction of joints by name: the torque friction * tanh(qdot / JOINT_FRICTION_VELOCITY), which is
+                 *        added to the nonlinear effects. A joint that is not given keeps its friction, zero unless it was set.
+                 * @note Call it before the robot controller is created.
+                 * @param joint_friction (std::vector<std::pair<std::string, double>>) Joint name with its friction [N m].
+                 *                       A name that is not a joint of the model or a negative value is ignored with a warning.
+                 */
+                virtual void setJointFriction(const std::vector<std::pair<std::string, double>>& joint_friction);
+                /**
+                 * @brief Get the armature of the joints.
+                 * @return (std::vector<std::pair<std::string, double>>) Joint name with its armature [kg m^2], for every joint.
+                 */
+                virtual std::vector<std::pair<std::string, double>> getJointArmature() const;
+                /**
+                 * @brief Get the damping of the joints.
+                 * @return (std::vector<std::pair<std::string, double>>) Joint name with its damping [N m s/rad], for every joint.
+                 */
+                virtual std::vector<std::pair<std::string, double>> getJointDamping() const;
+                /**
+                 * @brief Get the friction of the joints.
+                 * @return (std::vector<std::pair<std::string, double>>) Joint name with its friction [N m], for every joint.
+                 */
+                virtual std::vector<std::pair<std::string, double>> getJointFriction() const;
+                /**
                  * @brief Get the mass matrix of the manipulator.
                  * @return (Eigen::MatrixXd) Mass matrix of the manipulator.
                  */
@@ -506,6 +547,9 @@ namespace drc
                 VectorXd g_;        // Gravity vector of the manipulator.
                 VectorXd c_;        // Coriolis vector of the manipulator.
                 VectorXd NLE_;      // Nonlinear effects vector of the manipulator.
+                VectorXd joint_armature_; // Armature of the joints, added to the diagonal of the mass matrix.
+                VectorXd joint_damping_;  // Damping of the joints, its torque is added to the nonlinear effects.
+                VectorXd joint_friction_; // Friction of the joints, its torque is added to the nonlinear effects.
         };
     } // namespace Manipulator
 } // namespace drc

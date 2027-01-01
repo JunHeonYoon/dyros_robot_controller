@@ -147,6 +147,30 @@ namespace drc
                     {
                         src_.Manipulator::RobotData::setJointAccelerationLimit(joint_limits);
                     }
+                    void setJointArmature(const std::vector<std::pair<std::string, double>>& joint_armature) override
+                    {
+                        src_.Manipulator::RobotData::setJointArmature(joint_armature);
+                    }
+                    void setJointDamping(const std::vector<std::pair<std::string, double>>& joint_damping) override
+                    {
+                        src_.Manipulator::RobotData::setJointDamping(joint_damping);
+                    }
+                    void setJointFriction(const std::vector<std::pair<std::string, double>>& joint_friction) override
+                    {
+                        src_.Manipulator::RobotData::setJointFriction(joint_friction);
+                    }
+                    std::vector<std::pair<std::string, double>> getJointArmature() const override
+                    {
+                        return src_.Manipulator::RobotData::getJointArmature();
+                    }
+                    std::vector<std::pair<std::string, double>> getJointDamping() const override
+                    {
+                        return src_.Manipulator::RobotData::getJointDamping();
+                    }
+                    std::vector<std::pair<std::string, double>> getJointFriction() const override
+                    {
+                        return src_.Manipulator::RobotData::getJointFriction();
+                    }
 
                     MatrixXd getMassMatrix() const override
                     {

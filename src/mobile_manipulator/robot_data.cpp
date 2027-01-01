@@ -182,7 +182,7 @@ namespace drc
             M_inv_actuated_ = DyrosMath::PinvCOD(M_actuated_);
             g_actuated_ = S_.transpose() * g_;
             NLE_actuated_ = S_.transpose() * NLE_;
-            c_actuated_ = S_.transpose() * (NLE_ - g_);
+            c_actuated_ = S_.transpose() * c_;
             return true;
         }
 
@@ -257,7 +257,7 @@ namespace drc
             VectorXd q = getJointVector(q_virtual_zero, q_mobile, q_mani);
             VectorXd qdot = getJointVector(q_virtual_zero, qdot_mobile, qdot_mani);
             MatrixXd S = computeSelectionMatrix(q_virtual, q_mobile);
-            return S.transpose() * (Manipulator::RobotData::computeNonlinearEffects(q, qdot) - Manipulator::RobotData::computeGravity(q));
+            return S.transpose() * Manipulator::RobotData::computeCoriolis(q, qdot);
         }
 
         VectorXd RobotData::computeNonlinearEffectsActuated(const Eigen::Ref<const VectorXd>& q_virtual,
