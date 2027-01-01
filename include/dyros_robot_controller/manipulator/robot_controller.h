@@ -25,6 +25,7 @@
 #include "dyros_robot_controller/manipulator/QP_ID.h"
 #include "dyros_robot_controller/manipulator/HQP_IK.h"
 #include "dyros_robot_controller/manipulator/HQP_ID.h"
+#include "dyros_robot_controller/manipulator/NRIC.h"
 
 namespace drc
 {
@@ -760,6 +761,29 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_torque,
                                         const bool time_verbose=false);
 
+                // ================================ NRIC ================================
+                /**
+                 * @brief Set up the nonlinear robust internal-loop compensator (NRIC.h).
+                 * @param param (NRICParam) Parameters; an invalid value throws std::invalid_argument and the previous
+                 *                          compensator stays.
+                 */
+                void setNRICParam(const NRICParam& param);
+                /**
+                 * @brief Reset the compensator's nominal state to the measured state of this control cycle.
+                 */
+                void resetNRIC();
+                /**
+                 * @brief One step of the compensator, after the control input of this control cycle. Once it runs,
+                 *        the QPID calls of the next cycle act on its nominal state, which replaces
+                 *        the measured state written by updateState.
+                 * @param tau_n   (Eigen::VectorXd) The controller's torques, gravity included.
+                 * @param tau_out (Eigen::VectorXd) Output torques to apply, gravity included.
+                 */
+                void NRIC(const Eigen::Ref<const VectorXd>& tau_n, Eigen::Ref<Eigen::VectorXd> tau_out);
+                /** @brief The compensator's nominal state. */
+                const VectorXd& getNRICNominalPosition() const;
+                const VectorXd& getNRICNominalVelocity() const;
+
                 int getDof() const { return dof_; }
 
             protected:
@@ -785,6 +809,19 @@ namespace drc
 
                 // QP backend shared by all four solvers above
                 QP::SolverType qp_solver_ = QP::SolverType::DAQP;
+
+                // the compensator and the measured state of this control cycle
+                std::unique_ptr<Manipulator::NRIC> nric_;
+                bool nric_stepped_ = false;                  // the compensator stepped in the last cycle
+                VectorXd control_q_, control_qdot_;          // the state this controller acts on
+                VectorXd measured_q_, measured_qdot_;
+                std::pair<VectorXd,VectorXd> measured_torque_limit_;
+
+                /**
+                 * @brief The state of this control cycle: at a new cycle (a state written by updateState), the measured
+                 *        state is kept and, if the compensator stepped in the previous cycle, replaced by its nominal state.
+                 */
+                void prepareControlState();
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

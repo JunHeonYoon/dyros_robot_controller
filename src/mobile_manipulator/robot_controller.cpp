@@ -18,6 +18,7 @@
 #include "dyros_robot_controller/mobile_manipulator/robot_controller.h"
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 namespace
 {
@@ -796,6 +797,7 @@ namespace drc
             opt_qddot_mobile.setZero();
             opt_torque_manipulator.setZero();
 
+            prepareControlState();
             QP_moma_ID_->setDesiredTaskAcc(link_xddot_target);
             VectorXd opt_qddot = VectorXd::Zero(actuator_dof_);
             VectorXd opt_torque = VectorXd::Zero(actuator_dof_);
@@ -854,6 +856,7 @@ namespace drc
                                        Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
                                        std::string& time_verbose)
         {
+            prepareControlState();   // the task error at the state QPID acts on
             std::map<std::string, TaskSpaceData> link_task_data_result;
             for (auto &[link_name, task_data] : link_task_data)
             {
@@ -1268,6 +1271,84 @@ namespace drc
             const bool qp_success = HQPIDCubic(task_hierarchy, duration, opt_qddot_mobile, opt_torque_manipulator, time_verbose_str);
             printQPTimeInfoIfEnabled(time_verbose, time_verbose_str);
             return qp_success;
+        }
+
+        // ================================ NRIC ================================
+        void RobotController::prepareControlState()
+        {
+            // updateState wrote the measured state unless the arm's state is still the one written here. After a step of the
+            // compensator the arm's state is replaced by its nominal state, which QPID acts on.
+            if(!nric_ || (robot_data_->getManiJointPosition() == control_q_mani_ && robot_data_->getManiJointVelocity() == control_qdot_mani_)) return;
+            measured_q_mani_ = robot_data_->mani.getJointPosition();
+            measured_qdot_mani_ = robot_data_->mani.getJointVelocity();
+            measured_torque_limit_mani_ = robot_data_->mani.getJointEffortLimit();
+            if(nric_stepped_) updateManipulatorState(nric_->nominalPosition(), nric_->nominalVelocity());
+            nric_stepped_ = false;
+            control_q_mani_ = robot_data_->getManiJointPosition();
+            control_qdot_mani_ = robot_data_->getManiJointVelocity();
+        }
+
+        void RobotController::updateManipulatorState(const Eigen::Ref<const VectorXd>& q_mani, const Eigen::Ref<const VectorXd>& qdot_mani)
+        {
+            const Affine2d base_pose = robot_data_->getBasePose(); // updateState advances the odometry
+            robot_data_->updateState(robot_data_->getVirtualJointPosition(), robot_data_->getMobileJointPosition(), q_mani,
+                                     robot_data_->getVirtualJointVelocity(), robot_data_->getMobileJointVelocity(), qdot_mani);
+            robot_data_->initBasePose(base_pose.translation()(0), base_pose.translation()(1), atan2(base_pose.linear()(1,0), base_pose.linear()(0,0)));
+        }
+
+        void RobotController::setNRICParam(const NRICParam& param)
+        {
+            nric_ = std::make_unique<Manipulator::NRIC>(std::shared_ptr<Manipulator::RobotData>(robot_data_, &robot_data_->mani), dt_, param);
+            nric_stepped_ = false;
+            control_q_mani_ = control_qdot_mani_ = VectorXd::Constant(mani_dof_, std::nan("")); // none yet
+        }
+
+        void RobotController::resetNRIC()
+        {
+            if(!nric_) throw std::logic_error("RobotController::resetNRIC: call setNRICParam first");
+            prepareControlState();
+            nric_->reset(measured_q_mani_, measured_qdot_mani_);
+            // this cycle acts on the measured state, which the reset made the nominal state
+            updateManipulatorState(measured_q_mani_, measured_qdot_mani_);
+            nric_stepped_ = false;
+            control_q_mani_ = measured_q_mani_;
+            control_qdot_mani_ = measured_qdot_mani_;
+        }
+
+        void RobotController::NRIC(const Eigen::Ref<const VectorXd>& tau_n, const Eigen::Ref<const VectorXd>& qddot_mobile,
+                                   Eigen::Ref<Eigen::VectorXd> tau_out)
+        {
+            if(!nric_) throw std::logic_error("RobotController::NRIC: call setNRICParam first");
+            if(tau_n.size() != mani_dof_ || tau_out.size() != mani_dof_ || qddot_mobile.size() != mobi_dof_)
+                throw std::invalid_argument("RobotController::NRIC: sizes differ from mani_dof and mobi_dof");
+            prepareControlState();
+            // the nominal model's dynamics over the next step: the arm block of the whole body at the state of this
+            // cycle, whose bias carries the base's coupling at the commanded wheel acceleration, qddot = S * qddot_actuated +
+            // S_dot * qdot_actuated with S_dot by a forward difference
+            const auto actuator_idx = robot_data_->getActuatorIndex();
+            const MatrixXd M = robot_data_->getMassMatrixActuated();
+            const MatrixXd S_next = robot_data_->computeSelectionMatrix(robot_data_->getVirtualJointPosition() + 1e-6 * robot_data_->getVirtualJointVelocity(),
+                                                                        robot_data_->getMobileJointPosition() + 1e-6 * robot_data_->getMobileJointVelocity());
+            const VectorXd S_dot_qdot = (S_next - robot_data_->getSelectionMatrix()) / 1e-6 * robot_data_->getJointVelocityActuated();
+            nric_->setNominalDynamics(M.block(actuator_idx.mani_start, actuator_idx.mani_start, mani_dof_, mani_dof_),
+                                      robot_data_->mani.getNonlinearEffects()
+                                      + (robot_data_->getMassMatrix() * S_dot_qdot).segment(robot_data_->getJointIndex().mani_start, mani_dof_)
+                                      + M.block(actuator_idx.mani_start, actuator_idx.mobi_start, mani_dof_, mobi_dof_) * qddot_mobile,
+                                      robot_data_->mani.getJointEffortLimit());
+            tau_out = nric_->step(tau_n, measured_q_mani_, measured_qdot_mani_, measured_torque_limit_mani_);
+            nric_stepped_ = true;
+        }
+
+        const VectorXd& RobotController::getNRICNominalPosition() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
+            return nric_->nominalPosition();
+        }
+
+        const VectorXd& RobotController::getNRICNominalVelocity() const
+        {
+            if(!nric_) throw std::logic_error("RobotController: call setNRICParam first");
+            return nric_->nominalVelocity();
         }
 
     } // namespace MobileManipulator
