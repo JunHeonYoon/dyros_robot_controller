@@ -190,6 +190,9 @@ namespace drc
             g_.setZero(dof_);
             c_.setZero(dof_);
             NLE_.setZero(dof_);
+            joint_armature_.setZero(dof_);
+            joint_damping_.setZero(dof_);
+            joint_friction_.setZero(dof_);
 
             link_frame_names_.clear();
             joint_frame_names_.clear();
@@ -281,10 +284,12 @@ namespace drc
             // update joint space dynamics
             M_ = pin().data.M;
             M_ = M_.selfadjointView<Upper>();  // Only upper triangular part of M_ is computed by pinocchio::crba
+            M_.diagonal() += joint_armature_;
             M_inv_ = DyrosMath::PinvCOD(M_);
             g_ = pin().data.g;
             NLE_ = pin().data.nle;
             c_ = NLE_ - g_;
+            NLE_ += joint_damping_.cwiseProduct(qdot) + joint_friction_.cwiseProduct((qdot / JOINT_FRICTION_VELOCITY).array().tanh().matrix());
         
             return true;
         }
@@ -296,6 +301,7 @@ namespace drc
             pinocchio::Data data = pinocchio::Data(pin().model);
             pinocchio::crba(pin().model, data, q);
             data.M = data.M.selfadjointView<Upper>();  // Only upper triangular part of M_ is computed by pinocchio::crba
+            data.M.diagonal() += joint_armature_;
         
             return data.M;
         }
@@ -321,7 +327,7 @@ namespace drc
             pinocchio::Data data = pinocchio::Data(pin().model);
             pinocchio::nonLinearEffects(pin().model, data, q, qdot);
         
-            return data.nle;
+            return data.nle + joint_damping_.cwiseProduct(qdot) + joint_friction_.cwiseProduct((qdot / JOINT_FRICTION_VELOCITY).array().tanh().matrix());
         }
         
         // Task space
@@ -961,6 +967,70 @@ namespace drc
                 qddot_lb_.segment(joint.idx_v(), joint.nv()).setConstant(lower);
                 qddot_ub_.segment(joint.idx_v(), joint.nv()).setConstant(upper);
             }
+        }
+
+        // values of joints given by name, written to the entries of these joints in a vector over the joint velocities
+        static void setJointValues(const pinocchio::Model& model, const std::vector<std::pair<std::string, double>>& joint_values,
+                                   const std::string& quantity, VectorXd& values)
+        {
+            for (const auto& [name, value] : joint_values)
+            {
+                const pinocchio::JointIndex joint_id = model.getJointId(name);
+                if (joint_id == 0 || !model.existJointName(name))
+                {
+                    std::cerr << "\033[1;33m" << "Warning: Joint name " << name << " not found in URDF. Its " << quantity << " is ignored." << "\033[0m" << std::endl;
+                    continue;
+                }
+                if (!std::isfinite(value) || value < 0.0)
+                {
+                    std::cerr << "\033[1;33m" << "Warning: The " << quantity << " of joint " << name << " needs a value of zero or more. It is ignored." << "\033[0m" << std::endl;
+                    continue;
+                }
+                const auto& joint = model.joints[joint_id];
+                values.segment(joint.idx_v(), joint.nv()).setConstant(value);
+            }
+        }
+
+        // joint name with its entry of a vector over the joint velocities, for every joint
+        static std::vector<std::pair<std::string, double>> getJointValues(const pinocchio::Model& model, const VectorXd& values)
+        {
+            std::vector<std::pair<std::string, double>> joint_values;
+            for (pinocchio::JointIndex joint_id = 1; joint_id < static_cast<pinocchio::JointIndex>(model.njoints); ++joint_id)
+            {
+                const auto& joint = model.joints[joint_id];
+                if (joint.nv() > 0) joint_values.emplace_back(model.names[joint_id], values(joint.idx_v()));
+            }
+            return joint_values;
+        }
+
+        void RobotData::setJointArmature(const std::vector<std::pair<std::string, double>>& joint_armature)
+        {
+            setJointValues(pin().model, joint_armature, "armature", joint_armature_);
+        }
+
+        void RobotData::setJointDamping(const std::vector<std::pair<std::string, double>>& joint_damping)
+        {
+            setJointValues(pin().model, joint_damping, "damping", joint_damping_);
+        }
+
+        void RobotData::setJointFriction(const std::vector<std::pair<std::string, double>>& joint_friction)
+        {
+            setJointValues(pin().model, joint_friction, "friction", joint_friction_);
+        }
+
+        std::vector<std::pair<std::string, double>> RobotData::getJointArmature() const
+        {
+            return getJointValues(pin().model, joint_armature_);
+        }
+
+        std::vector<std::pair<std::string, double>> RobotData::getJointDamping() const
+        {
+            return getJointValues(pin().model, joint_damping_);
+        }
+
+        std::vector<std::pair<std::string, double>> RobotData::getJointFriction() const
+        {
+            return getJointValues(pin().model, joint_friction_);
         }
 
         // Task space  
