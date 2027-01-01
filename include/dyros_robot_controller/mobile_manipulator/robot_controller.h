@@ -28,6 +28,7 @@
 #include "dyros_robot_controller/mobile_manipulator/QP_ID.h"
 #include "dyros_robot_controller/mobile_manipulator/HQP_IK.h"
 #include "dyros_robot_controller/mobile_manipulator/HQP_ID.h"
+#include "dyros_robot_controller/manipulator/NRIC.h"
 
 namespace drc
 {
@@ -897,6 +898,32 @@ namespace drc
                                         Eigen::Ref<Eigen::VectorXd> opt_torque_manipulator,
                                         const bool time_verbose=false);
 
+
+                // ================================ NRIC ================================
+                /**
+                 * @brief Set up the nonlinear robust internal-loop compensator of the arms (NRIC.h).
+                 * @param param (NRICParam) Parameters; an invalid value throws std::invalid_argument and the previous
+                 *                          compensator stays.
+                 */
+                void setNRICParam(const NRICParam& param);
+                /**
+                 * @brief Reset the compensator's nominal state to the measured state of this control cycle.
+                 */
+                void resetNRIC();
+                /**
+                 * @brief One step of the compensator, after the control input of this control cycle. Once it runs,
+                 *        the QPID calls of the next cycle act on its nominal arm state, which replaces
+                 *        the measured arm state written by updateState (the base keeps its measured state).
+                 * @param tau_n        (Eigen::VectorXd) The controller's manipulator torques, gravity included.
+                 * @param qddot_mobile (Eigen::VectorXd) The controller's mobile wheel accelerations.
+                 * @param tau_out      (Eigen::VectorXd) Output torques to apply, gravity included.
+                 */
+                void NRIC(const Eigen::Ref<const VectorXd>& tau_n, const Eigen::Ref<const VectorXd>& qddot_mobile,
+                          Eigen::Ref<Eigen::VectorXd> tau_out);
+                /** @brief The compensator's nominal arm state. */
+                const VectorXd& getNRICNominalPosition() const;
+                const VectorXd& getNRICNominalVelocity() const;
+
                 int getManipulatorDof() const { return mani_dof_; }
                 int getMobileDof() const { return mobi_dof_; }
 
@@ -927,6 +954,21 @@ namespace drc
 
                 // QP backend shared by all four solvers above
                 QP::SolverType qp_solver_ = QP::SolverType::DAQP;
+
+                // the compensator and the measured arm state of this control cycle
+                std::unique_ptr<Manipulator::NRIC> nric_;
+                bool nric_stepped_ = false;                  // the compensator stepped in the last cycle
+                VectorXd control_q_mani_, control_qdot_mani_;  // the arm state this controller acts on
+                VectorXd measured_q_mani_, measured_qdot_mani_;
+                std::pair<VectorXd,VectorXd> measured_torque_limit_mani_;
+
+                /**
+                 * @brief The state of this control cycle: at a new cycle (a state written by updateState), the measured arm
+                 *        state is kept and, if the compensator stepped in the previous cycle, replaced by its nominal state.
+                 */
+                void prepareControlState();
+                /** @brief Replace the manipulator state of the robot data at the current state of the mobile base. */
+                void updateManipulatorState(const Eigen::Ref<const VectorXd>& q_mani, const Eigen::Ref<const VectorXd>& qdot_mani);
 
                 /**
                  * @brief Internal CLIK overload that receives desired task velocities directly.

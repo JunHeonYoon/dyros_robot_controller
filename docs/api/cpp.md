@@ -590,6 +590,23 @@ When the QP has no solution the calls return `false`: `QPIK` and `HQPIK` give ze
 
 The damping weights of `setQPIKGain`, `setQPIDGain`, `setHQPIKGain` and `setHQPIDGain` have `mani_dof + 3` entries, ordered `[manipulator; v_x, v_y, omega]`.
 
+### NRIC
+
+The nonlinear robust internal-loop compensator of the arms is applied to the control input of each control cycle.
+
+```cpp
+drc::MobileManipulator::NRICParam nric_param;  // kr, kp, ki, inertia_floor, reset_error; all zero until set
+robot_ctrl->setNRICParam(nric_param);          // once; an invalid value throws
+robot_ctrl->resetNRIC();  // nominal state = measured state of this control cycle
+
+// Every control cycle, after the control input is computed
+robot_ctrl->NRIC(tau_n, qddot_mobile, tau_out);  // tau_n: manipulator torques of the controller, tau_out: torques to apply
+```
+
+Once `NRIC` runs, the `QPID` calls of the next cycle act on its nominal arm state, which replaces the measured arm state written by `updateState`.
+
+The manipulator controller has the same three functions; its step takes no base acceleration: `robot_ctrl->NRIC(tau_n, tau_out)`.
+
 ---
 
 ## Utility: `TaskSpaceData`
